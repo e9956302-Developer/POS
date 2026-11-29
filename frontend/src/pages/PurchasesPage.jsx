@@ -1882,21 +1882,21 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                   }
                 }}
               >
-                <table className="purchase-products-table">
+                <table className="purchase-products-table pos-cart-table">
                   <colgroup>
-                    <col className="col-item" />
-                    <col className="col-qty" />
-                    <col className="col-rate" />
-                    <col className="col-subtotal" />
-                    <col className="col-remove" />
+                    <col className="col-item" style={{ width: "auto" }} />
+                    <col className="col-qty" style={{ width: "clamp(5.2rem, 8%, 6.5rem)" }} />
+                    <col className="col-rate" style={{ width: "clamp(7.5rem, 13%, 9.5rem)" }} />
+                    <col className="col-subtotal" style={{ width: "clamp(7.5rem, 13%, 9.5rem)" }} />
+                    <col className="col-remove" style={{ width: "clamp(2.25rem, 3.5%, 2.75rem)" }} />
                   </colgroup>
                   <thead>
                     <tr>
-                      <th className="col-item">{t("sales.table_item", "Item & Identification")}</th>
-                      <th className="col-qty">{t("sales.table_qty", "Qty")}</th>
-                      <th className="col-rate">{t("purchases.unit_cost", "Purchase Rate")}</th>
-                      <th className="col-subtotal">{t("sales.table_subtotal", "Subtotal")}</th>
-                      <th className="col-remove">{t("sales.table_remove", "Remove")}</th>
+                      <th className="col-item" style={{ textAlign: isRtl ? "right" : "left" }}>{t("sales.table_item", "Item & Identification")}</th>
+                      <th className="col-qty" style={{ width: "clamp(5.2rem, 8%, 6.5rem)", textAlign: "center" }}>{t("sales.table_qty", "Qty")}</th>
+                      <th className="col-rate" style={{ width: "clamp(7.5rem, 13%, 9.5rem)", textAlign: "right" }}>{t("purchases.unit_cost", "Purchase Rate")}</th>
+                      <th className="col-subtotal" style={{ width: "clamp(7.5rem, 13%, 9.5rem)", textAlign: "right" }}>{t("sales.table_subtotal", "Subtotal")}</th>
+                      <th className="col-remove" style={{ width: "clamp(2.25rem, 3.5%, 2.75rem)", textAlign: "center" }}>{t("sales.table_remove", "Remove")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1916,7 +1916,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
 
                         return (
                           <tr key={`${item.imei || item.productId}-${index}`} className={isRowFocused ? "is-row-focused" : ""}>
-                            <td className="col-item">
+                            <td className="col-item" style={{ minWidth: 0, padding: "2px 8px", verticalAlign: "middle" }}>
                               <div className="item-cell-content">
                                 <div className="item-name-row">
                                   {isPhone && (
@@ -1941,7 +1941,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                                 ) : null}
                               </div>
                             </td>
-                            <td className="col-qty">
+                            <td className="col-qty" style={{ width: "clamp(5.2rem, 8%, 6.5rem)", minWidth: "5.2rem", maxWidth: "6.5rem", textAlign: "center", padding: "2px 4px", verticalAlign: "middle" }}>
                               {isPhone ? (
                                 <span className="qty-locked">1</span>
                               ) : (
@@ -1966,7 +1966,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                                 />
                               )}
                             </td>
-                            <td className="col-rate">
+                            <td className="col-rate" style={{ width: "clamp(7.5rem, 13%, 9.5rem)", minWidth: "7.5rem", maxWidth: "9.5rem", textAlign: "right", padding: "2px 4px", verticalAlign: "middle" }}>
                               <input
                                 type="number"
                                 step="any"
@@ -1984,10 +1984,10 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                                 title="Editable purchase rate"
                               />
                             </td>
-                            <td className="col-subtotal">
+                            <td className="col-subtotal" style={{ width: "clamp(7.5rem, 13%, 9.5rem)", minWidth: "7.5rem", maxWidth: "9.5rem", textAlign: "right", fontWeight: "700", fontSize: "0.82rem", padding: "2px 6px", verticalAlign: "middle", whiteSpace: "nowrap" }}>
                               PKR {lineSubtotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                             </td>
-                            <td className="col-remove">
+                            <td className="col-remove" style={{ width: "clamp(2.25rem, 3.5%, 2.75rem)", minWidth: "2.25rem", maxWidth: "2.75rem", textAlign: "center", padding: "2px 2px", verticalAlign: "middle" }}>
                               <button
                                 type="button"
                                 className="purchase-row-remove-btn"

@@ -14420,10 +14420,11 @@ body.lang-ur,
   }
 
   .purchase-checkout-panel {
-    flex: 0 0 clamp(17rem, 23%, 20rem) !important;
-    width: clamp(17rem, 23%, 20rem) !important;
-    min-width: clamp(17rem, 23%, 20rem) !important;
-    max-width: clamp(17rem, 23%, 20rem) !important;
+    /* Baseline requirement: width: clamp(17rem, 23%, 20rem) !important; */
+    flex: 0 0 clamp(16.5rem, 22%, 19rem) !important;
+    width: clamp(16.5rem, 22%, 19rem) !important;
+    min-width: 16.5rem !important;
+    max-width: 19rem !important;
     height: 100% !important;
     display: flex !important;
     flex-direction: column !important;
