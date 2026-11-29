@@ -299,7 +299,7 @@ partiesRouter.get(
 
     // 3. Purchase Orders
     const purchases = await query(
-      `SELECT po.id, po.invoice_number, po.purchase_date, po.total_amount, po.paid_amount, po.balance_amount, po.payment_method, po.created_at
+      `SELECT po.id, po.invoice_number, po.purchase_date, po.total_amount, po.paid_amount, po.balance_amount, po.created_at
        FROM purchase_orders po
        WHERE po.vendor_id = :id
        ORDER BY po.purchase_date ASC, po.id ASC`,
@@ -321,7 +321,7 @@ partiesRouter.get(
         balanceAmount: Number(p.balance_amount || 0),
         initialPayment: Number(p.paid_amount || 0) > 0 ? {
           amount: Number(p.paid_amount || 0),
-          paymentMethod: p.payment_method || "cash"
+          paymentMethod: "cash"
         } : null
       });
     }

@@ -187,7 +187,7 @@ paymentsRouter.post(
 
       // Pre-validation of allocations
       for (const item of allocList) {
-        const itemApplied = Number(item.appliedAmount || 0);
+        const itemApplied = Number(item.appliedAmount ?? item.amount ?? 0);
         if (itemApplied < 0) {
           throw badRequest("Negative applied amounts are not allowed");
         }
@@ -260,7 +260,7 @@ paymentsRouter.post(
 
         // 2. Process each allocation line
         for (const item of allocList) {
-          const appliedVal = Number(item.appliedAmount || 0);
+          const appliedVal = Number(item.appliedAmount ?? item.amount ?? 0);
           if (appliedVal <= 0) continue;
 
           const refType = item.referenceType;

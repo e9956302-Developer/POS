@@ -11,6 +11,7 @@ import { QuickAddModelModal } from "../components/QuickAddModelModal.jsx";
 import { ReceiptModal } from "../components/ReceiptModal.jsx";
 import { ReturnOrderModal } from "../components/ReturnOrderModal.jsx";
 import { TableActionButton } from "../components/TableActionColumn.jsx";
+import { PartyPaymentModal } from "../components/PartyPaymentModal.jsx";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import { stripTrailingZeros } from "../utils/numberFormat.js";
 
@@ -146,6 +147,20 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
   const canEdit = context.can ? context.can("purchases", "edit") : true;
   const canDelete = context.can ? context.can("purchases", "delete") : true;
   const canView = context.can ? context.can("purchases", "view") : true;
+  const canRecordPayment = context?.can
+    ? (context.can("invoices", "payment") ||
+       context.can("parties", "create") ||
+       context.can("purchases", "create") ||
+       context.can("cash_register", "create"))
+    : true;
+
+  // Party Payment Modal State
+  const [partyPaymentState, setPartyPaymentState] = useState({
+    isOpen: false,
+    partyId: null,
+    direction: "out",
+    initialTransaction: null
+  });
 
   const vendorInputRef = useRef(null);
   const purchaserNameInputRef = useRef(null);
@@ -2051,12 +2066,39 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                   />
                 </div>
 
-                {/* 4. Net Amount as ONE single row */}
-                <div className="purchase-pay-row purchase-pay-net">
-                  <span className="pay-row-label net-label">{t("sales.total_payable", "Net Amount")}:</span>
-                  <strong className="pay-net-val">
-                    PKR {netAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                  </strong>
+                {/* 4. Net Amount as ONE single row matching sale total banner */}
+                <div
+                  className="pos-total-banner purchase-pay-net"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    height: "36px",
+                    padding: "0.25rem 0.6rem",
+                    borderRadius: "6px",
+                    background: "var(--primary-subtle, rgba(56, 189, 248, 0.12))",
+                    border: "1px solid var(--primary, #38bdf8)",
+                    marginBottom: "0.35rem",
+                    boxSizing: "border-box"
+                  }}
+                >
+                  <div>
+                    <span className="muted small net-label" style={{ textTransform: "uppercase", fontWeight: "700", fontSize: "0.8rem" }}>
+                      {t("sales.total_payable", "Net Amount")}
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                    {purchaseCounts.phones > 0 && (
+                      <div style={{ textAlign: isRtl ? "left" : "right" }}>
+                        <span className="pos-item-badge phone" style={{ fontSize: "0.74rem", padding: "1px 5px" }}>
+                          {purchaseCounts.phones} {isUrdu ? "فونز" : "Phones"}
+                        </span>
+                      </div>
+                    )}
+                    <div className="pos-total-amount pay-net-val" style={{ fontWeight: "800", fontSize: "1.05rem", color: "var(--primary, #38bdf8)" }}>
+                      PKR {netAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                    </div>
+                  </div>
                 </div>
 
                 {/* 5. Payment Method as one segmented row */}
@@ -2092,45 +2134,47 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                   </div>
                 </div>
 
-                {/* 6. Paid Amount (PKR) input with compact Exact Net button on SAME row */}
+                {/* 6. Paid Amount (PKR) input */}
                 <div className="purchase-pay-row purchase-pay-paid">
                   <span className="pay-row-label">{t("purchases.amount_paid_to_vendor", "Paid")}:</span>
-                  <div className="pay-paid-combo">
-                    <input
-                      ref={paidAmountInputRef}
-                      type="number"
-                      min="0"
-                      max={netAmount >= 0 ? netAmount : undefined}
-                      step="any"
-                      value={form.paidAmount === 0 ? "" : form.paidAmount}
-                      onChange={handlePaidAmountChange}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          if (balanceAmount > 0) {
-                            if (dueDateInputRef.current) {
-                              dueDateInputRef.current.focus();
-                            }
-                          } else {
-                            if (saveButtonRef.current) {
-                              saveButtonRef.current.focus();
-                            }
+                  <input
+                    ref={paidAmountInputRef}
+                    type="number"
+                    min="0"
+                    max={netAmount >= 0 ? netAmount : undefined}
+                    step="any"
+                    value={form.paidAmount === 0 ? "" : form.paidAmount}
+                    onChange={handlePaidAmountChange}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (balanceAmount > 0) {
+                          if (dueDateInputRef.current) {
+                            dueDateInputRef.current.focus();
+                          }
+                        } else {
+                          if (saveButtonRef.current) {
+                            saveButtonRef.current.focus();
                           }
                         }
-                      }}
-                      placeholder="0"
-                      className="pay-row-input paid-input"
-                      title="Paid Amount (PKR)"
-                    />
-                    <button
-                      type="button"
-                      className="exact-net-btn"
-                      onClick={handleExactNet}
-                      title="Fill Paid Amount with Net Amount"
-                    >
-                      {t("purchases.exact_net", "Exact Net")}
-                    </button>
-                  </div>
+                      }
+                    }}
+                    placeholder="0"
+                    className="pay-row-input paid-input"
+                    title="Paid Amount (PKR)"
+                  />
+                </div>
+
+                {/* 7. Exact Net button in the next new row (nothing on this row) */}
+                <div className="purchase-pay-row purchase-pay-exact-net-row">
+                  <button
+                    type="button"
+                    className="exact-net-btn exact-net-btn-full"
+                    onClick={handleExactNet}
+                    title="Fill Paid Amount with Net Amount"
+                  >
+                    ⚡ {t("purchases.exact_net", "Exact Net")}
+                  </button>
                 </div>
 
                 {/* 7. Balance Due (read-only, label + amount) */}
@@ -2437,6 +2481,29 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                               onClick={() => handleOpenReceipt(purchase)}
                               title="Print purchase receipt / voucher (80mm thermal & A4)"
                             />
+
+                            {/* Record Payment button for open credit balance */}
+                            {!purchase.is_deleted && Number(purchase.balance_amount || 0) > 0 && canRecordPayment ? (
+                              <TableActionButton
+                                variant="details"
+                                icon="💵"
+                                label="Pay"
+                                onClick={() => {
+                                  setPartyPaymentState({
+                                    isOpen: true,
+                                    partyId: purchase.supplier_id,
+                                    direction: "out",
+                                    initialTransaction: {
+                                      referenceType: "purchase",
+                                      referenceId: purchase.id,
+                                      transactionNumber: purchase.purchase_number,
+                                      balanceDue: Number(purchase.balance_amount || 0)
+                                    }
+                                  });
+                                }}
+                                title="Record supplier payment against this purchase"
+                              />
+                            ) : null}
 
                             {/* Edit Button - Guarded by canEdit */}
                             {!purchase.is_deleted && canEdit ? (
@@ -2916,6 +2983,20 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
         data={receiptPurchase}
         shopName={shopName}
         companyLogo={companyLogo}
+        onRecordPayment={(data) => {
+          setReceiptPurchase(null);
+          setPartyPaymentState({
+            isOpen: true,
+            partyId: data.supplier_id,
+            direction: "out",
+            initialTransaction: {
+              referenceType: "purchase",
+              referenceId: data.id,
+              transactionNumber: data.purchase_number,
+              balanceDue: Number(data.balance_amount || 0)
+            }
+          });
+        }}
       />
 
       {/* VENDOR RETURN (RMA) MODAL */}
@@ -2929,6 +3010,24 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
           context?.refreshAll?.();
         }}
       />
+
+      {/* PARTY PAYMENT MODAL */}
+      {partyPaymentState.isOpen && (
+        <PartyPaymentModal
+          isOpen={partyPaymentState.isOpen}
+          onClose={() => setPartyPaymentState({ isOpen: false, partyId: null, direction: "out", initialTransaction: null })}
+          parties={context.parties || []}
+          branches={context.branches || []}
+          preselectedPartyId={partyPaymentState.partyId}
+          initialDirection={partyPaymentState.direction}
+          initialTransaction={partyPaymentState.initialTransaction}
+          onPaymentSuccess={() => {
+            setPartyPaymentState({ isOpen: false, partyId: null, direction: "out", initialTransaction: null });
+            loadPurchases();
+            context?.refreshAll?.();
+          }}
+        />
+      )}
     </>
   );
 }

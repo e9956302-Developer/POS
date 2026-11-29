@@ -14964,6 +14964,52 @@ body.lang-ur,
   color: #ffffff;
 }
 
+.purchase-pay-net {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  min-height: 36px;
+  padding: 0.25rem 0.6rem;
+  border-radius: 6px;
+  background: var(--primary-subtle, rgba(56, 189, 248, 0.12));
+  border: 1px solid var(--primary, #38bdf8);
+  margin-bottom: 0.35rem;
+  box-sizing: border-box;
+}
+
+.purchase-pay-exact-net-row {
+  display: flex;
+  width: 100%;
+  margin: 0.15rem 0 0.25rem 0;
+  box-sizing: border-box;
+}
+
+.exact-net-btn-full {
+  width: 100%;
+  height: 2rem;
+  padding: 0 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid var(--primary, #38bdf8);
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--primary, #38bdf8);
+  cursor: pointer;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  transition: all 0.15s ease;
+  box-sizing: border-box;
+}
+
+.exact-net-btn-full:hover {
+  background: var(--primary, #38bdf8);
+  color: #ffffff;
+}
+
 .purchase-pill-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
