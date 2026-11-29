@@ -1919,22 +1919,26 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                             <td className="col-item">
                               <div className="item-cell-content">
                                 <div className="item-name-row">
-                                  <span className={`pos-item-badge ${isPhone ? "phone" : "product"}`}>
-                                    {isPhone ? "📱 Handset" : "📦 Product"}
-                                  </span>
+                                  {isPhone && (
+                                    <span className="pos-item-badge phone">
+                                      📱 Handset
+                                    </span>
+                                  )}
                                   <strong className="item-title">{item.modelTitle || item.productName || item.name || "Item"}</strong>
                                 </div>
-                                <div className="item-sub-row">
-                                  {isPhone ? (
+                                {isPhone ? (
+                                  <div className="item-sub-row">
                                     <span className="item-sub-imei">
                                       IMEI: <strong>{item.imei}</strong>
                                     </span>
-                                  ) : (
+                                  </div>
+                                ) : item.sku ? (
+                                  <div className="item-sub-row">
                                     <span className="item-sub-meta">
-                                      {item.sku ? `SKU: ${item.sku} • ` : ""}{item.categoryName || "Accessory"}
+                                      SKU: {item.sku}
                                     </span>
-                                  )}
-                                </div>
+                                  </div>
+                                ) : null}
                               </div>
                             </td>
                             <td className="col-qty">

@@ -2079,21 +2079,35 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                                 >
                                   {item.name}
                                 </span>
-                                <span
-                                  className="muted small"
-                                  style={{
-                                    fontSize: "0.72rem",
-                                    color: "var(--text-muted)",
-                                    whiteSpace: "nowrap",
-                                    overflow: "hidden",
-                                    textOverflow: "ellipsis"
-                                  }}
-                                  title={isPhone ? `📱 IMEI: ${item.imei || "N/A"}${item.color ? ` • ${item.color}` : ""}${item.storage ? ` ${item.storage}` : ""}` : `📦 SKU: ${item.sku || "N/A"}`}
-                                >
-                                  {isPhone
-                                    ? `📱 IMEI: ${item.imei || "N/A"}${item.color ? ` • ${item.color}` : ""}${item.storage ? ` ${item.storage}` : ""}`
-                                    : `📦 SKU: ${item.sku || "N/A"}`}
-                                </span>
+                                {isPhone ? (
+                                  <span
+                                    className="muted small"
+                                    style={{
+                                      fontSize: "0.72rem",
+                                      color: "var(--text-muted)",
+                                      whiteSpace: "nowrap",
+                                      overflow: "hidden",
+                                      textOverflow: "ellipsis"
+                                    }}
+                                    title={`📱 IMEI: ${item.imei || "N/A"}${item.color ? ` • ${item.color}` : ""}${item.storage ? ` ${item.storage}` : ""}`}
+                                  >
+                                    {`📱 IMEI: ${item.imei || "N/A"}${item.color ? ` • ${item.color}` : ""}${item.storage ? ` ${item.storage}` : ""}`}
+                                  </span>
+                                ) : (item.sku && item.sku !== "N/A") ? (
+                                  <span
+                                    className="muted small"
+                                    style={{
+                                      fontSize: "0.72rem",
+                                      color: "var(--text-muted)",
+                                      whiteSpace: "nowrap",
+                                      overflow: "hidden",
+                                      textOverflow: "ellipsis"
+                                    }}
+                                    title={`📦 SKU: ${item.sku}`}
+                                  >
+                                    {`📦 SKU: ${item.sku}`}
+                                  </span>
+                                ) : null}
                               </div>
                             </td>
 
