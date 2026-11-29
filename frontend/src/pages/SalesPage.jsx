@@ -125,6 +125,34 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
   const [showQuickProductModal, setShowQuickProductModal] = useState(false);
   const [showWalkInDetails, setShowWalkInDetails] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
+
+  // Sales Directory & Search State
+  const [salesList, setSalesList] = useState([]);
+  const [loadingList, setLoadingList] = useState(false);
+  const [search, setSearch] = useState("");
+  const [branchFilter, setBranchFilter] = useState(defaultBranchId);
+  const [statusFilter, setStatusFilter] = useState("all"); // "all" | "active" | "deleted"
+  const [paymentFilter, setPaymentFilter] = useState("all"); // "all" | "paid" | "partial" | "unpaid"
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  // Edit Sale Modal State
+  const [editModalOrder, setEditModalOrder] = useState(null);
+  const [editForm, setEditForm] = useState(null);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [editError, setEditError] = useState("");
+
+  // Delete / Void Modal State
+  const [deleteModalOrder, setDeleteModalOrder] = useState(null);
+  const [deletionReason, setDeletionReason] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Receipt Modal State
+  const [receiptOrder, setReceiptOrder] = useState(null);
+  const [receiptMode, setReceiptMode] = useState("thermal"); // "thermal" | "standard"
+  const [returnOrder, setReturnOrder] = useState(null);
   const isBranchFixed = Boolean(context.session?.is_branch_locked || context.session?.branchLocked);
   const currentBranch = (context?.branches || []).find((b) => String(b.id) === String(form.branchId));
   const currentBranchName = currentBranch?.name || context?.session?.branch_name || (isUrdu ? "موجودہ برانچ" : "current branch");
@@ -214,6 +242,9 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
       // Check if a modal dialog is open: shortcuts are suspended
       const isModalOpen = Boolean(
         receiptOrder ||
+        editModalOrder ||
+        deleteModalOrder ||
+        returnOrder ||
         showQuickProductModal ||
         showWalkInDetails ||
         document.querySelector(".modal-backdrop, .modal-overlay, dialog[open], .app-modal")
@@ -255,7 +286,19 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
 
     window.addEventListener("keydown", handleGlobalKeyDown);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-  }, [activeTab, receiptOrder, showQuickProductModal, showWalkInDetails, form.paymentMethod, focusUniversalScanField, focusModeButton, handleSubmit]);
+  }, [
+    activeTab,
+    receiptOrder,
+    editModalOrder,
+    deleteModalOrder,
+    returnOrder,
+    showQuickProductModal,
+    showWalkInDetails,
+    form.paymentMethod,
+    focusUniversalScanField,
+    focusModeButton,
+    handleSubmit
+  ]);
 
   // Close attached dropdown on click outside
   useEffect(() => {
@@ -270,34 +313,6 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
-
-  // Sales Directory & Search State
-  const [salesList, setSalesList] = useState([]);
-  const [loadingList, setLoadingList] = useState(false);
-  const [search, setSearch] = useState("");
-  const [branchFilter, setBranchFilter] = useState(defaultBranchId);
-  const [statusFilter, setStatusFilter] = useState("all"); // "all" | "active" | "deleted"
-  const [paymentFilter, setPaymentFilter] = useState("all"); // "all" | "paid" | "partial" | "unpaid"
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Edit Sale Modal State
-  const [editModalOrder, setEditModalOrder] = useState(null);
-  const [editForm, setEditForm] = useState(null);
-  const [isSavingEdit, setIsSavingEdit] = useState(false);
-  const [editError, setEditError] = useState("");
-
-  // Delete / Void Modal State
-  const [deleteModalOrder, setDeleteModalOrder] = useState(null);
-  const [deletionReason, setDeletionReason] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  // Receipt Modal State
-  const [receiptOrder, setReceiptOrder] = useState(null);
-  const [receiptMode, setReceiptMode] = useState("thermal"); // "thermal" | "standard"
-  const [returnOrder, setReturnOrder] = useState(null);
 
   const customerOptions = useMemo(
     () => (context.parties || []).filter((party) => party.party_type === "customer" || party.party_type === "both"),

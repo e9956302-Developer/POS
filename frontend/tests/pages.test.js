@@ -91,7 +91,7 @@ test("purchases page renders purchase entry fields", () => {
 
 test("sales page renders sale entry fields", () => {
   const html = render(React.createElement(modules.sales.SalesPage, { context }));
-  assert.match(html, /Create Sale/);
+  assert.match(html, /Complete Sale/);
   assert.match(html, /Walk in \/ new customer/);
 });
 

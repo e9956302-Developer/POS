@@ -98,6 +98,35 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
   const [showQuickProductModal, setShowQuickProductModal] = useState(false);
   const [showQuickModelModal, setShowQuickModelModal] = useState(false);
 
+  const [productsList, setProductsList] = useState(context?.products || []);
+  const [modelsList, setModelsList] = useState(context?.models || []);
+
+  // Purchases History State
+  const [purchasesList, setPurchasesList] = useState([]);
+  const [isLoadingPurchases, setIsLoadingPurchases] = useState(false);
+  const [search, setSearch] = useState("");
+  const [branchFilter, setBranchFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  // Edit Purchase Modal State
+  const [editModalOrder, setEditModalOrder] = useState(null);
+  const [editForm, setEditForm] = useState(null);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [editError, setEditError] = useState("");
+
+  // Delete / Void Modal State
+  const [deleteModalOrder, setDeleteModalOrder] = useState(null);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  // Receipt Modal State
+  const [receiptPurchase, setReceiptPurchase] = useState(null);
+  const [lastSavedPurchase, setLastSavedPurchase] = useState(null);
+  const [returnPurchaseOrder, setReturnPurchaseOrder] = useState(null);
+
   // Close attached dropdown on click outside
   useEffect(() => {
     function handleClickOutside(event) {
@@ -233,7 +262,8 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
         showQRModal ||
         editModalOrder ||
         deleteModalOrder ||
-        receiptModalOrder ||
+        receiptPurchase ||
+        returnPurchaseOrder ||
         document.querySelector(".modal-backdrop, .modal-dialog, .pos-modal-overlay, dialog[open]")
       );
       if (isModalOpen) return;
@@ -270,37 +300,9 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
     showQRModal,
     editModalOrder,
     deleteModalOrder,
-    receiptModalOrder
+    receiptPurchase,
+    returnPurchaseOrder
   ]);
-
-  const [productsList, setProductsList] = useState(context?.products || []);
-  const [modelsList, setModelsList] = useState(context?.models || []);
-
-  // Purchases History State
-  const [purchasesList, setPurchasesList] = useState([]);
-  const [isLoadingPurchases, setIsLoadingPurchases] = useState(false);
-  const [search, setSearch] = useState("");
-  const [branchFilter, setBranchFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Edit Purchase Modal State
-  const [editModalOrder, setEditModalOrder] = useState(null);
-  const [editForm, setEditForm] = useState(null);
-  const [isSavingEdit, setIsSavingEdit] = useState(false);
-  const [editError, setEditError] = useState("");
-
-  // Delete / Void Modal State
-  const [deleteModalOrder, setDeleteModalOrder] = useState(null);
-  const [deleteReason, setDeleteReason] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState("");
-
-  // Receipt Modal State
-  const [receiptPurchase, setReceiptPurchase] = useState(null);
-  const [lastSavedPurchase, setLastSavedPurchase] = useState(null);
-  const [returnPurchaseOrder, setReturnPurchaseOrder] = useState(null);
 
   const availableProducts = useMemo(() => {
     if (Array.isArray(productsList) && productsList.length > 0) return productsList;
