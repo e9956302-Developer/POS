@@ -14978,6 +14978,7 @@ body.lang-ur,
   box-sizing: border-box;
 }
 
+.sale-pay-exact-net-row,
 .purchase-pay-exact-net-row {
   display: flex;
   width: 100%;

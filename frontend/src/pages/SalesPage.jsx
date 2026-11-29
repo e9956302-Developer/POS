@@ -111,6 +111,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
   const cashBtnRef = useRef(null);
   const bankBtnRef = useRef(null);
   const walletBtnRef = useRef(null);
+  const chequeBtnRef = useRef(null);
   const paymentModesRef = useRef(null);
   const hasManuallyEditedReceivedRef = useRef(false);
   const [highlightedMode, setHighlightedMode] = useState("cash");
@@ -166,12 +167,14 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
         bankBtnRef.current.focus();
       } else if (modeId === "wallet" && walletBtnRef.current) {
         walletBtnRef.current.focus();
+      } else if (modeId === "cheque" && chequeBtnRef.current) {
+        chequeBtnRef.current.focus();
       }
     }, 10);
   }, []);
 
   const handlePaymentModeKeyDown = useCallback((e, modeId) => {
-    const modes = ["cash", "bank_transfer", "wallet"];
+    const modes = ["cash", "bank_transfer", "wallet", "cheque"];
     const curIdx = modes.indexOf(highlightedMode || modeId);
 
     if (e.key === "ArrowRight") {
@@ -1684,7 +1687,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
 
             {/* ROW 2: Date and Store Outlet fields (generous, sufficient width so they are visible to read) */}
             <div
-              className="pos-sale-row-2 pos-sale-info-row-2 sale-info-row sale-info-row-2"
+              className="pos-sale-row-2 pos-sale-info-row-2 sale-info-row sale-info-row-2 pos-branch-inline-bar"
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -2342,7 +2345,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 ref={paymentModesRef}
                 className="pos-pill-group"
                 title="Payment Method (F10)"
-                style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.25rem", marginBottom: "0.35rem" }}
+                style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.25rem", marginBottom: "0.35rem" }}
               >
                 <button
                   ref={cashBtnRef}
@@ -2389,10 +2392,28 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 >
                   📱 {t("sales.wallet", "Wallet")}
                 </button>
+                <button
+                  ref={chequeBtnRef}
+                  type="button"
+                  className={`pos-pill-btn ${form.paymentMethod === "cheque" ? "active" : ""} ${highlightedMode === "cheque" ? "keyboard-highlight" : ""}`}
+                  onClick={() => {
+                    setHighlightedMode("cheque");
+                    setForm({ ...form, paymentMethod: "cheque" });
+                  }}
+                  onFocus={() => setHighlightedMode("cheque")}
+                  onKeyDown={(e) => handlePaymentModeKeyDown(e, "cheque")}
+                  title="Payment Method (F10)"
+                  style={{ height: "30px", padding: "0 2px", fontSize: "0.76rem" }}
+                >
+                  📝 {t("sales.cheque", "Cheque")}
+                </button>
               </div>
 
-              {/* Row 6: Amount Received + Exact Net on SAME row */}
-              <div style={{ display: "flex", gap: "0.35rem", alignItems: "center", marginBottom: "0.35rem" }}>
+              {/* Row 6: Amount Received */}
+              <div className="sale-pay-row sale-pay-received" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.35rem" }}>
+                <span className="pay-row-label muted small" style={{ fontSize: "0.8rem", fontWeight: "600", whiteSpace: "nowrap" }}>
+                  {t("sales.amount_received", "Amount Received")}:
+                </span>
                 <input
                   ref={paidAmountInputRef}
                   type="number"
@@ -2420,8 +2441,8 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   }}
                   placeholder={t("sales.amount_received", "Amount Received")}
                   style={{
-                    flex: 1,
-                    minWidth: "clamp(7rem, 45%, 8.5rem)",
+                    width: "clamp(6.5rem, 50%, 8.5rem)",
+                    minWidth: "6.5rem",
                     padding: "0.3rem 0.5rem",
                     fontSize: "0.92rem",
                     fontWeight: "700",
@@ -2431,20 +2452,27 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     background: "var(--input-bg, var(--surface))",
                     color: "var(--text)",
                     direction: "ltr",
-                    textAlign: isRtl ? "right" : "left",
+                    textAlign: isRtl ? "left" : "right",
                     boxSizing: "border-box"
                   }}
                 />
+              </div>
+
+              {/* Row 6b: Exact Net button in the next new row (nothing on this row) */}
+              <div className="sale-pay-row sale-pay-exact-net-row" style={{ display: "flex", width: "100%", margin: "0.15rem 0 0.35rem 0", boxSizing: "border-box" }}>
                 <button
                   type="button"
-                  className="pos-quick-cash-btn"
+                  className="pos-quick-cash-btn exact-net-btn exact-net-btn-full"
                   onClick={() => handleQuickCash("exact")}
+                  title="Fill Amount Received with Grand Total"
                   style={{
-                    flex: "0 0 auto",
-                    height: "34px",
+                    width: "100%",
+                    height: "2rem",
                     padding: "0 0.5rem",
-                    fontSize: "0.76rem",
-                    whiteSpace: "nowrap"
+                    fontSize: "0.78rem",
+                    fontWeight: "700",
+                    whiteSpace: "nowrap",
+                    boxSizing: "border-box"
                   }}
                 >
                   💵 {t("sales.exact_net", "Exact Net (Auto-fill)")}
@@ -3013,6 +3041,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                       <option value="cash">Cash (Counter)</option>
                       <option value="bank_transfer">Bank Transfer</option>
                       <option value="mobile_wallet">Mobile Wallet</option>
+                      <option value="cheque">Cheque</option>
                     </select>
                   </label>
 

@@ -340,7 +340,7 @@ CREATE TABLE IF NOT EXISTS sale_orders (
   branch_id INT NOT NULL,
   customer_id INT NULL,
   sale_date DATE NOT NULL,
-  payment_method ENUM('cash', 'bank_transfer', 'mobile_wallet') NOT NULL DEFAULT 'cash',
+  payment_method VARCHAR(50) NOT NULL DEFAULT 'cash',
   subtotal DECIMAL(12,2) NOT NULL DEFAULT 0,
   discount_type ENUM('fixed', 'percentage') NOT NULL DEFAULT 'fixed',
   discount_value DECIMAL(12,2) NOT NULL DEFAULT 0,
