@@ -762,6 +762,17 @@ export function ReceiptModal({
                         <span>Balance:</span>
                         <span>PKR {balanceAmount.toLocaleString()}</span>
                       </div>
+                      {data.payment_allocations && data.payment_allocations.length > 0 && (
+                        <div style={{ marginTop: "0.5rem", paddingTop: "0.4rem", borderTop: "1px dashed #cbd5e1", fontSize: "0.82rem" }}>
+                          <div style={{ fontWeight: "700", marginBottom: "0.25rem", color: "#475569" }}>Payment Allocations:</div>
+                          {data.payment_allocations.map((alloc) => (
+                            <div key={alloc.id} style={{ display: "flex", justifyContent: "space-between", color: "#64748b" }}>
+                              <span>{String(alloc.created_at || "").slice(0, 10)} (Pmt #{alloc.payment_id})</span>
+                              <span>PKR {Number(alloc.applied_amount).toLocaleString()}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </>
                   )}
                 </div>
@@ -819,6 +830,17 @@ export function ReceiptModal({
           </div>
 
           <div style={{ display: "flex", gap: "0.5rem" }}>
+            {balanceAmount > 0 && onRecordPayment && (
+              <button
+                type="button"
+                className="primary-btn btn-sm"
+                style={{ background: "#2563eb", borderColor: "#1d4ed8" }}
+                onClick={() => onRecordPayment(data)}
+                title="Record payment against this transaction"
+              >
+                💵 Record Payment
+              </button>
+            )}
             <button type="button" className="secondary-btn" onClick={onClose}>
               Close
             </button>
