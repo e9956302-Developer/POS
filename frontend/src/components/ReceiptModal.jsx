@@ -19,7 +19,8 @@ export function ReceiptModal({
   title = "",
   defaultMode = "thermal",
   shopName: propShopName = "",
-  companyLogo: propCompanyLogo = ""
+  companyLogo: propCompanyLogo = "",
+  onRecordPayment = null
 }) {
   const { isRtl, isUrdu } = useLanguage();
   const [receiptMode, setReceiptMode] = useState(defaultMode); // "thermal" | "standard"
@@ -482,6 +483,17 @@ export function ReceiptModal({
                       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.72rem", color: "#b45309" }}>
                         <span>Credit Due Date:</span>
                         <span style={{ direction: "ltr" }}>{data.due_date.slice(0, 10)}</span>
+                      </div>
+                    )}
+                    {data.payment_allocations && data.payment_allocations.length > 0 && (
+                      <div style={{ marginTop: "0.4rem", paddingTop: "0.3rem", borderTop: "1px dotted #888", fontSize: "0.75rem" }}>
+                        <div style={{ fontWeight: "700", marginBottom: "2px" }}>Payment Allocations:</div>
+                        {data.payment_allocations.map((alloc) => (
+                          <div key={alloc.id} style={{ display: "flex", justifyContent: "space-between" }}>
+                            <span>{String(alloc.created_at || "").slice(0, 10)}</span>
+                            <span>Rs. {Number(alloc.applied_amount).toLocaleString()}</span>
+                          </div>
+                        ))}
                       </div>
                     )}
                   </>

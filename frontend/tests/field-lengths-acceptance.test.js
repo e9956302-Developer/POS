@@ -156,7 +156,7 @@ test("Field Length Acceptance: Date fields fit complete date without clipping ca
   // SalesPage Sale Date wrapper has clamp(9.5rem, 12%, 11rem)
   assert.match(
     salesSource,
-    /flex:\s*"1 1 clamp\(9\.5rem,\s*12%,\s*11rem\)",\s*minWidth:\s*"clamp\(9\.5rem,\s*12%,\s*11rem\)"/s,
+    /flex:\s*"0 1 clamp\(13rem,\s*25%,\s*18rem\)",\s*minWidth:\s*"clamp\(12rem,\s*22%,\s*16rem\)"/s,
     "Sale Date in SalesPage has clamp(9.5rem, 12%, 11rem)"
   );
 
@@ -170,7 +170,7 @@ test("Field Length Acceptance: Date fields fit complete date without clipping ca
   // PurchasesPage Purchase Date has clamp(9.5rem, 12%, 11rem)
   assert.match(
     stylesSource,
-    /\.purchase-info-row-2\s+\.vendor-field-date\s*\{[^}]*width:\s*clamp\(9\.5rem,\s*12%,\s*11rem\);/s,
+    /\.purchase-info-row-2\s+\.vendor-field-date[^}]*\{[^}]*width:\s*clamp\(13rem,\s*25%,\s*18rem\);/s,
     "Purchase Date in PurchasesPage has clamp(9.5rem, 12%, 11rem)"
   );
 
@@ -195,11 +195,11 @@ test("Field Length Acceptance: Purchaser CNIC, Name, Customer, Supplier, and Out
     "Customer dropdown wrapper in SalesPage has clamp(16rem, 30%, 26rem)"
   );
 
-  // Walk-in Name and Phone in SalesPage popover: clamp(11rem, 18vw, 15rem)
+  // Walk-in Name and Phone in SalesPage 1st row: clamp(11rem, 16%, 15rem)
   assert.match(
     salesSource,
-    /width:\s*"clamp\(11rem,\s*18vw,\s*15rem\)",\s*minWidth:\s*"11rem"/s,
-    "Walk-in Name and Phone in SalesPage have clamp(11rem, 18vw, 15rem)"
+    /minWidth:\s*"clamp\(11rem,\s*16%,\s*15rem\)"/s,
+    "Walk-in Name in SalesPage 1st row has clamp(11rem, 16%, 15rem)"
   );
 
   // Supplier dropdown wrapper in PurchasesPage: clamp(16rem, 30%, 26rem)
@@ -226,12 +226,12 @@ test("Field Length Acceptance: Purchaser CNIC, Name, Customer, Supplier, and Out
   // Outlet dropdown: clamp(11rem, 16%, 15rem) in SalesPage, clamp(12rem, 20%, 16rem) in PurchasesPage
   assert.match(
     salesSource,
-    /flex:\s*"1\.2 1 clamp\(11rem,\s*16%,\s*15rem\)",\s*minWidth:\s*"clamp\(11rem,\s*16%,\s*15rem\)"/s,
+    /flex:\s*"1 1 clamp\(18rem,\s*40%,\s*32rem\)",\s*minWidth:\s*"clamp\(16rem,\s*35%,\s*26rem\)"/s,
     "Outlet dropdown in SalesPage has clamp(11rem, 16%, 15rem)"
   );
   assert.match(
     stylesSource,
-    /\.purchase-info-row-2\s+\.vendor-field-outlet\s*\{[^}]*width:\s*clamp\(12rem,\s*20%,\s*16rem\);/s,
+    /\.purchase-info-row-2\s+\.vendor-field-outlet[^}]*\{[^}]*flex:\s*1\s+1\s+clamp\(18rem,\s*40%,\s*32rem\);/s,
     "Outlet dropdown in PurchasesPage has clamp(12rem, 20%, 16rem)"
   );
 

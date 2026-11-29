@@ -221,12 +221,13 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
   // Default focus on Vendor / Supplier Field on mount and tab change
   useEffect(() => {
     if (activeTab === "new") {
+      focusUniversalScanField();
       const timer = setTimeout(() => {
         focusVendorField();
       }, 70);
       return () => clearTimeout(timer);
     }
-  }, [activeTab, focusVendorField]);
+  }, [activeTab, focusVendorField, focusUniversalScanField]);
 
   const focusPaymentMethod = useCallback((modeToFocus) => {
     const targetMode = modeToFocus || form.paymentMethod || "cash";

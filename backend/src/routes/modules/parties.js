@@ -225,6 +225,236 @@ partiesRouter.put(
   })
 );
 
+// GET Party Ledger: Chronological entries with single-entry payments and allocation breakdown
+partiesRouter.get(
+  "/:id/ledger",
+  asyncHandler(async (req, res) => {
+    const partyId = req.params.id;
+    const businessId = req.user.business_id;
+
+    const [party] = await query(
+      `SELECT * FROM parties WHERE id = :id AND business_id = :businessId`,
+      { id: partyId, businessId }
+    );
+    if (!party) {
+      throw badRequest("Party not found");
+    }
+
+    if (party.branch_id) {
+      await assertBranchAccess(req.user, party.branch_id);
+    }
+
+    const entries = [];
+
+    // 1. Opening Balance
+    const obTotal = Number(party.opening_balance || 0);
+    const obPaid = Number(party.opening_balance_paid || 0);
+    const obDue = Math.max(0, obTotal - obPaid);
+    const obType = party.opening_balance_type || (party.party_type === "vendor" ? "payable" : "receivable");
+
+    if (obTotal > 0) {
+      entries.push({
+        id: `ob-${party.id}`,
+        date: party.opening_balance_date ? String(party.opening_balance_date).slice(0, 10) : String(party.created_at).slice(0, 10),
+        rawDate: new Date(party.opening_balance_date || party.created_at).getTime(),
+        type: "opening_balance",
+        referenceNumber: "Opening Balance",
+        description: `Opening Balance (${obType === "payable" ? "Payable" : "Receivable"})`,
+        debit: obType === "receivable" ? obTotal : 0,
+        credit: obType === "payable" ? obTotal : 0,
+        totalAmount: obTotal,
+        paidAmount: obPaid,
+        balanceAmount: obDue
+      });
+    }
+
+    // 2. Sales Orders
+    const sales = await query(
+      `SELECT so.id, so.invoice_number, so.sale_date, so.total_amount, so.paid_amount, so.balance_amount, so.payment_method, so.created_at
+       FROM sale_orders so
+       WHERE so.customer_id = :id
+       ORDER BY so.sale_date ASC, so.id ASC`,
+      { id: partyId }
+    );
+    for (const s of sales) {
+      entries.push({
+        id: `sale-${s.id}`,
+        saleId: s.id,
+        date: s.sale_date ? String(s.sale_date).slice(0, 10) : "",
+        rawDate: new Date(s.sale_date || s.created_at).getTime(),
+        type: "sale",
+        referenceNumber: s.invoice_number || `Sale #${s.id}`,
+        description: `Sale Invoice #${s.invoice_number || s.id}`,
+        debit: Number(s.total_amount || 0),
+        credit: 0,
+        totalAmount: Number(s.total_amount || 0),
+        paidAmount: Number(s.paid_amount || 0),
+        balanceAmount: Number(s.balance_amount || 0),
+        initialPayment: Number(s.paid_amount || 0) > 0 ? {
+          amount: Number(s.paid_amount || 0),
+          paymentMethod: s.payment_method || "cash"
+        } : null
+      });
+    }
+
+    // 3. Purchase Orders
+    const purchases = await query(
+      `SELECT po.id, po.invoice_number, po.purchase_date, po.total_amount, po.paid_amount, po.balance_amount, po.payment_method, po.created_at
+       FROM purchase_orders po
+       WHERE po.vendor_id = :id
+       ORDER BY po.purchase_date ASC, po.id ASC`,
+      { id: partyId }
+    );
+    for (const p of purchases) {
+      entries.push({
+        id: `purchase-${p.id}`,
+        purchaseId: p.id,
+        date: p.purchase_date ? String(p.purchase_date).slice(0, 10) : "",
+        rawDate: new Date(p.purchase_date || p.created_at).getTime(),
+        type: "purchase",
+        referenceNumber: p.invoice_number || `Purchase #${p.id}`,
+        description: `Purchase Bill #${p.invoice_number || p.id}`,
+        debit: 0,
+        credit: Number(p.total_amount || 0),
+        totalAmount: Number(p.total_amount || 0),
+        paidAmount: Number(p.paid_amount || 0),
+        balanceAmount: Number(p.balance_amount || 0),
+        initialPayment: Number(p.paid_amount || 0) > 0 ? {
+          amount: Number(p.paid_amount || 0),
+          paymentMethod: p.payment_method || "cash"
+        } : null
+      });
+    }
+
+    // 4. Payments Recorded (Full Amount ONE entry with allocations)
+    const payments = await query(
+      `SELECT p.id, p.payment_number, p.direction, p.amount, p.applied_amount, p.advance_amount,
+              p.payment_date, p.payment_method, p.account, p.notes, p.created_at,
+              u.full_name AS created_by_name
+       FROM payments p
+       LEFT JOIN users u ON u.id = p.created_by
+       WHERE p.party_id = :id
+       ORDER BY p.payment_date ASC, p.id ASC`,
+      { id: partyId }
+    );
+
+    for (const pay of payments) {
+      const payAllocations = await query(
+        `SELECT id, reference_type, reference_id, reference_number, applied_amount
+         FROM payment_allocations
+         WHERE payment_id = :payId
+         ORDER BY id ASC`,
+        { payId: pay.id }
+      );
+
+      const isReceived = pay.direction === "in";
+      const fullAmount = Number(pay.amount || 0);
+
+      entries.push({
+        id: `payment-${pay.id}`,
+        paymentId: pay.id,
+        date: pay.payment_date ? String(pay.payment_date).slice(0, 10) : "",
+        rawDate: new Date(pay.payment_date || pay.created_at).getTime(),
+        type: isReceived ? "payment_received" : "payment_made",
+        direction: pay.direction,
+        referenceNumber: pay.payment_number || `PAY-${pay.id}`,
+        description: isReceived ? "Payment Received" : "Payment Made",
+        account: pay.account || pay.payment_method || "Cash",
+        paymentMethod: pay.payment_method || "cash",
+        notes: pay.notes || "",
+        createdByName: pay.created_by_name || "System",
+        amount: fullAmount,
+        appliedAmount: Number(pay.applied_amount || fullAmount),
+        advanceAmount: Number(pay.advance_amount || 0),
+        debit: !isReceived ? fullAmount : 0,
+        credit: isReceived ? fullAmount : 0,
+        allocations: payAllocations.map((a) => ({
+          id: a.id,
+          referenceType: a.reference_type,
+          referenceId: a.reference_id,
+          referenceNumber: a.reference_number || (a.reference_type === "opening_balance" ? "Opening Balance" : `#${a.reference_id}`),
+          appliedAmount: Number(a.applied_amount || 0)
+        }))
+      });
+    }
+
+    // Sort entries chronologically: rawDate ASC, then by id
+    entries.sort((a, b) => {
+      if (a.rawDate !== b.rawDate) return a.rawDate - b.rawDate;
+      return a.id.localeCompare(b.id);
+    });
+
+    // Compute running balance based on party perspective
+    // For Customer: Debit increases what customer owes us, Credit decreases it
+    // For Vendor: Credit increases what we owe vendor, Debit decreases it
+    let runningBalance = 0;
+    const isCustomerType = party.party_type === "customer";
+    const isVendorType = party.party_type === "vendor";
+
+    for (const item of entries) {
+      if (isVendorType) {
+        runningBalance += (item.credit - item.debit);
+      } else {
+        runningBalance += (item.debit - item.credit);
+      }
+      item.runningBalance = runningBalance;
+    }
+
+    // Summary calculations
+    let totalReceivables = 0;
+    let totalPayables = 0;
+    let totalReceived = 0;
+    let totalPaid = 0;
+
+    for (const e of entries) {
+      if (e.type === "sale" || (e.type === "opening_balance" && obType === "receivable")) {
+        totalReceivables += e.totalAmount;
+      }
+      if (e.type === "purchase" || (e.type === "opening_balance" && obType === "payable")) {
+        totalPayables += e.totalAmount;
+      }
+      if (e.type === "payment_received") {
+        totalReceived += e.amount;
+      }
+      if (e.type === "payment_made") {
+        totalPaid += e.amount;
+      }
+    }
+
+    // Calculate current dues
+    const currentReceivableDue = sales.reduce((sum, s) => sum + Number(s.balance_amount || 0), 0) + (obType === "receivable" ? obDue : 0);
+    const currentPayableDue = purchases.reduce((sum, p) => sum + Number(p.balance_amount || 0), 0) + (obType === "payable" ? obDue : 0);
+
+    res.json({
+      party: {
+        id: party.id,
+        name: party.name,
+        partyType: party.party_type,
+        phone: party.phone,
+        cnic: party.cnic,
+        contactPerson: party.contact_person,
+        branchId: party.branch_id,
+        openingBalance: obTotal,
+        openingBalanceType: obType,
+        openingBalancePaid: obPaid,
+        openingBalanceDue: obDue,
+        advanceBalance: Number(party.advance_balance || 0)
+      },
+      entries,
+      summary: {
+        totalReceivables,
+        totalPayables,
+        totalReceived,
+        totalPaid,
+        currentReceivableDue,
+        currentPayableDue,
+        advanceBalance: Number(party.advance_balance || 0),
+        finalBalance: runningBalance
+      }
+    });
+  })
+);
+
 partiesRouter.delete(
   "/:id",
   requirePermission("parties", "delete"),

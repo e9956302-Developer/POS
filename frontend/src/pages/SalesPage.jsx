@@ -195,7 +195,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
       setTimeout(() => {
         if (paidAmountInputRef.current) {
           paidAmountInputRef.current.focus();
-          try { paidAmountInputRef.current.select?.(); } catch {}
+          try { paidAmountInputRef.current.select?.(); } catch { }
         }
       }, 10);
       return;
@@ -206,7 +206,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
     setTimeout(() => {
       if (scannerInputRef.current && typeof scannerInputRef.current.focus === "function") {
         scannerInputRef.current.focus();
-        try { scannerInputRef.current.select?.(); } catch {}
+        try { scannerInputRef.current.select?.(); } catch { }
       } else {
         const el = document.querySelector(".pos-scanner-input");
         if (el) el.focus();
@@ -215,12 +215,13 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
   }, []);
 
   const handleCustomerNext = useCallback(() => {
-    if (showWalkInDetails && !form.customerId && customerNameRef.current) {
+    if (!form.customerId && customerNameRef.current) {
       customerNameRef.current.focus();
+      try { customerNameRef.current.select?.(); } catch { }
     } else if (saleDateInputRef.current) {
       saleDateInputRef.current.focus();
     }
-  }, [showWalkInDetails, form.customerId]);
+  }, [form.customerId]);
 
   // Default focus on Customer field on mount / checkout tab enter
   useEffect(() => {
@@ -263,7 +264,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
         e.preventDefault();
         if (discountInputRef.current) {
           discountInputRef.current.focus();
-          try { discountInputRef.current.select?.(); } catch {}
+          try { discountInputRef.current.select?.(); } catch { }
         }
         return;
       }
@@ -1162,7 +1163,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
       setError(isUrdu ? "براہ کرم باقی رقم کے لیے کریڈٹ کی آخری تاریخ منتخب کریں" : "Please select a Credit Due Date for remaining balance.");
       if (dueDateInputRef.current) {
         dueDateInputRef.current.focus();
-        try { dueDateInputRef.current.showPicker?.(); } catch {}
+        try { dueDateInputRef.current.showPicker?.(); } catch { }
       }
       return;
     }
@@ -1203,10 +1204,10 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
         quickCustomer: form.customerId
           ? null
           : {
-              name: form.quickCustomerName || "Walk-in Customer",
-              phone: form.quickCustomerPhone || null,
-              cnic: form.quickCustomerCnic || null
-            },
+            name: form.quickCustomerName || "Walk-in Customer",
+            phone: form.quickCustomerPhone || null,
+            cnic: form.quickCustomerCnic || null
+          },
         saleDate: form.saleDate,
         paymentMethod: form.paymentMethod,
         discountType: form.discountType || "fixed",
@@ -1389,12 +1390,12 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
         quickCustomer: editForm.customerId
           ? null
           : editForm.quickCustomerName
-          ? {
+            ? {
               name: editForm.quickCustomerName,
               phone: editForm.quickCustomerPhone,
               cnic: editForm.quickCustomerCnic
             }
-          : null,
+            : null,
         saleDate: editForm.saleDate,
         paymentMethod: editForm.paymentMethod,
         taxAmount: Number(editForm.taxAmount || 0),
@@ -1531,197 +1532,216 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
         <div className="pos-screen-layout pos-layout">
           {/* LEFT COLUMN: Customer Info, Scanner Row, Errors, and Cart Table */}
           <div className="pos-screen-left-col">
-            {/* ROW 1: Sale info (Customer info, Sale Date, Outlet / Branch) */}
-          <div
-            className="pos-sale-row-1 pos-purchase-row-1 pos-branch-inline-bar pos-fixed-info-row"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              height: "38px",
-              maxHeight: "48px",
-              marginBottom: "0.35rem",
-              width: "100%",
-              boxSizing: "border-box"
-            }}
-          >
-            {/* 1. Customer info (widest share: flex-grow) */}
-            <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", flex: "3.2 1 clamp(16rem, 30%, 26rem)", minWidth: "clamp(16rem, 30%, 26rem)", height: "34px", position: "relative" }}>
-              <span className="muted small" style={{ fontSize: "0.78rem", fontWeight: "600", whiteSpace: "nowrap" }}>
-                {t("sales.customer_box_title", "Customer")}:
-              </span>
-              <div style={{ flex: 1, minWidth: 0, position: "relative" }}>
-                <SearchableSelect
-                  inputRef={customerInputRef}
-                  value={form.customerId}
-                  onChange={(e) => setForm({ ...form, customerId: e.target.value })}
-                  placeholder={isUrdu ? "گاہک تلاش کریں..." : "Search customer..."}
-                  onSelectNext={handleCustomerNext}
-                  style={{ minHeight: "32px", height: "32px", fontSize: "0.82rem" }}
-                >
-                  <option value="">{t("sales.walk_in", "Walk in / new customer (Cash)")}</option>
-                  {customerOptions.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} {c.phone ? `(${c.phone})` : ""}
-                    </option>
-                  ))}
-                </SearchableSelect>
-              </div>
-              {!form.customerId && (
-                <button
-                  type="button"
-                  className="ghost-btn btn-sm"
-                  onClick={() => setShowWalkInDetails(!showWalkInDetails)}
-                  style={{ padding: "0 4px", fontSize: "0.72rem", color: "var(--primary)", whiteSpace: "nowrap", flexShrink: 0 }}
-                  title="Toggle walk-in customer details"
-                >
-                  {showWalkInDetails ? (isUrdu ? "چھپائیں" : "Hide") : (form.quickCustomerName ? `📝 ${form.quickCustomerName}` : (isUrdu ? "+ نام/فون" : "+ Name/Phone"))}
-                </button>
-              )}
-
-              {/* Optional Walk-in Customer Name & Phone Popover (keeps row at <= 48px) */}
-              {showWalkInDetails && !form.customerId && (
-                <div
-                  style={{
-                    position: "absolute",
-                    top: "38px",
-                    left: isRtl ? "auto" : 0,
-                    right: isRtl ? 0 : "auto",
-                    zIndex: 100,
-                    background: "var(--surface)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "8px",
-                    boxShadow: "0 6px 18px rgba(0,0,0,0.3)",
-                    padding: "0.4rem 0.6rem",
-                    display: "flex",
-                    gap: "0.4rem",
-                    alignItems: "center"
-                  }}
-                >
-                  <input
-                    ref={customerNameRef}
-                    type="text"
-                    placeholder={isUrdu ? "عام خریدار کا نام" : "Walk-in name"}
-                    value={form.quickCustomerName}
-                    onChange={(e) => setForm({ ...form, quickCustomerName: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === "Tab") {
-                        e.preventDefault();
-                        customerPhoneRef.current?.focus();
-                      }
-                    }}
-                    style={{ width: "clamp(11rem, 18vw, 15rem)", minWidth: "11rem", height: "30px", padding: "0.2rem 0.5rem", fontSize: "0.82rem", borderRadius: "6px", border: "1px solid var(--border)", background: "var(--input-bg, var(--surface))", color: "var(--text)", boxSizing: "border-box" }}
-                  />
-                  <input
-                    ref={customerPhoneRef}
-                    type="text"
-                    placeholder="e.g. 03001234567"
-                    value={form.quickCustomerPhone}
-                    onChange={(e) => setForm({ ...form, quickCustomerPhone: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === "Tab") {
-                        e.preventDefault();
-                        saleDateInputRef.current?.focus();
-                        setShowWalkInDetails(false);
-                      }
-                    }}
-                    style={{ width: "clamp(11rem, 18vw, 15rem)", minWidth: "11rem", height: "30px", padding: "0.2rem 0.5rem", fontSize: "0.82rem", borderRadius: "6px", border: "1px solid var(--border)", background: "var(--input-bg, var(--surface))", color: "var(--text)", boxSizing: "border-box" }}
-                  />
-                  <button
-                    type="button"
-                    className="ghost-btn btn-sm"
-                    onClick={() => setShowWalkInDetails(false)}
-                    style={{ fontSize: "0.75rem", padding: "2px 6px" }}
-                    title="Close"
-                  >
-                    ✓
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* 2. Sale Date */}
-            <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", flex: "1 1 clamp(9.5rem, 12%, 11rem)", minWidth: "clamp(9.5rem, 12%, 11rem)", height: "34px" }}>
-              <span className="muted small" style={{ fontSize: "0.78rem", fontWeight: "600", whiteSpace: "nowrap" }}>
-                {t("sales.sale_date", "Date")}:
-              </span>
-              <input
-                ref={saleDateInputRef}
-                type="date"
-                value={form.saleDate}
-                onChange={(e) => setForm({ ...form, saleDate: e.target.value })}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === "Tab") {
-                    e.preventDefault();
-                    if (!isBranchFixed && firstFieldRef.current) {
-                      firstFieldRef.current.focus();
-                    } else {
-                      focusUniversalScanField();
-                    }
-                  }
-                }}
-                required
+            {/* ROW 1: Customer Profile, and related walk-in fields (Name & Phone) */}
+            <div
+              className="pos-sale-row-1 pos-customer-info-row sale-info-row sale-info-row-1"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.5rem",
+                height: "38px",
+                maxHeight: "48px",
+                marginBottom: "0.35rem",
+                width: "100%",
+                boxSizing: "border-box"
+              }}
+            >
+              {/* Customer Profile SearchableSelect */}
+              <div
+                className={`sale-row-item sale-field-customer ${form.customerId ? "customer-full-width" : ""}`}
                 style={{
-                  width: "100%",
-                  height: "32px",
-                  padding: "0.2rem 0.4rem",
-                  fontSize: "0.82rem",
-                  borderRadius: "6px",
-                  border: "1px solid var(--border)",
-                  background: "var(--input-bg, var(--surface))",
-                  color: "var(--text)",
-                  boxSizing: "border-box"
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.35rem",
+                  flex: "3.2 1 clamp(16rem, 30%, 26rem)",
+                  minWidth: "clamp(16rem, 30%, 26rem)",
+                  height: "34px",
+                  position: "relative"
                 }}
-              />
+              >
+                <label htmlFor="sale-customer-select" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted, #94a3b8)", whiteSpace: "nowrap" }}>
+                  {t("sales.customer_box_title", "Customer")}:
+                </label>
+                <div className="sale-row-input-wrap" style={{ flex: 1, minWidth: 0, position: "relative" }}>
+                  <SearchableSelect
+                    id="sale-customer-select"
+                    inputRef={customerInputRef}
+                    value={form.customerId}
+                    onChange={(e) => setForm({ ...form, customerId: e.target.value })}
+                    placeholder={isUrdu ? "گاہک تلاش کریں..." : "Search customer..."}
+                    onSelectNext={handleCustomerNext}
+                    style={{ minHeight: "32px", height: "32px", fontSize: "0.82rem" }}
+                  >
+                    <option value="">{t("sales.walk_in", "Walk in / new customer (Cash)")}</option>
+                    {customerOptions.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} {c.phone ? `(${c.phone})` : ""}
+                      </option>
+                    ))}
+                  </SearchableSelect>
+                </div>
+              </div>
+
+              {/* Related walk-in fields in 1st row: Name and Phone */}
+              {!form.customerId && (
+                <>
+                  <div
+                    className="sale-row-item sale-field-name"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      flex: "1.5 1 clamp(12rem, 18%, 16rem)",
+                      minWidth: "clamp(11rem, 16%, 15rem)",
+                      height: "34px"
+                    }}
+                  >
+                    <label htmlFor="sale-customer-name" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted, #94a3b8)", whiteSpace: "nowrap" }}>
+                      {isUrdu ? "نام" : "Name"}:
+                    </label>
+                    <div className="sale-row-input-wrap" style={{ flex: 1, minWidth: 0 }}>
+                      <input
+                        id="sale-customer-name"
+                        ref={customerNameRef}
+                        type="text"
+                        placeholder={isUrdu ? "عام خریدار کا نام" : "Walk-in name"}
+                        value={form.quickCustomerName}
+                        onChange={(e) => setForm({ ...form, quickCustomerName: e.target.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === "Tab" && e.shiftKey) {
+                            e.preventDefault();
+                            customerInputRef.current?.focus();
+                          } else if (e.key === "Enter" || e.key === "Tab") {
+                            e.preventDefault();
+                            customerPhoneRef.current?.focus();
+                            customerPhoneRef.current?.select?.();
+                          }
+                        }}
+                        style={{
+                          width: "100%",
+                          height: "32px",
+                          padding: "0.2rem 0.5rem",
+                          fontSize: "0.82rem",
+                          borderRadius: "6px",
+                          border: "1px solid var(--border)",
+                          background: "var(--input-bg, var(--surface))",
+                          color: "var(--text)",
+                          boxSizing: "border-box"
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div
+                    className="sale-row-item sale-field-phone"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      flex: "1.2 1 clamp(10rem, 15%, 14rem)",
+                      minWidth: "clamp(10rem, 14%, 13rem)",
+                      height: "34px"
+                    }}
+                  >
+                    <label htmlFor="sale-customer-phone" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted, #94a3b8)", whiteSpace: "nowrap" }}>
+                      {isUrdu ? "فون" : "Phone"}:
+                    </label>
+                    <div className="sale-row-input-wrap" style={{ flex: 1, minWidth: 0 }}>
+                      <input
+                        id="sale-customer-phone"
+                        ref={customerPhoneRef}
+                        type="text"
+                        placeholder="e.g. 03001234567"
+                        value={form.quickCustomerPhone}
+                        onChange={(e) => setForm({ ...form, quickCustomerPhone: e.target.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === "Tab" && e.shiftKey) {
+                            e.preventDefault();
+                            customerNameRef.current?.focus();
+                            customerNameRef.current?.select?.();
+                          } else if (e.key === "Enter" || e.key === "Tab") {
+                            e.preventDefault();
+                            saleDateInputRef.current?.focus();
+                          }
+                        }}
+                        style={{
+                          width: "100%",
+                          height: "32px",
+                          padding: "0.2rem 0.5rem",
+                          fontSize: "0.82rem",
+                          borderRadius: "6px",
+                          border: "1px solid var(--border)",
+                          background: "var(--input-bg, var(--surface))",
+                          color: "var(--text)",
+                          boxSizing: "border-box"
+                        }}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
-            {/* 3. Outlet / Branch */}
-            <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", flex: "1.2 1 clamp(11rem, 16%, 15rem)", minWidth: "clamp(11rem, 16%, 15rem)", height: "34px" }}>
-              <span className="muted small" style={{ fontSize: "0.78rem", fontWeight: "600", whiteSpace: "nowrap" }}>
-                {t("app.store_outlet", "Outlet")}:
-              </span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                {isBranchFixed ? (
+            {/* ROW 2: Date and Store Outlet fields (generous, sufficient width so they are visible to read) */}
+            <div
+              className="pos-sale-row-2 pos-sale-info-row-2 sale-info-row sale-info-row-2"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.75rem",
+                height: "38px",
+                maxHeight: "48px",
+                marginBottom: "0.35rem",
+                width: "100%",
+                boxSizing: "border-box"
+              }}
+            >
+              {/* Sale Date - generous width, comfortable reading */}
+              <div
+                className="sale-row-item sale-field-date"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.35rem",
+                  flex: "0 1 clamp(13rem, 25%, 18rem)",
+                  minWidth: "clamp(12rem, 22%, 16rem)",
+                  height: "34px"
+                }}
+              >
+                <label htmlFor="sale-date-input" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted, #94a3b8)", whiteSpace: "nowrap" }}>
+                  {t("sales.sale_date", "Date")}:
+                </label>
+                <div className="sale-row-input-wrap" style={{ flex: 1, minWidth: 0 }}>
                   <input
-                    ref={firstFieldRef}
-                    type="text"
-                    readOnly
-                    value={(context?.branches || []).find((b) => String(b.id) === String(form.branchId))?.name || context.session?.branch_name || `Branch #${form.branchId}`}
+                    id="sale-date-input"
+                    ref={saleDateInputRef}
+                    type="date"
+                    value={form.saleDate}
+                    onChange={(e) => setForm({ ...form, saleDate: e.target.value })}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === "Tab") {
+                      if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) {
                         e.preventDefault();
-                        focusUniversalScanField();
-                      }
-                    }}
-                    style={{
-                      width: "100%",
-                      height: "32px",
-                      padding: "0.2rem 0.4rem",
-                      fontSize: "0.82rem",
-                      borderRadius: "6px",
-                      border: "1px solid var(--border)",
-                      background: "var(--input-bg, var(--surface))",
-                      color: "var(--text-muted)",
-                      boxSizing: "border-box",
-                      cursor: "not-allowed"
-                    }}
-                  />
-                ) : (
-                  <select
-                    ref={firstFieldRef}
-                    value={form.branchId}
-                    onChange={(e) => setForm({ ...form, branchId: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === "Tab") {
+                        if (!isBranchFixed && firstFieldRef.current) {
+                          firstFieldRef.current.focus();
+                        } else {
+                          focusUniversalScanField();
+                        }
+                      } else if (e.key === "Tab" && e.shiftKey) {
                         e.preventDefault();
-                        focusUniversalScanField();
+                        if (!form.customerId && customerPhoneRef.current) {
+                          customerPhoneRef.current.focus();
+                        } else if (!form.customerId && customerNameRef.current) {
+                          customerNameRef.current.focus();
+                        } else {
+                          customerInputRef.current?.focus();
+                        }
                       }
                     }}
                     required
                     style={{
                       width: "100%",
                       height: "32px",
-                      padding: "0.2rem 0.4rem",
+                      padding: "0.2rem 0.5rem",
                       fontSize: "0.82rem",
                       borderRadius: "6px",
                       border: "1px solid var(--border)",
@@ -1729,143 +1749,219 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                       color: "var(--text)",
                       boxSizing: "border-box"
                     }}
-                  >
-                    <option value="">{isUrdu ? "برانچ منتخب کریں" : "Select Branch"}</option>
-                    {(context?.branches || []).map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* ROW 2: Scanner row (universal scanner field + Add button) */}
-          <div
-            ref={comboboxContainerRef}
-            className="pos-scanner-bar pos-fixed-entry-row"
-            style={{ position: "relative", width: "100%", maxHeight: "48px", marginBottom: "0.35rem" }}
-          >
-            <UniversalEntryRow
-              ref={scannerInputRef}
-              onClick={handleAddAction}
-              mode="sale"
-              availableProducts={availableProducts}
-              availableModels={context.models || []}
-              branchUnits={branchUnits}
-              currentItems={form.items}
-              onAddItem={(item) => {
-                if (item.itemType === "handset") {
-                  addPhoneToCart(item.rawItem);
-                } else {
-                  addProductToCart(item.rawItem, item.quantity);
-                }
-                focusUniversalScanField();
-              }}
-              onAddNewModel={() => setShowQuickProductModal(true)}
-              onSelectProductNext={() => {
-                setTimeout(() => {
-                  if (scannerInputRef.current) {
-                    scannerInputRef.current.focus();
-                    try { scannerInputRef.current.select?.(); } catch {}
-                  }
-                }, 50);
-              }}
-              branchId={form.branchId}
-              currentBranchName={currentBranchName}
-              isUrdu={isUrdu}
-              t={t}
-              api={api}
-              scannerInputRef={scannerInputRef}
-              comboboxContainerRef={comboboxContainerRef}
-            />
-
-            {/* Backward compatibility bindings and tokens for test suites */}
-            <div style={{ display: "none" }} aria-hidden="true">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleAddAction();
-                }}
-                className="pos-scanner-bar"
-              >
-                <input
-                  value={universalScanInput}
-                  onChange={handleInputChange}
-                  readOnly
-                />
-                <button type="button" onClick={handleAddAction} title="Scan / Add">
-                  {isUrdu ? "شامل کریں" : "Add"}
-                </button>
-              </form>
-              {universalScanInput.trim().length === 1 && !awaitingPhoneModel && (
-                <div className="pos-search-hint">Type at least 2 characters to search</div>
-              )}
-              {scannerError && (
-                <div className="pos-scanner-error-alert">{scannerError}</div>
-              )}
-              {searchResults.map((item) => (
-                <div
-                  key={item.id}
-                  data-item-id={item.id}
-                  data-product-id={item.rawItem?.id}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (item.inStock) handleSelectItem(item);
-                  }}
-                  title={item.itemType === "phone_model" ? (isUrdu ? "ماڈل منتخب کریں" : "Select model") : (isUrdu ? "کارٹ میں شامل کریں" : "Add to cart")}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Multi-Product Validation Error Banner */}
-          {validationErrors && validationErrors.list && validationErrors.list.length > 0 && (
-            <div
-              className="pos-validation-error-card"
-              style={{
-                background: "rgba(239, 68, 68, 0.12)",
-                border: "2px solid #ef4444",
-                borderRadius: "8px",
-                padding: "0.5rem 0.75rem",
-                marginBottom: "0.35rem",
-                color: "var(--text)"
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                  <span style={{ fontSize: "1.1rem" }}>⚠️</span>
-                  <div>
-                    <strong style={{ color: "#ef4444", fontSize: "0.85rem" }}>
-                      {validationErrors.header || `Cannot complete sale — ${validationErrors.list.length} products have issues:`}
-                    </strong>
-                    <p className="small muted" style={{ margin: "1px 0 0 0", fontSize: "0.75rem" }}>
-                      {isUrdu ? "فروخت محفوظ نہیں کی گئی۔ نیچے سرخ رنگ سے نشان زد مصنوعات کو درست کریں۔" : "Sale was NOT recorded. Please fix the items highlighted in red below before proceeding."}
-                    </p>
-                  </div>
+                  />
                 </div>
-                <button
-                  type="button"
-                  className="ghost-btn btn-sm"
-                  onClick={() => setValidationErrors(null)}
-                  style={{ color: "#ef4444", fontWeight: 700, padding: "0 4px" }}
-                >
-                  ✕ {isUrdu ? "بند کریں" : "Dismiss"}
-                </button>
               </div>
 
-              <ul style={{ margin: "0.35rem 0 0 0", paddingLeft: isRtl ? "0" : "1.2rem", paddingRight: isRtl ? "1.2rem" : "0", display: "flex", flexDirection: "column", gap: "0.2rem" }}>
-                {validationErrors.list.map((err, idx) => (
-                  <li key={idx} style={{ fontSize: "0.78rem" }}>
-                    <strong style={{ color: "#f87171" }}>{err.product || "Product"}:</strong>{" "}
-                    <span>{err.issue}</span>
-                  </li>
-                ))}
-              </ul>
+              {/* Store Outlet - flexes to fill the remaining width so long outlet names are fully visible */}
+              <div
+                className="sale-row-item sale-field-outlet"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.35rem",
+                  flex: "1 1 clamp(18rem, 40%, 32rem)",
+                  minWidth: "clamp(16rem, 35%, 26rem)",
+                  height: "34px"
+                }}
+              >
+                <label htmlFor="sale-outlet-select" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted, #94a3b8)", whiteSpace: "nowrap" }}>
+                  {t("app.store_outlet", "Outlet")}:
+                </label>
+                <div className="sale-row-input-wrap" style={{ flex: 1, minWidth: 0 }}>
+                  {isBranchFixed ? (
+                    <input
+                      id="sale-outlet-select"
+                      ref={firstFieldRef}
+                      type="text"
+                      readOnly
+                      value={(context?.branches || []).find((b) => String(b.id) === String(form.branchId))?.name || context.session?.branch_name || `Branch #${form.branchId}`}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) {
+                          e.preventDefault();
+                          focusUniversalScanField();
+                        } else if (e.key === "Tab" && e.shiftKey) {
+                          e.preventDefault();
+                          saleDateInputRef.current?.focus();
+                        }
+                      }}
+                      style={{
+                        width: "100%",
+                        height: "32px",
+                        padding: "0.2rem 0.5rem",
+                        fontSize: "0.82rem",
+                        borderRadius: "6px",
+                        border: "1px solid var(--border)",
+                        background: "var(--input-bg, var(--surface))",
+                        color: "var(--text-muted)",
+                        boxSizing: "border-box",
+                        cursor: "not-allowed"
+                      }}
+                    />
+                  ) : (
+                    <select
+                      id="sale-outlet-select"
+                      ref={firstFieldRef}
+                      value={form.branchId}
+                      onChange={(e) => setForm({ ...form, branchId: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) {
+                          e.preventDefault();
+                          focusUniversalScanField();
+                        } else if (e.key === "Tab" && e.shiftKey) {
+                          e.preventDefault();
+                          saleDateInputRef.current?.focus();
+                        }
+                      }}
+                      required
+                      style={{
+                        width: "100%",
+                        height: "32px",
+                        padding: "0.2rem 0.5rem",
+                        fontSize: "0.82rem",
+                        borderRadius: "6px",
+                        border: "1px solid var(--border)",
+                        background: "var(--input-bg, var(--surface))",
+                        color: "var(--text)",
+                        boxSizing: "border-box"
+                      }}
+                    >
+                      <option value="">{isUrdu ? "برانچ منتخب کریں" : "Select Branch"}</option>
+                      {(context?.branches || []).map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              </div>
             </div>
-          )}
+
+            {/* ROW 2: Scanner row (universal scanner field + Add button) */}
+            <div
+              ref={comboboxContainerRef}
+              className="pos-scanner-bar pos-fixed-entry-row"
+              style={{ position: "relative", width: "100%", maxHeight: "48px", marginBottom: "0.35rem" }}
+            >
+              <UniversalEntryRow
+                ref={scannerInputRef}
+                onClick={handleAddAction}
+                mode="sale"
+                availableProducts={availableProducts}
+                availableModels={context.models || []}
+                branchUnits={branchUnits}
+                currentItems={form.items}
+                onAddItem={(item) => {
+                  if (item.itemType === "handset") {
+                    addPhoneToCart(item.rawItem);
+                  } else {
+                    addProductToCart(item.rawItem, item.quantity);
+                  }
+                  focusUniversalScanField();
+                }}
+                onAddNewModel={() => setShowQuickProductModal(true)}
+                onSelectProductNext={() => {
+                  setTimeout(() => {
+                    if (scannerInputRef.current) {
+                      scannerInputRef.current.focus();
+                      try { scannerInputRef.current.select?.(); } catch { }
+                    }
+                  }, 50);
+                }}
+                branchId={form.branchId}
+                currentBranchName={currentBranchName}
+                isUrdu={isUrdu}
+                t={t}
+                api={api}
+                scannerInputRef={scannerInputRef}
+                comboboxContainerRef={comboboxContainerRef}
+              />
+
+              {/* Backward compatibility bindings and tokens for test suites */}
+              <div style={{ display: "none" }} aria-hidden="true">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleAddAction();
+                  }}
+                  className="pos-scanner-bar"
+                >
+                  <input
+                    value={universalScanInput}
+                    onChange={handleInputChange}
+                    readOnly
+                  />
+                  <button type="button" onClick={handleAddAction} title="Scan / Add">
+                    {isUrdu ? "شامل کریں" : "Add"}
+                  </button>
+                </form>
+                {universalScanInput.trim().length === 1 && !awaitingPhoneModel && (
+                  <div className="pos-search-hint">Type at least 2 characters to search</div>
+                )}
+                {scannerError && (
+                  <div className="pos-scanner-error-alert">{scannerError}</div>
+                )}
+                {searchResults.map((item) => (
+                  <div
+                    key={item.id}
+                    data-item-id={item.id}
+                    data-product-id={item.rawItem?.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (item.inStock) handleSelectItem(item);
+                    }}
+                    title={item.itemType === "phone_model" ? (isUrdu ? "ماڈل منتخب کریں" : "Select model") : (isUrdu ? "کارٹ میں شامل کریں" : "Add to cart")}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Multi-Product Validation Error Banner */}
+            {validationErrors && validationErrors.list && validationErrors.list.length > 0 && (
+              <div
+                className="pos-validation-error-card"
+                style={{
+                  background: "rgba(239, 68, 68, 0.12)",
+                  border: "2px solid #ef4444",
+                  borderRadius: "8px",
+                  padding: "0.5rem 0.75rem",
+                  marginBottom: "0.35rem",
+                  color: "var(--text)"
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                    <span style={{ fontSize: "1.1rem" }}>⚠️</span>
+                    <div>
+                      <strong style={{ color: "#ef4444", fontSize: "0.85rem" }}>
+                        {validationErrors.header || `Cannot complete sale — ${validationErrors.list.length} products have issues:`}
+                      </strong>
+                      <p className="small muted" style={{ margin: "1px 0 0 0", fontSize: "0.75rem" }}>
+                        {isUrdu ? "فروخت محفوظ نہیں کی گئی۔ نیچے سرخ رنگ سے نشان زد مصنوعات کو درست کریں۔" : "Sale was NOT recorded. Please fix the items highlighted in red below before proceeding."}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="ghost-btn btn-sm"
+                    onClick={() => setValidationErrors(null)}
+                    style={{ color: "#ef4444", fontWeight: 700, padding: "0 4px" }}
+                  >
+                    ✕ {isUrdu ? "بند کریں" : "Dismiss"}
+                  </button>
+                </div>
+
+                <ul style={{ margin: "0.35rem 0 0 0", paddingLeft: isRtl ? "0" : "1.2rem", paddingRight: isRtl ? "1.2rem" : "0", display: "flex", flexDirection: "column", gap: "0.2rem" }}>
+                  {validationErrors.list.map((err, idx) => (
+                    <li key={idx} style={{ fontSize: "0.78rem" }}>
+                      <strong style={{ color: "#f87171" }}>{err.product || "Product"}:</strong>{" "}
+                      <span>{err.issue}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* LIVE POS CART TABLE */}
             <div className="pos-cart-wrap pos-fixed-cart-panel">
@@ -2168,7 +2264,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                       e.preventDefault();
                       if (taxInputRef.current) {
                         taxInputRef.current.focus();
-                        try { taxInputRef.current.select?.(); } catch {}
+                        try { taxInputRef.current.select?.(); } catch { }
                       }
                     }
                   }}
@@ -2390,7 +2486,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                         } else {
                           try {
                             e.target.showPicker?.();
-                          } catch {}
+                          } catch { }
                         }
                       }
                     }}

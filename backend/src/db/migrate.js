@@ -107,6 +107,12 @@ export async function runMigrations() {
   } catch (err) {
     console.warn("Technician and fields migration notice:", err.message);
   }
+  try {
+    const { migratePartyPayments } = await import("./migratePartyPayments.js");
+    await migratePartyPayments();
+  } catch (err) {
+    console.warn("Party payments migration notice:", err.message);
+  }
 
   // 3. Scan migrations directory
   const migrationsDir = path.join(__dirname, "migrations");

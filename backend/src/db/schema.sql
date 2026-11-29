@@ -252,6 +252,8 @@ CREATE TABLE IF NOT EXISTS parties (
   opening_balance DECIMAL(12,2) NOT NULL DEFAULT 0.00,
   opening_balance_type ENUM('receivable', 'payable') NOT NULL DEFAULT 'receivable',
   opening_balance_date DATE NULL,
+  opening_balance_paid DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  advance_balance DECIMAL(12,2) NOT NULL DEFAULT 0.00,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (business_id) REFERENCES businesses(id),
   FOREIGN KEY (branch_id) REFERENCES branches(id)
@@ -435,13 +437,17 @@ CREATE TABLE IF NOT EXISTS payables (
 
 CREATE TABLE IF NOT EXISTS payments (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  reference_type ENUM('sale', 'purchase') NOT NULL,
-  reference_id INT NOT NULL,
+  payment_number VARCHAR(100) NULL,
+  reference_type VARCHAR(50) NOT NULL,
+  reference_id INT NULL,
   direction ENUM('in', 'out') NOT NULL,
   branch_id INT NOT NULL,
   party_id INT NULL,
-  payment_method ENUM('cash', 'bank_transfer', 'mobile_wallet') NOT NULL DEFAULT 'cash',
+  payment_method VARCHAR(50) NOT NULL DEFAULT 'cash',
+  account VARCHAR(100) NULL,
   amount DECIMAL(12,2) NOT NULL,
+  applied_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  advance_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
   payment_date DATE NOT NULL,
   idempotency_key VARCHAR(120) NULL,
   notes TEXT NULL,
@@ -451,6 +457,17 @@ CREATE TABLE IF NOT EXISTS payments (
   FOREIGN KEY (party_id) REFERENCES parties(id),
   FOREIGN KEY (created_by) REFERENCES users(id),
   UNIQUE KEY uniq_payment_idempotency (created_by, idempotency_key)
+);
+
+CREATE TABLE IF NOT EXISTS payment_allocations (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  payment_id INT NOT NULL,
+  reference_type VARCHAR(50) NOT NULL,
+  reference_id INT NULL,
+  reference_number VARCHAR(100) NULL,
+  applied_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS cash_register_sessions (
