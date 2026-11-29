@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, clearToken, setToken, getToken } from "./api.js";
+import { isNewSaleOrNewPurchase, scheduleAutoFocusFirstInput } from "./utils/focus.js";
 import { AdminPage } from "./pages/AdminPage.jsx";
 import { CashRegisterPage } from "./pages/CashRegisterPage.jsx";
 import { DashboardPage } from "./pages/DashboardPage.jsx";
@@ -1382,10 +1383,18 @@ function AppContent() {
     handleLogout();
   }
 
+  const handleSideMenuNavigate = useCallback((tabKey) => {
+    setError("");
+    setActiveTab(tabKey);
+    if (!isNewSaleOrNewPurchase(tabKey, session)) {
+      scheduleAutoFocusFirstInput();
+    }
+  }, [session]);
+
   function handleTopNavigate(tabKey, params = {}) {
     setError("");
     setTopNavParams(params);
-    setActiveTab(tabKey);
+    handleSideMenuNavigate(tabKey);
   }
 
   const isPurchaseActive = activeTab === "purchases" || activeTab.startsWith("purchases_");
@@ -1973,7 +1982,7 @@ function AppContent() {
         branches={allocatedBranches}
         handleSwitchBranch={handleSwitchBranch}
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={handleSideMenuNavigate}
         activePurchaseSub={activePurchaseSub}
         activeSaleSub={activeSaleSub}
         setError={setError}
@@ -2188,7 +2197,7 @@ function AppContent() {
             {activeTab === "top_settings" ? (
               <TopSettingsPage context={context} />
             ) : null}
-            {activeTab === "dashboard" ? <DashboardPage context={context} onNavigate={setActiveTab} /> : null}
+            {activeTab === "dashboard" ? <DashboardPage context={context} onNavigate={handleSideMenuNavigate} /> : null}
             {(isPurchaseActive || activeTab === "purchases") &&
             (canUse(session, "purchases", activePurchaseSub === "history" ? "view" : "create") ||
              canUse(session, "purchases", "view") ||
@@ -2197,8 +2206,7 @@ function AppContent() {
                 context={context}
                 activeSubPage={activePurchaseSub}
                 onNavigateSubPage={(subKey) => {
-                  setError("");
-                  setActiveTab(`purchases_${subKey}`);
+                  handleSideMenuNavigate(`purchases_${subKey}`);
                 }}
               />
             ) : null}
@@ -2210,8 +2218,7 @@ function AppContent() {
                 context={context}
                 activeSubPage={activeSaleSub}
                 onNavigateSubPage={(subKey) => {
-                  setError("");
-                  setActiveTab(subKey === "checkout" ? "sales_new" : `sales_${subKey}`);
+                  handleSideMenuNavigate(subKey === "checkout" ? "sales_new" : `sales_${subKey}`);
                 }}
               />
             ) : null}
@@ -2221,8 +2228,7 @@ function AppContent() {
                 context={context}
                 activeSubPage={activeInventorySub}
                 onNavigateSubPage={(subKey) => {
-                  setError("");
-                  setActiveTab(`inventory_${subKey}`);
+                  handleSideMenuNavigate(`inventory_${subKey}`);
                 }}
               />
             ) : null}
@@ -2233,8 +2239,7 @@ function AppContent() {
                 context={context}
                 activeSubPage={activePartiesSub}
                 onNavigateSubPage={(subKey) => {
-                  setError("");
-                  setActiveTab(`parties_${subKey}`);
+                  handleSideMenuNavigate(`parties_${subKey}`);
                 }}
               />
             ) : null}
@@ -2244,8 +2249,7 @@ function AppContent() {
                 context={context}
                 activeSubPage={activeExpensesSub}
                 onNavigateSubPage={(subKey) => {
-                  setError("");
-                  setActiveTab(`expenses_${subKey}`);
+                  handleSideMenuNavigate(`expenses_${subKey}`);
                 }}
               />
             ) : null}
@@ -2256,8 +2260,7 @@ function AppContent() {
                 context={context}
                 activeSubPage={activeEmployeeSub}
                 onNavigateSubPage={(subKey) => {
-                  setError("");
-                  setActiveTab(`employees_${subKey}`);
+                  handleSideMenuNavigate(`employees_${subKey}`);
                 }}
               />
             ) : null}
@@ -2266,8 +2269,7 @@ function AppContent() {
                 context={context}
                 activeSubPage={activeReportSub}
                 onNavigateSubPage={(subKey) => {
-                  setError("");
-                  setActiveTab(`reports_${subKey}`);
+                  handleSideMenuNavigate(`reports_${subKey}`);
                 }}
               />
             ) : null}
@@ -2276,8 +2278,7 @@ function AppContent() {
                 context={context}
                 activeSubPage={activeAdminSub}
                 onNavigateSubPage={(subKey) => {
-                  setError("");
-                  setActiveTab(`admin_${subKey}`);
+                  handleSideMenuNavigate(`admin_${subKey}`);
                 }}
               />
             ) : null}
