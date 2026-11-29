@@ -21,6 +21,7 @@ function formatCnic(value) {
   return `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12, 13)}`;
 }
 const CNIC_REGEX = /^(\d{5}-\d{7}-\d{1}|\d{13})$/;
+const PAYMENT_MODES = ["cash", "bank_transfer", "mobile_wallet", "cheque"];
 
 function initialForm(defaultBranchId) {
   return {
@@ -125,7 +126,12 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
   const branchSelectRef = firstFieldRef;
   const formRef = useRef(null);
   const paidAmountInputRef = useRef(null);
+  const discountInputRef = useRef(null);
+  const taxInputRef = useRef(null);
+  const dueDateInputRef = useRef(null);
   const saveButtonRef = useRef(null);
+  const paymentMethodRefs = useRef({});
+  const [highlightedPaymentMethod, setHighlightedPaymentMethod] = useState("cash");
   const [stagedEntryItem, setStagedEntryItem] = useState(null);
   const [showNotes, setShowNotes] = useState(false);
   const [focusedRowIndex, setFocusedRowIndex] = useState(0);
@@ -173,19 +179,75 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
     }
   }, [activeTab, focusUniversalScanField]);
 
-  // Global Keyboard shortcuts: F8, F9, F2, Ctrl+Enter, Esc
+  const focusPaymentMethod = useCallback((modeToFocus) => {
+    const targetMode = modeToFocus || form.paymentMethod || "cash";
+    setHighlightedPaymentMethod(targetMode);
+    const btn = paymentMethodRefs.current[targetMode];
+    if (btn && typeof btn.focus === "function") {
+      btn.focus();
+    }
+  }, [form.paymentMethod]);
+
+  const handlePaymentMethodKeyDown = (e, currentMode) => {
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      const curr = highlightedPaymentMethod || currentMode;
+      const idx = PAYMENT_MODES.indexOf(curr);
+      const nextIdx = (idx - 1 + PAYMENT_MODES.length) % PAYMENT_MODES.length;
+      const nextMode = PAYMENT_MODES[nextIdx];
+      setHighlightedPaymentMethod(nextMode);
+      paymentMethodRefs.current[nextMode]?.focus();
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      const curr = highlightedPaymentMethod || currentMode;
+      const idx = PAYMENT_MODES.indexOf(curr);
+      const nextIdx = (idx + 1) % PAYMENT_MODES.length;
+      const nextMode = PAYMENT_MODES[nextIdx];
+      setHighlightedPaymentMethod(nextMode);
+      paymentMethodRefs.current[nextMode]?.focus();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const chosenMode = highlightedPaymentMethod || currentMode;
+      setForm((prev) => ({ ...prev, paymentMethod: chosenMode }));
+      if (paidAmountInputRef.current) {
+        paidAmountInputRef.current.focus();
+        paidAmountInputRef.current.select?.();
+      }
+    }
+  };
+
+  // Global Keyboard shortcuts: F2, Ctrl+Enter, F8, F9, F10
+  // ONLY THESE FOUR EXIST ON THIS PAGE
   useEffect(() => {
     if (activeTab !== "new") return;
     const handleKeyDown = (e) => {
+      // Intercept and prevent browser defaults for F8, F9, F10 while page is open
+      if (e.key === "F8" || e.key === "F9" || e.key === "F10") {
+        e.preventDefault();
+      }
+
+      // Disabled while any modal is open
+      const isModalOpen = Boolean(
+        showQuickProductModal ||
+        showQuickModelModal ||
+        showQRModal ||
+        editModalOrder ||
+        deleteModalOrder ||
+        receiptModalOrder ||
+        document.querySelector(".modal-backdrop, .modal-dialog, .pos-modal-overlay, dialog[open]")
+      );
+      if (isModalOpen) return;
+
       if (e.key === "F8") {
-        e.preventDefault();
         focusUniversalScanField();
+        scannerInputRef.current?.select?.();
       } else if (e.key === "F9") {
-        e.preventDefault();
-        if (paidAmountInputRef.current) {
-          paidAmountInputRef.current.focus();
-          paidAmountInputRef.current.select?.();
+        if (discountInputRef.current) {
+          discountInputRef.current.focus();
+          discountInputRef.current.select?.();
         }
+      } else if (e.key === "F10") {
+        focusPaymentMethod();
       } else if (e.key === "F2" || ((e.ctrlKey || e.metaKey) && e.key === "Enter")) {
         e.preventDefault();
         if (formRef.current) {
@@ -195,17 +257,21 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
             handleSubmit(e);
           }
         }
-      } else if (e.key === "Escape") {
-        const dropdownOpen = document.querySelector(".pos-attached-dropdown");
-        if (!dropdownOpen) {
-          e.preventDefault();
-          focusUniversalScanField();
-        }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeTab, focusUniversalScanField]);
+  }, [
+    activeTab,
+    focusUniversalScanField,
+    focusPaymentMethod,
+    showQuickProductModal,
+    showQuickModelModal,
+    showQRModal,
+    editModalOrder,
+    deleteModalOrder,
+    receiptModalOrder
+  ]);
 
   const [productsList, setProductsList] = useState(context?.products || []);
   const [modelsList, setModelsList] = useState(context?.models || []);
@@ -510,13 +576,25 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
   const handleDiscountChange = (e) => {
     const raw = e.target.value;
     if (raw === "") {
-      setForm((prev) => ({ ...prev, discountAmount: "" }));
+      const newNet = Math.max(0, subtotal + Number(form.taxAmount || 0));
+      setForm((prev) => ({
+        ...prev,
+        discountAmount: "",
+        paidAmount: newNet
+      }));
+      setError("");
       return;
     }
     let val = Number(raw);
     if (isNaN(val) || val < 0) val = 0;
     if (val > subtotal) val = subtotal;
-    setForm((prev) => ({ ...prev, discountAmount: val }));
+    const newNet = Math.max(0, subtotal - val + Number(form.taxAmount || 0));
+    setForm((prev) => ({
+      ...prev,
+      discountAmount: val,
+      paidAmount: newNet
+    }));
+    setError("");
   };
 
   const handleTaxChange = (e) => {
@@ -1051,14 +1129,20 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
       return;
     }
 
-    // CHANGE 4: Due Date validation
+    // Due Date validation
     if (balanceAmount > 0) {
       if (!form.dueDate) {
-        setError("Due Date is required when a balance is due");
+        setError(isUrdu ? "بقایا رقم کے لیے آخری تاریخ منتخب کریں" : "Please select a due date for the remaining balance");
+        if (dueDateInputRef.current) {
+          dueDateInputRef.current.focus();
+        }
         return;
       }
       if (form.dueDate < todayStr) {
         setError("Due Date cannot be in the past");
+        if (dueDateInputRef.current) {
+          dueDateInputRef.current.focus();
+        }
         return;
       }
     }
@@ -1483,8 +1567,10 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
       {/* 1. MODERN 2-COLUMN PURCHASE INWARD LAYOUT */}
       {activeTab === "new" && (
         <form onSubmit={handleSubmit} ref={formRef} className="pos-screen-layout purchase-counter-form">
-          {/* ROW 1: Supplier / Vendor Profile (flexes widest), Purchaser Name, Purchaser CNIC */}
-          <div className="pos-purchase-row-1 purchase-vendor-row purchase-info-row purchase-info-row-1">
+          {/* LEFT COLUMN: Purchaser Info Row 1 & 2, Entry Row, and Products List */}
+          <div className="purchase-left-column">
+            {/* ROW 1: Supplier / Vendor Profile (flexes widest), Purchaser Name, Purchaser CNIC */}
+            <div className="pos-purchase-row-1 purchase-vendor-row purchase-info-row purchase-info-row-1">
             {/* Supplier / Vendor Profile - flexes widest */}
             <div className={`vendor-row-item vendor-field-supplier ${form.vendorId ? "supplier-full-width" : ""}`}>
               <label htmlFor="purchase-vendor-select" className="vendor-row-label">
@@ -1698,8 +1784,6 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
             </div>
           </div>
 
-          {/* MAIN AREA SPLIT: Added-Products List on left, Payment details panel on right */}
-          <div className="pos-main-split purchase-main-split">
             {/* Added-Products List taking all remaining height */}
             <div className="pos-cart-wrap purchase-cart-container">
               {/* Panel Header (min-height 2rem): Counts on left, quick-add buttons on right */}
@@ -1880,193 +1964,246 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                 </table>
               </div>
             </div>
+          </div>
 
-            {/* PAYMENT DETAILS PANEL — RIGHT SIDE OF LIST, FIXED CLAMP WIDTH */}
-            <div className="pos-checkout-sidebar purchase-checkout-panel purchase-payment-strip">
-              <div className="purchase-checkout-card">
-                <div className="purchase-checkout-body">
-                  {/* 1. Subtotal */}
-                  <div className="purchase-pay-row purchase-pay-subtotal">
-                    <span className="pay-row-label">
-                      {t("sales.subtotal", "Subtotal")} ({purchaseCounts.total} {isUrdu ? "اشیاء" : "items"}):
-                    </span>
-                    <strong className="pay-row-val">
-                      PKR {subtotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                    </strong>
-                  </div>
+          {/* RIGHT COLUMN: PAYMENT DETAILS PANEL — LEVEL WITH ROW 1, FIXED CLAMP WIDTH */}
+          <div className="pos-checkout-sidebar purchase-checkout-panel purchase-payment-strip">
+            <div className="purchase-checkout-card">
+              <div className="purchase-checkout-body">
+                {/* 1. Subtotal */}
+                <div className="purchase-pay-row purchase-pay-subtotal">
+                  <span className="pay-row-label">
+                    {t("sales.subtotal", "Subtotal")} ({purchaseCounts.total} {isUrdu ? "اشیاء" : "items"}):
+                  </span>
+                  <strong className="pay-row-val">
+                    PKR {subtotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                  </strong>
+                </div>
 
-                  {/* 2. Discount (PKR) input */}
-                  <div className="purchase-pay-row purchase-pay-discount">
-                    <span className="pay-row-label">{t("sales.discount", "Discount (PKR)")}:</span>
-                    <input
-                      type="number"
-                      min="0"
-                      max={subtotal}
-                      step="any"
-                      value={form.discountAmount === 0 ? "" : form.discountAmount}
-                      onChange={handleDiscountChange}
-                      placeholder="0"
-                      className="pay-row-input compact-num"
-                      title="Discount in PKR (flat amount)"
-                    />
-                  </div>
+                {/* 2. Discount (PKR) input */}
+                <div className="purchase-pay-row purchase-pay-discount">
+                  <span className="pay-row-label">{t("sales.discount", "Discount (PKR)")}:</span>
+                  <input
+                    ref={discountInputRef}
+                    type="number"
+                    min="0"
+                    max={subtotal}
+                    step="any"
+                    value={form.discountAmount === 0 ? "" : form.discountAmount}
+                    onChange={handleDiscountChange}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (taxInputRef.current) {
+                          taxInputRef.current.focus();
+                          taxInputRef.current.select?.();
+                        }
+                      }
+                    }}
+                    placeholder="0"
+                    className="pay-row-input compact-num"
+                    title="Discount (F9)"
+                  />
+                </div>
 
-                  {/* 3. Tax (PKR) input - EXACT ONCE OCCURRENCE OF LABEL */}
-                  <div className="purchase-pay-row purchase-pay-tax">
-                    <span className="pay-row-label">{t("sales.tax", "Tax (PKR)")}:</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={form.taxAmount === 0 ? "" : form.taxAmount}
-                      onChange={handleTaxChange}
-                      placeholder="0"
-                      className="pay-row-input compact-num"
-                      title="Tax in PKR"
-                    />
-                  </div>
+                {/* 3. Tax (PKR) input - EXACT ONCE OCCURRENCE OF LABEL */}
+                <div className="purchase-pay-row purchase-pay-tax">
+                  <span className="pay-row-label">{t("sales.tax", "Tax (PKR)")}:</span>
+                  <input
+                    ref={taxInputRef}
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={form.taxAmount === 0 ? "" : form.taxAmount}
+                    onChange={handleTaxChange}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        focusPaymentMethod();
+                      }
+                    }}
+                    placeholder="0"
+                    className="pay-row-input compact-num"
+                    title="Tax (PKR)"
+                  />
+                </div>
 
-                  {/* 4. Net Amount as ONE single row */}
-                  <div className="purchase-pay-row purchase-pay-net">
-                    <span className="pay-row-label net-label">{t("sales.total_payable", "Net Amount")}:</span>
-                    <strong className="pay-net-val">
-                      PKR {netAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                    </strong>
-                  </div>
+                {/* 4. Net Amount as ONE single row */}
+                <div className="purchase-pay-row purchase-pay-net">
+                  <span className="pay-row-label net-label">{t("sales.total_payable", "Net Amount")}:</span>
+                  <strong className="pay-net-val">
+                    PKR {netAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                  </strong>
+                </div>
 
-                  {/* 5. Payment Method as one segmented row */}
-                  <div className="purchase-pay-row purchase-pay-method" title={t("sales.payment_method", "Payment Method")}>
-                    <div className="pos-pill-group purchase-pill-grid">
-                      <button
-                        type="button"
-                        className={`pos-pill-btn ${form.paymentMethod === "cash" ? "active" : ""}`}
-                        onClick={() => setForm({ ...form, paymentMethod: "cash" })}
-                      >
-                        💵 {t("sales.cash", "Cash")}
-                      </button>
-                      <button
-                        type="button"
-                        className={`pos-pill-btn ${form.paymentMethod === "bank_transfer" ? "active" : ""}`}
-                        onClick={() => setForm({ ...form, paymentMethod: "bank_transfer" })}
-                      >
-                        🏦 {t("sales.bank", "Bank")}
-                      </button>
-                      <button
-                        type="button"
-                        className={`pos-pill-btn ${form.paymentMethod === "mobile_wallet" ? "active" : ""}`}
-                        onClick={() => setForm({ ...form, paymentMethod: "mobile_wallet" })}
-                      >
-                        📱 {t("sales.wallet", "Wallet")}
-                      </button>
-                      <button
-                        type="button"
-                        className={`pos-pill-btn ${form.paymentMethod === "cheque" ? "active" : ""}`}
-                        onClick={() => setForm({ ...form, paymentMethod: "cheque" })}
-                      >
-                        📝 {t("sales.cheque", "Cheque")}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 6. Paid Amount (PKR) input with compact Exact Net button on SAME row */}
-                  <div className="purchase-pay-row purchase-pay-paid">
-                    <span className="pay-row-label">{t("purchases.amount_paid_to_vendor", "Paid")}:</span>
-                    <div className="pay-paid-combo">
-                      <input
-                        ref={paidAmountInputRef}
-                        type="number"
-                        min="0"
-                        max={netAmount >= 0 ? netAmount : undefined}
-                        step="any"
-                        value={form.paidAmount === 0 ? "" : form.paidAmount}
-                        onChange={handlePaidAmountChange}
-                        placeholder="0"
-                        className="pay-row-input paid-input"
-                        title="Paid Amount (PKR) - F9 to focus"
-                      />
-                      <button
-                        type="button"
-                        className="exact-net-btn"
-                        onClick={handleExactNet}
-                        title="Fill Paid Amount with Net Amount"
-                      >
-                        {t("purchases.exact_net", "Exact Net")}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 7. Balance Due (read-only, label + amount) */}
-                  <div className="purchase-pay-row purchase-pay-balance">
-                    <span className="pay-row-label">{t("sales.balance_due", "Balance Due")}:</span>
-                    <strong
-                      className="pay-bal-val"
-                      style={{ color: balanceAmount > 0 ? "var(--danger, #ef4444)" : "var(--success, #10b981)" }}
-                    >
-                      PKR {balanceAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                    </strong>
-                  </div>
-
-                  {/* 8. Due Date */}
-                  <div className="purchase-pay-row purchase-pay-due-date">
-                    <span className="pay-row-label">{t("sales.credit_due_date", "Due Date")}:</span>
-                    <input
-                      type="date"
-                      min={todayStr}
-                      value={balanceAmount <= 0 ? "" : form.dueDate}
-                      onChange={(event) => setForm({ ...form, dueDate: event.target.value })}
-                      disabled={balanceAmount <= 0}
-                      required={balanceAmount > 0}
-                      className="pay-row-input date-input"
-                      style={{
-                        opacity: balanceAmount <= 0 ? 0.45 : 1,
-                        cursor: balanceAmount <= 0 ? "not-allowed" : "pointer"
-                      }}
-                      title={balanceAmount <= 0 ? "Due date disabled when balance is zero" : "Required when balance remains"}
-                    />
-                  </div>
-
-                  {/* 9. Order Notes / Terms expander */}
-                  <div className="purchase-pay-row purchase-pay-notes">
-                    <button
-                      type="button"
-                      className="ghost-btn btn-sm purchase-notes-toggle"
-                      onClick={() => setShowNotes(!showNotes)}
-                      title="Add order notes / terms"
-                    >
-                      📝 {showNotes ? (isUrdu ? "نوٹس چھپائیں" : "Notes ▲") : (form.notes ? (isUrdu ? "نوٹس لکھے ہیں" : "Notes (1)") : (isUrdu ? "نوٹس شامل کریں" : "Add order notes / terms"))}
-                    </button>
-                    {showNotes && (
-                      <div className="purchase-notes-popover">
-                        <input
-                          type="text"
-                          value={form.notes}
-                          onChange={(event) => setForm({ ...form, notes: event.target.value })}
-                          placeholder="Vendor invoice #, warranty notes..."
-                          className="pay-row-input notes-input"
-                          autoFocus
-                        />
-                      </div>
-                    )}
+                {/* 5. Payment Method as one segmented row */}
+                <div className="purchase-pay-row purchase-pay-method" title={t("sales.payment_method", "Payment Method (F10)")}>
+                  <div className="pos-pill-group purchase-pill-grid" title="Payment Method (F10)">
+                    {PAYMENT_MODES.map((mode) => {
+                      const isSelected = form.paymentMethod === mode;
+                      const isHighlighted = highlightedPaymentMethod === mode;
+                      const labels = {
+                        cash: { icon: "💵", text: t("sales.cash", "Cash") },
+                        bank_transfer: { icon: "🏦", text: t("sales.bank", "Bank") },
+                        mobile_wallet: { icon: "📱", text: t("sales.wallet", "Wallet") },
+                        cheque: { icon: "📝", text: t("sales.cheque", "Cheque") }
+                      };
+                      return (
+                        <button
+                          key={mode}
+                          ref={(el) => { paymentMethodRefs.current[mode] = el; }}
+                          type="button"
+                          className={`pos-pill-btn ${isSelected ? "active" : ""} ${isHighlighted ? "keyboard-highlighted" : ""}`}
+                          onClick={() => {
+                            setHighlightedPaymentMethod(mode);
+                            setForm((prev) => ({ ...prev, paymentMethod: mode }));
+                          }}
+                          onFocus={() => setHighlightedPaymentMethod(mode)}
+                          onKeyDown={(e) => handlePaymentMethodKeyDown(e, mode)}
+                          title={`Payment Method (F10) - ${labels[mode].text}`}
+                        >
+                          {labels[mode].icon} {labels[mode].text}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                {/* 10. Save button pinned at bottom of panel, full width of panel */}
-                <div className="purchase-checkout-footer">
-                  <button
-                    ref={saveButtonRef}
-                    type="submit"
-                    className="primary-btn purchase-panel-save-btn"
-                    disabled={!canCreate || form.items.length === 0}
-                    title={!canCreate ? "Operational role required" : form.items.length === 0 ? "Add at least one item" : "Save Vendor Purchase (F2 or Ctrl+Enter)"}
+                {/* 6. Paid Amount (PKR) input with compact Exact Net button on SAME row */}
+                <div className="purchase-pay-row purchase-pay-paid">
+                  <span className="pay-row-label">{t("purchases.amount_paid_to_vendor", "Paid")}:</span>
+                  <div className="pay-paid-combo">
+                    <input
+                      ref={paidAmountInputRef}
+                      type="number"
+                      min="0"
+                      max={netAmount >= 0 ? netAmount : undefined}
+                      step="any"
+                      value={form.paidAmount === 0 ? "" : form.paidAmount}
+                      onChange={handlePaidAmountChange}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          if (balanceAmount > 0) {
+                            if (dueDateInputRef.current) {
+                              dueDateInputRef.current.focus();
+                            }
+                          } else {
+                            if (saveButtonRef.current) {
+                              saveButtonRef.current.focus();
+                            }
+                          }
+                        }
+                      }}
+                      placeholder="0"
+                      className="pay-row-input paid-input"
+                      title="Paid Amount (PKR)"
+                    />
+                    <button
+                      type="button"
+                      className="exact-net-btn"
+                      onClick={handleExactNet}
+                      title="Fill Paid Amount with Net Amount"
+                    >
+                      {t("purchases.exact_net", "Exact Net")}
+                    </button>
+                  </div>
+                </div>
+
+                {/* 7. Balance Due (read-only, label + amount) */}
+                <div className="purchase-pay-row purchase-pay-balance">
+                  <span className="pay-row-label">{t("sales.balance_due", "Balance Due")}:</span>
+                  <strong
+                    className="pay-bal-val"
+                    style={{ color: balanceAmount > 0 ? "var(--danger, #ef4444)" : "var(--success, #10b981)" }}
                   >
-                    {canCreate ? (isUrdu ? "خریداری محفوظ کریں" : "Save Vendor Purchase") : t("purchases.save_purchase_restricted", "Save Purchase (Restricted to Manager/Staff)")}
+                    PKR {balanceAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                  </strong>
+                </div>
+
+                {/* 8. Due Date */}
+                <div className="purchase-pay-row purchase-pay-due-date">
+                  <span className="pay-row-label">{t("sales.credit_due_date", "Due Date")}:</span>
+                  <input
+                    ref={dueDateInputRef}
+                    type="date"
+                    min={todayStr}
+                    value={balanceAmount <= 0 ? "" : form.dueDate}
+                    onChange={(event) => {
+                      const newDate = event.target.value;
+                      setForm((prev) => ({ ...prev, dueDate: newDate }));
+                      if (newDate) {
+                        setTimeout(() => {
+                          saveButtonRef.current?.focus();
+                        }, 50);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (typeof dueDateInputRef.current?.showPicker === "function") {
+                          try {
+                            dueDateInputRef.current.showPicker();
+                          } catch {
+                            saveButtonRef.current?.focus();
+                          }
+                        } else {
+                          saveButtonRef.current?.focus();
+                        }
+                      }
+                    }}
+                    disabled={balanceAmount <= 0}
+                    required={balanceAmount > 0}
+                    className="pay-row-input date-input"
+                    style={{
+                      opacity: balanceAmount <= 0 ? 0.45 : 1,
+                      cursor: balanceAmount <= 0 ? "not-allowed" : "pointer"
+                    }}
+                    title={balanceAmount <= 0 ? "Due date disabled when balance is zero" : "Required when balance remains"}
+                  />
+                </div>
+
+                {/* 9. Order Notes / Terms expander */}
+                <div className="purchase-pay-row purchase-pay-notes">
+                  <button
+                    type="button"
+                    className="ghost-btn btn-sm purchase-notes-toggle"
+                    onClick={() => setShowNotes(!showNotes)}
+                    title="Add order notes / terms"
+                  >
+                    📝 {showNotes ? (isUrdu ? "نوٹس چھپائیں" : "Notes ▲") : (form.notes ? (isUrdu ? "نوٹس لکھے ہیں" : "Notes (1)") : (isUrdu ? "نوٹس شامل کریں" : "Add order notes / terms"))}
                   </button>
-                  {!canCreate && (
-                    <div className="alert info" style={{ fontSize: "0.74rem", marginTop: "0.35rem", padding: "0.35rem 0.5rem" }}>
-                      ℹ️ <strong>Operational Role Required:</strong> {t("purchases.operational_role_required", "Purchases must be recorded by assigned Branch Managers and Staff.")}
+                  {showNotes && (
+                    <div className="purchase-notes-popover">
+                      <input
+                        type="text"
+                        value={form.notes}
+                        onChange={(event) => setForm({ ...form, notes: event.target.value })}
+                        placeholder="Vendor invoice #, warranty notes..."
+                        className="pay-row-input notes-input"
+                        autoFocus
+                      />
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* 10. Save button pinned at bottom of panel, full width of panel */}
+              <div className="purchase-checkout-footer">
+                <button
+                  ref={saveButtonRef}
+                  type="submit"
+                  className="primary-btn purchase-panel-save-btn"
+                  disabled={!canCreate || form.items.length === 0}
+                  title={!canCreate ? "Operational role required" : form.items.length === 0 ? "Add at least one item" : "Save Vendor Purchase (F2 or Ctrl+Enter)"}
+                >
+                  {isUrdu ? "خریداری محفوظ کریں" : "Save Vendor Purchase"}
+                </button>
+                {!canCreate && (
+                  <div className="alert info" style={{ fontSize: "0.74rem", marginTop: "0.35rem", padding: "0.35rem 0.5rem" }}>
+                    ℹ️ <strong>Operational Role Required:</strong> {t("purchases.operational_role_required", "Purchases must be recorded by assigned Branch Managers and Staff.")}
+                  </div>
+                )}
               </div>
             </div>
           </div>

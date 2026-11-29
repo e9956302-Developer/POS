@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { ThemeSwitcher } from "../ThemeSwitcher.jsx";
 import { LanguageSwitcher } from "../LanguageSwitcher.jsx";
 import { useLanguage } from "../../context/LanguageContext.jsx";
+import { SaleCounterShortcuts } from "../SaleCounterShortcuts.jsx";
+import PurchaseHeaderShortcuts from "../PurchaseHeaderShortcuts.jsx";
 
 export function ExecutiveLayout({
   session = {},
@@ -533,7 +535,7 @@ export function ExecutiveLayout({
 
         {/* ROW 2: Breadcrumb & Context Bar */}
         <div className="executive-row2-bar">
-          <div className="executive-breadcrumb-trail">
+          <div className="executive-breadcrumb-trail" style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden" }}>
             <span className="executive-breadcrumb-home">💎</span>
             {pageBreadcrumb && typeof pageBreadcrumb === "object" ? (
               pageBreadcrumb.isNested ? (
@@ -560,6 +562,8 @@ export function ExecutiveLayout({
               </span>
             )}
           </div>
+          {pageBreadcrumb && pageBreadcrumb.isSaleCounter && <SaleCounterShortcuts />}
+          {((pageBreadcrumb && pageBreadcrumb.isPurchaseCounter) || isPurchaseCounter) && <PurchaseHeaderShortcuts isUrdu={isRtl} />}
 
           {activeParentTab && activeParentTab.subItems && activeParentTab.subItems.length > 0 && (
             <div className="executive-subnav-strip">

@@ -104,6 +104,16 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
   const scannerInputRef = useRef(null);
   const comboboxContainerRef = useRef(null);
   const paidAmountInputRef = useRef(null);
+  const discountInputRef = useRef(null);
+  const taxInputRef = useRef(null);
+  const dueDateInputRef = useRef(null);
+  const completeSaleBtnRef = useRef(null);
+  const cashBtnRef = useRef(null);
+  const bankBtnRef = useRef(null);
+  const walletBtnRef = useRef(null);
+  const paymentModesRef = useRef(null);
+  const hasManuallyEditedReceivedRef = useRef(false);
+  const [highlightedMode, setHighlightedMode] = useState("cash");
   const debounceTimerRef = useRef(null);
   const isAddInFlightRef = useRef(false);
   const frozenResultsRef = useRef(null);
@@ -118,6 +128,51 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
   const isBranchFixed = Boolean(context.session?.is_branch_locked || context.session?.branchLocked);
   const currentBranch = (context?.branches || []).find((b) => String(b.id) === String(form.branchId));
   const currentBranchName = currentBranch?.name || context?.session?.branch_name || (isUrdu ? "موجودہ برانچ" : "current branch");
+
+  const focusModeButton = useCallback((modeId) => {
+    setHighlightedMode(modeId);
+    setTimeout(() => {
+      if (modeId === "cash" && cashBtnRef.current) {
+        cashBtnRef.current.focus();
+      } else if (modeId === "bank_transfer" && bankBtnRef.current) {
+        bankBtnRef.current.focus();
+      } else if (modeId === "wallet" && walletBtnRef.current) {
+        walletBtnRef.current.focus();
+      }
+    }, 10);
+  }, []);
+
+  const handlePaymentModeKeyDown = useCallback((e, modeId) => {
+    const modes = ["cash", "bank_transfer", "wallet"];
+    const curIdx = modes.indexOf(highlightedMode || modeId);
+
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      const nextIdx = (curIdx + 1) % modes.length;
+      const nextMode = modes[nextIdx];
+      focusModeButton(nextMode);
+      return;
+    }
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      const prevIdx = (curIdx - 1 + modes.length) % modes.length;
+      const prevMode = modes[prevIdx];
+      focusModeButton(prevMode);
+      return;
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const targetMode = highlightedMode || modeId;
+      setForm((prev) => ({ ...prev, paymentMethod: targetMode }));
+      setTimeout(() => {
+        if (paidAmountInputRef.current) {
+          paidAmountInputRef.current.focus();
+          try { paidAmountInputRef.current.select?.(); } catch {}
+        }
+      }, 10);
+      return;
+    }
+  }, [highlightedMode, focusModeButton]);
 
   const focusUniversalScanField = useCallback(() => {
     setTimeout(() => {
@@ -151,45 +206,56 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
     }
   }, [activeTab]);
 
-  // Point 7 Keyboard Shortcuts: F8, F9, F2/Ctrl+Enter, Esc
+  // Keyboard Shortcuts: Only F2/Ctrl+Enter, F8, F9, F10 exist on this page
   useEffect(() => {
     if (activeTab !== "checkout") return;
 
     function handleGlobalKeyDown(e) {
-      // F8: moves focus to Universal Scan Field
+      // Check if a modal dialog is open: shortcuts are suspended
+      const isModalOpen = Boolean(
+        receiptOrder ||
+        showQuickProductModal ||
+        showWalkInDetails ||
+        document.querySelector(".modal-backdrop, .modal-overlay, dialog[open], .app-modal")
+      );
+      if (isModalOpen) return;
+
+      // F8: moves focus to Universal Scan Field, selecting any text in it
       if (e.key === "F8") {
         e.preventDefault();
         focusUniversalScanField();
         return;
       }
 
-      // F9: moves focus to Amount Received
+      // F9: moves focus to Discount field, selecting any text in it
       if (e.key === "F9") {
         e.preventDefault();
-        if (paidAmountInputRef.current) {
-          paidAmountInputRef.current.focus();
-          try { paidAmountInputRef.current.select?.(); } catch {}
+        if (discountInputRef.current) {
+          discountInputRef.current.focus();
+          try { discountInputRef.current.select?.(); } catch {}
         }
         return;
       }
 
-      // F2 or Ctrl+Enter: triggers Complete Sale with same validation
-      if (e.key === "F2" || (e.ctrlKey && e.key === "Enter")) {
+      // F10: moves focus to Payment Method control (onto currently selected receiving mode)
+      if (e.key === "F10") {
         e.preventDefault();
-        handleSubmit();
+        const curMode = form.paymentMethod || "cash";
+        focusModeButton(curMode);
         return;
       }
 
-      // Esc: returns focus to Universal Scan Field
-      if (e.key === "Escape") {
-        focusUniversalScanField();
+      // F2 or Ctrl+Enter: Complete Sale
+      if (e.key === "F2" || (e.ctrlKey && e.key === "Enter")) {
+        e.preventDefault();
+        handleSubmit();
         return;
       }
     }
 
     window.addEventListener("keydown", handleGlobalKeyDown);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-  }, [activeTab, focusUniversalScanField, handleSubmit]);
+  }, [activeTab, receiptOrder, showQuickProductModal, showWalkInDetails, form.paymentMethod, focusUniversalScanField, focusModeButton, handleSubmit]);
 
   // Close attached dropdown on click outside
   useEffect(() => {
@@ -377,6 +443,66 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
     const paid = Number(form.paidAmount || 0);
     return Math.max(0, grandTotal - paid);
   }, [grandTotal, form.paidAmount]);
+
+  // Amount Received defaults to grandTotal when a discount is given/changed
+  // If cashier manually typed in Amount Received, manual edit persists until Discount is next modified
+  const handleDiscountValueChange = useCallback((val) => {
+    hasManuallyEditedReceivedRef.current = false;
+    const numVal = Number(val || 0);
+    let discAmt = 0;
+    if (numVal > 0) {
+      if (form.discountType === "percentage") {
+        discAmt = Math.min(cartSubtotal, Math.round(((cartSubtotal * numVal) / 100) * 100) / 100);
+      } else {
+        discAmt = Math.min(cartSubtotal, numVal);
+      }
+    }
+    const tax = Number(form.taxAmount || 0);
+    const newTotal = Math.max(0, cartSubtotal - discAmt + tax);
+    setForm((prev) => ({
+      ...prev,
+      discountValue: val,
+      paidAmount: String(newTotal)
+    }));
+  }, [cartSubtotal, form.discountType, form.taxAmount]);
+
+  const handleDiscountTypeChange = useCallback((newType) => {
+    hasManuallyEditedReceivedRef.current = false;
+    const numVal = Number(form.discountValue || 0);
+    let discAmt = 0;
+    if (numVal > 0) {
+      if (newType === "percentage") {
+        discAmt = Math.min(cartSubtotal, Math.round(((cartSubtotal * numVal) / 100) * 100) / 100);
+      } else {
+        discAmt = Math.min(cartSubtotal, numVal);
+      }
+    }
+    const tax = Number(form.taxAmount || 0);
+    const newTotal = Math.max(0, cartSubtotal - discAmt + tax);
+    setForm((prev) => ({
+      ...prev,
+      discountType: newType,
+      paidAmount: String(newTotal)
+    }));
+  }, [cartSubtotal, form.discountValue, form.taxAmount]);
+
+  // Keep Amount Received in sync with grandTotal when cashier has not typed manually
+  useEffect(() => {
+    if (!hasManuallyEditedReceivedRef.current && activeTab === "checkout") {
+      setForm((prev) => {
+        const target = String(grandTotal);
+        if (prev.paidAmount === target) return prev;
+        return { ...prev, paidAmount: target };
+      });
+    }
+  }, [grandTotal, activeTab]);
+
+  // Credit Due Date field is enabled only while a balance is due; when fully paid it is disabled and cleared
+  useEffect(() => {
+    if (Number(form.paidAmount || 0) >= grandTotal && form.dueDate) {
+      setForm((prev) => (prev.dueDate ? { ...prev, dueDate: "" } : prev));
+    }
+  }, [form.paidAmount, grandTotal, form.dueDate]);
 
   // Universal Live Search Results: ranked per ADDENDUM specification
   const computedSearchResults = useMemo(() => {
@@ -993,6 +1119,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
   }
 
   function handleQuickCash(mode) {
+    hasManuallyEditedReceivedRef.current = false;
     if (mode === "exact") {
       setForm((prev) => ({ ...prev, paidAmount: String(grandTotal) }));
     } else if (typeof mode === "number") {
@@ -1011,6 +1138,17 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
 
     if (!form.items || form.items.length === 0) {
       setError("Please add at least one mobile handset or simple product to the cart before completing checkout.");
+      return;
+    }
+
+    const paid = Number(form.paidAmount || 0);
+    const isCreditSale = paid < grandTotal && grandTotal > 0;
+    if (isCreditSale && !form.dueDate) {
+      setError(isUrdu ? "براہ کرم باقی رقم کے لیے کریڈٹ کی آخری تاریخ منتخب کریں" : "Please select a Credit Due Date for remaining balance.");
+      if (dueDateInputRef.current) {
+        dueDateInputRef.current.focus();
+        try { dueDateInputRef.current.showPicker?.(); } catch {}
+      }
       return;
     }
 
@@ -1069,6 +1207,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
       setMessage(`Sale #${saved.invoice_number} completed successfully!`);
       setLastSavedSale(saved);
       setForm(initialForm(defaultBranchId));
+      hasManuallyEditedReceivedRef.current = false;
       setValidationErrors(null);
       context.refreshAll();
       loadBranchUnits(form.branchId);
@@ -1375,7 +1514,9 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
       {/* TAB 1: POS COUNTER & CHECKOUT (ADD SALE) */}
       {activeTab === "checkout" && (
         <div className="pos-screen-layout pos-layout">
-          {/* ROW 1: Sale info (Customer info, Sale Date, Outlet / Branch) */}
+          {/* LEFT COLUMN: Customer Info, Scanner Row, Errors, and Cart Table */}
+          <div className="pos-screen-left-col">
+            {/* ROW 1: Sale info (Customer info, Sale Date, Outlet / Branch) */}
           <div
             className="pos-sale-row-1 pos-purchase-row-1 pos-branch-inline-bar pos-fixed-info-row"
             style={{
@@ -1711,8 +1852,6 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
             </div>
           )}
 
-          {/* MAIN AREA SPLIT: Cart table on left taking all remaining width/height, payment panel on right */}
-          <div className="pos-main-split">
             {/* LIVE POS CART TABLE */}
             <div className="pos-cart-wrap pos-fixed-cart-panel">
               <div
@@ -1949,297 +2088,396 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 </table>
               </div>
             </div>
+          </div>
 
-            {/* RIGHT COLUMN: STICKY CHECKOUT & SETTLEMENT SIDEBAR */}
-            <div className="pos-checkout-sidebar">
-              <div className="pos-checkout-card" style={{ display: "flex", flexDirection: "column", height: "100%", padding: "0.55rem 0.75rem", boxSizing: "border-box" }}>
-                {/* Row 1: Subtotal with count */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
-                  <span className="muted small" style={{ fontSize: "0.8rem" }}>{t("sales.subtotal", "Subtotal")} ({cartCounts.total}):</span>
-                  <strong style={{ fontSize: "0.88rem" }}>PKR {cartSubtotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
+          {/* RIGHT COLUMN: STICKY CHECKOUT & SETTLEMENT SIDEBAR starting alongside Customer Info row */}
+          <div className="pos-checkout-sidebar">
+            <div className="pos-checkout-card" style={{ display: "flex", flexDirection: "column", height: "100%", padding: "0.55rem 0.75rem", boxSizing: "border-box" }}>
+              {/* Row 1: Subtotal with count */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
+                <span className="muted small" style={{ fontSize: "0.8rem" }}>{t("sales.subtotal", "Subtotal")} ({cartCounts.total}):</span>
+                <strong style={{ fontSize: "0.88rem" }}>PKR {cartSubtotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
+              </div>
+
+              {/* Row 2: Discount Option */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem", gap: "0.4rem" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                  <span className="muted small" style={{ fontSize: "0.8rem" }}>{t("sales.discount", "Discount")}:</span>
+                  <div style={{ display: "inline-flex", borderRadius: "4px", overflow: "hidden", border: "1px solid var(--border)" }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForm({ ...form, discountType: "fixed" });
+                        handleDiscountTypeChange("fixed");
+                      }}
+                      style={{
+                        padding: "1px 5px",
+                        fontSize: "0.7rem",
+                        border: "none",
+                        background: form.discountType === "fixed" ? "var(--primary)" : "var(--surface)",
+                        color: form.discountType === "fixed" ? "#fff" : "var(--text-muted)",
+                        cursor: "pointer"
+                      }}
+                    >
+                      PKR
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForm({ ...form, discountType: "percentage" });
+                        handleDiscountTypeChange("percentage");
+                      }}
+                      style={{
+                        padding: "1px 5px",
+                        fontSize: "0.7rem",
+                        border: "none",
+                        background: form.discountType === "percentage" ? "var(--primary)" : "var(--surface)",
+                        color: form.discountType === "percentage" ? "#fff" : "var(--text-muted)",
+                        cursor: "pointer"
+                      }}
+                    >
+                      %
+                    </button>
+                  </div>
                 </div>
+                <input
+                  ref={discountInputRef}
+                  type="number"
+                  step="any"
+                  min="0"
+                  max={form.discountType === "percentage" ? 100 : cartSubtotal}
+                  value={form.discountValue}
+                  onChange={(e) => handleDiscountValueChange(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (taxInputRef.current) {
+                        taxInputRef.current.focus();
+                        try { taxInputRef.current.select?.(); } catch {}
+                      }
+                    }
+                  }}
+                  title="Discount (F9)"
+                  placeholder="0"
+                  style={{ width: "clamp(6.5rem, 45%, 7.5rem)", minWidth: "6.5rem", height: "26px", textAlign: isRtl ? "left" : "right", padding: "1px 6px", fontSize: "0.82rem", boxSizing: "border-box" }}
+                />
+              </div>
+              {cartDiscountAmount > 0 && form.discountType === "percentage" && (
+                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.2rem" }}>
+                  <span style={{ fontSize: "0.72rem", color: "#10b981" }}>
+                    (-PKR {cartDiscountAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })})
+                  </span>
+                </div>
+              )}
 
-                {/* Row 2: Discount Option */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem", gap: "0.4rem" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
-                    <span className="muted small" style={{ fontSize: "0.8rem" }}>{t("sales.discount", "Discount")}:</span>
-                    <div style={{ display: "inline-flex", borderRadius: "4px", overflow: "hidden", border: "1px solid var(--border)" }}>
-                      <button
-                        type="button"
-                        onClick={() => setForm({ ...form, discountType: "fixed" })}
-                        style={{
-                          padding: "1px 5px",
-                          fontSize: "0.7rem",
-                          border: "none",
-                          background: form.discountType === "fixed" ? "var(--primary)" : "var(--surface)",
-                          color: form.discountType === "fixed" ? "#fff" : "var(--text-muted)",
-                          cursor: "pointer"
-                        }}
-                      >
-                        PKR
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setForm({ ...form, discountType: "percentage" })}
-                        style={{
-                          padding: "1px 5px",
-                          fontSize: "0.7rem",
-                          border: "none",
-                          background: form.discountType === "percentage" ? "var(--primary)" : "var(--surface)",
-                          color: form.discountType === "percentage" ? "#fff" : "var(--text-muted)",
-                          cursor: "pointer"
-                        }}
-                      >
-                        %
-                      </button>
+              {/* Row 3: Tax (PKR) input */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.35rem" }}>
+                <span className="muted small" style={{ fontSize: "0.8rem" }}>{t("sales.tax", "Tax (PKR)")}:</span>
+                <input
+                  ref={taxInputRef}
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={form.taxAmount}
+                  onChange={(e) => setForm({ ...form, taxAmount: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      focusModeButton(form.paymentMethod || "cash");
+                    }
+                  }}
+                  placeholder="0"
+                  style={{ width: "clamp(6.5rem, 45%, 7.5rem)", minWidth: "6.5rem", height: "26px", textAlign: isRtl ? "left" : "right", padding: "1px 6px", fontSize: "0.82rem", boxSizing: "border-box" }}
+                />
+              </div>
+
+              {/* Row 4: Grand Total as ONE single row */}
+              <div
+                className="pos-total-banner"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  height: "36px",
+                  padding: "0.25rem 0.6rem",
+                  borderRadius: "6px",
+                  background: "var(--primary-subtle, rgba(56, 189, 248, 0.12))",
+                  border: "1px solid var(--primary, #38bdf8)",
+                  marginBottom: "0.35rem",
+                  boxSizing: "border-box"
+                }}
+              >
+                <div>
+                  <span className="muted small" style={{ textTransform: "uppercase", fontWeight: "700", fontSize: "0.8rem" }}>
+                    {t("sales.total_payable", "Grand Total")}
+                  </span>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                  {cartCounts.phones > 0 && (
+                    <div style={{ textAlign: isRtl ? "left" : "right" }}>
+                      <span className="pos-item-badge phone" style={{ fontSize: "0.74rem", padding: "1px 5px" }}>
+                        {cartCounts.phones} {isUrdu ? "فونز" : "Phones"}
+                      </span>
                     </div>
+                  )}
+                  <div className="pos-total-amount" style={{ fontWeight: "800", fontSize: "1.05rem", color: "var(--primary, #38bdf8)" }}>
+                    PKR {grandTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                   </div>
-                  <input
-                    type="number"
-                    step="any"
-                    min="0"
-                    max={form.discountType === "percentage" ? 100 : cartSubtotal}
-                    value={form.discountValue}
-                    onChange={(e) => setForm({ ...form, discountValue: e.target.value })}
-                    placeholder="0"
-                    style={{ width: "clamp(6.5rem, 45%, 7.5rem)", minWidth: "6.5rem", height: "26px", textAlign: isRtl ? "left" : "right", padding: "1px 6px", fontSize: "0.82rem", boxSizing: "border-box" }}
-                  />
                 </div>
-                {cartDiscountAmount > 0 && form.discountType === "percentage" && (
-                  <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.2rem" }}>
-                    <span style={{ fontSize: "0.72rem", color: "#10b981" }}>
-                      (-PKR {cartDiscountAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })})
-                    </span>
-                  </div>
-                )}
+              </div>
 
-                {/* Row 3: Tax (PKR) input */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.35rem" }}>
-                  <span className="muted small" style={{ fontSize: "0.8rem" }}>{t("sales.tax", "Tax (PKR)")}:</span>
-                  <input
-                    type="number"
-                    step="any"
-                    min="0"
-                    value={form.taxAmount}
-                    onChange={(e) => setForm({ ...form, taxAmount: e.target.value })}
-                    placeholder="0"
-                    style={{ width: "clamp(6.5rem, 45%, 7.5rem)", minWidth: "6.5rem", height: "26px", textAlign: isRtl ? "left" : "right", padding: "1px 6px", fontSize: "0.82rem", boxSizing: "border-box" }}
-                  />
-                </div>
+              {/* Row 5: Payment Method segmented row */}
+              <div
+                ref={paymentModesRef}
+                className="pos-pill-group"
+                title="Payment Method (F10)"
+                style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.25rem", marginBottom: "0.35rem" }}
+              >
+                <button
+                  ref={cashBtnRef}
+                  type="button"
+                  className={`pos-pill-btn ${form.paymentMethod === "cash" ? "active" : ""} ${highlightedMode === "cash" ? "keyboard-highlight" : ""}`}
+                  onClick={() => {
+                    setHighlightedMode("cash");
+                    setForm({ ...form, paymentMethod: "cash" });
+                  }}
+                  onFocus={() => setHighlightedMode("cash")}
+                  onKeyDown={(e) => handlePaymentModeKeyDown(e, "cash")}
+                  title="Payment Method (F10)"
+                  style={{ height: "30px", padding: "0 2px", fontSize: "0.76rem" }}
+                >
+                  💵 {t("sales.cash", "Cash")}
+                </button>
+                <button
+                  ref={bankBtnRef}
+                  type="button"
+                  className={`pos-pill-btn ${form.paymentMethod === "bank_transfer" ? "active" : ""} ${highlightedMode === "bank_transfer" ? "keyboard-highlight" : ""}`}
+                  onClick={() => {
+                    setHighlightedMode("bank_transfer");
+                    setForm({ ...form, paymentMethod: "bank_transfer" });
+                  }}
+                  onFocus={() => setHighlightedMode("bank_transfer")}
+                  onKeyDown={(e) => handlePaymentModeKeyDown(e, "bank_transfer")}
+                  title="Payment Method (F10)"
+                  style={{ height: "30px", padding: "0 2px", fontSize: "0.76rem" }}
+                >
+                  🏦 {t("sales.bank", "Bank")}
+                </button>
+                <button
+                  ref={walletBtnRef}
+                  type="button"
+                  className={`pos-pill-btn ${form.paymentMethod === "wallet" ? "active" : ""} ${highlightedMode === "wallet" ? "keyboard-highlight" : ""}`}
+                  onClick={() => {
+                    setHighlightedMode("wallet");
+                    setForm({ ...form, paymentMethod: "wallet" });
+                  }}
+                  onFocus={() => setHighlightedMode("wallet")}
+                  onKeyDown={(e) => handlePaymentModeKeyDown(e, "wallet")}
+                  title="Payment Method (F10)"
+                  style={{ height: "30px", padding: "0 2px", fontSize: "0.76rem" }}
+                >
+                  📱 {t("sales.wallet", "Wallet")}
+                </button>
+              </div>
 
-                {/* Row 4: Grand Total as ONE single row */}
-                <div
-                  className="pos-total-banner"
+              {/* Row 6: Amount Received + Exact Net on SAME row */}
+              <div style={{ display: "flex", gap: "0.35rem", alignItems: "center", marginBottom: "0.35rem" }}>
+                <input
+                  ref={paidAmountInputRef}
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={form.paidAmount}
+                  onChange={(e) => {
+                    hasManuallyEditedReceivedRef.current = true;
+                    setForm({ ...form, paidAmount: e.target.value });
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      const paid = Number(form.paidAmount || 0);
+                      if (paid < grandTotal && grandTotal > 0) {
+                        if (dueDateInputRef.current) {
+                          dueDateInputRef.current.focus();
+                        }
+                      } else {
+                        if (completeSaleBtnRef.current) {
+                          completeSaleBtnRef.current.focus();
+                        }
+                      }
+                    }
+                  }}
+                  placeholder={t("sales.amount_received", "Amount Received")}
                   style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    height: "36px",
-                    padding: "0.25rem 0.6rem",
+                    flex: 1,
+                    minWidth: "clamp(7rem, 45%, 8.5rem)",
+                    padding: "0.3rem 0.5rem",
+                    fontSize: "0.92rem",
+                    fontWeight: "700",
+                    height: "34px",
                     borderRadius: "6px",
-                    background: "var(--primary-subtle, rgba(56, 189, 248, 0.12))",
-                    border: "1px solid var(--primary, #38bdf8)",
-                    marginBottom: "0.35rem",
+                    border: "1px solid var(--border)",
+                    background: "var(--input-bg, var(--surface))",
+                    color: "var(--text)",
+                    direction: "ltr",
+                    textAlign: isRtl ? "right" : "left",
                     boxSizing: "border-box"
                   }}
+                />
+                <button
+                  type="button"
+                  className="pos-quick-cash-btn"
+                  onClick={() => handleQuickCash("exact")}
+                  style={{
+                    flex: "0 0 auto",
+                    height: "34px",
+                    padding: "0 0.5rem",
+                    fontSize: "0.76rem",
+                    whiteSpace: "nowrap"
+                  }}
                 >
-                  <div>
-                    <span className="muted small" style={{ textTransform: "uppercase", fontWeight: "700", fontSize: "0.8rem" }}>
-                      {t("sales.total_payable", "Grand Total")}
-                    </span>
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                    {cartCounts.phones > 0 && (
-                      <div style={{ textAlign: isRtl ? "left" : "right" }}>
-                        <span className="pos-item-badge phone" style={{ fontSize: "0.74rem", padding: "1px 5px" }}>
-                          {cartCounts.phones} {isUrdu ? "فونز" : "Phones"}
-                        </span>
-                      </div>
-                    )}
-                    <div className="pos-total-amount" style={{ fontWeight: "800", fontSize: "1.05rem", color: "var(--primary, #38bdf8)" }}>
-                      PKR {grandTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                    </div>
-                  </div>
-                </div>
+                  💵 {t("sales.exact_net", "Exact Net (Auto-fill)")}
+                </button>
+              </div>
 
-                {/* Row 5: Payment Method segmented row */}
-                <div className="pos-pill-group" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.25rem", marginBottom: "0.35rem" }}>
-                  <button
-                    type="button"
-                    className={`pos-pill-btn ${form.paymentMethod === "cash" ? "active" : ""}`}
-                    onClick={() => setForm({ ...form, paymentMethod: "cash" })}
-                    style={{ height: "30px", padding: "0 2px", fontSize: "0.76rem" }}
-                  >
-                    💵 {t("sales.cash", "Cash")}
-                  </button>
-                  <button
-                    type="button"
-                    className={`pos-pill-btn ${form.paymentMethod === "bank_transfer" ? "active" : ""}`}
-                    onClick={() => setForm({ ...form, paymentMethod: "bank_transfer" })}
-                    style={{ height: "30px", padding: "0 2px", fontSize: "0.76rem" }}
-                  >
-                    🏦 {t("sales.bank", "Bank")}
-                  </button>
-                  <button
-                    type="button"
-                    className={`pos-pill-btn ${form.paymentMethod === "wallet" ? "active" : ""}`}
-                    onClick={() => setForm({ ...form, paymentMethod: "wallet" })}
-                    style={{ height: "30px", padding: "0 2px", fontSize: "0.76rem" }}
-                  >
-                    📱 {t("sales.wallet", "Wallet")}
-                  </button>
-                </div>
-
-                {/* Row 6: Amount Received + Exact Net on SAME row */}
-                <div style={{ display: "flex", gap: "0.35rem", alignItems: "center", marginBottom: "0.35rem" }}>
-                  <input
-                    ref={paidAmountInputRef}
-                    type="number"
-                    step="any"
-                    min="0"
-                    value={form.paidAmount}
-                    onChange={(e) => setForm({ ...form, paidAmount: e.target.value })}
-                    placeholder={t("sales.amount_received", "Amount Received")}
-                    style={{
-                      flex: 1,
-                      minWidth: "clamp(7rem, 45%, 8.5rem)",
-                      padding: "0.3rem 0.5rem",
-                      fontSize: "0.92rem",
-                      fontWeight: "700",
-                      height: "34px",
-                      borderRadius: "6px",
-                      border: "1px solid var(--border)",
-                      background: "var(--input-bg, var(--surface))",
-                      color: "var(--text)",
-                      direction: "ltr",
-                      textAlign: isRtl ? "right" : "left",
-                      boxSizing: "border-box"
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="pos-quick-cash-btn"
-                    onClick={() => handleQuickCash("exact")}
-                    style={{
-                      flex: "0 0 auto",
-                      height: "34px",
-                      padding: "0 0.5rem",
-                      fontSize: "0.76rem",
-                      whiteSpace: "nowrap"
-                    }}
-                  >
-                    💵 {t("sales.exact_net", "Exact Net (Auto-fill)")}
-                  </button>
-                </div>
-
-                {/* Row 7: Balance Due / Credit compact row if balance > 0 */}
+              {/* Row 7: Credit Due Date & Balance Due indicator */}
+              <div style={{ marginBottom: "0.3rem" }}>
                 {balanceDue > 0 && (
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem", padding: "2px 4px", background: "rgba(245, 158, 11, 0.1)", borderRadius: "4px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.25rem", padding: "2px 4px", background: "rgba(245, 158, 11, 0.1)", borderRadius: "4px" }}>
                     <span style={{ fontSize: "0.76rem", color: "var(--warning)", fontWeight: "600" }}>{t("sales.balance_due", "Balance Due / Credit")}:</span>
                     <strong style={{ fontSize: "0.82rem", color: "var(--warning)" }}>PKR {balanceDue.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
                   </div>
                 )}
-                {balanceDue > 0 && (
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
-                    <span style={{ fontSize: "0.74rem", color: "var(--warning)" }}>{t("sales.credit_due_date", "Credit Due Date")}:</span>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span className="muted small" style={{ fontSize: "0.74rem", color: balanceDue > 0 ? "var(--warning)" : "var(--text-muted)", fontWeight: balanceDue > 0 ? "600" : "normal" }}>
+                    {t("sales.credit_due_date", "Credit Due Date")}:
+                  </span>
+                  <input
+                    ref={dueDateInputRef}
+                    type="date"
+                    disabled={balanceDue <= 0}
+                    value={form.dueDate}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm((prev) => ({ ...prev, dueDate: val }));
+                      if (error && (error.includes("Credit Due Date") || error.includes("کریڈٹ"))) {
+                        setError("");
+                      }
+                      if (val && completeSaleBtnRef.current) {
+                        completeSaleBtnRef.current.focus();
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        if (form.dueDate && completeSaleBtnRef.current) {
+                          e.preventDefault();
+                          completeSaleBtnRef.current.focus();
+                        } else {
+                          try {
+                            e.target.showPicker?.();
+                          } catch {}
+                        }
+                      }
+                    }}
+                    style={{
+                      width: "clamp(9.5rem, 55%, 11rem)",
+                      height: "26px",
+                      padding: "1px 6px",
+                      fontSize: "0.78rem",
+                      boxSizing: "border-box",
+                      cursor: balanceDue <= 0 ? "not-allowed" : "pointer",
+                      opacity: balanceDue <= 0 ? 0.6 : 1
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Row 8: Notes / Warranty Terms COLLAPSED by default */}
+              <div style={{ marginBottom: "0.35rem" }}>
+                {!showNotes && !form.notes ? (
+                  <button
+                    type="button"
+                    className="ghost-btn btn-sm"
+                    onClick={() => setShowNotes(true)}
+                    style={{ fontSize: "0.76rem", color: "var(--primary)", padding: "2px 0", textAlign: "left", cursor: "pointer", background: "none", border: "none" }}
+                  >
+                    + {t("sales.memo_notes", "Add note / warranty terms")}
+                  </button>
+                ) : (
+                  <div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span className="muted small" style={{ fontSize: "0.72rem" }}>{t("sales.memo_notes", "Memo / Warranty Terms")}</span>
+                      <button
+                        type="button"
+                        className="ghost-btn btn-sm"
+                        onClick={() => {
+                          setShowNotes(false);
+                          if (!form.notes) setForm({ ...form, notes: "" });
+                        }}
+                        style={{ fontSize: "0.7rem", padding: "0 4px" }}
+                      >
+                        ✕
+                      </button>
+                    </div>
                     <input
-                      type="date"
-                      value={form.dueDate}
-                      onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
-                      style={{ width: "clamp(9.5rem, 55%, 11rem)", height: "26px", padding: "1px 6px", fontSize: "0.78rem", boxSizing: "border-box" }}
+                      type="text"
+                      placeholder={isUrdu ? "رسید کے لیے اضافی نوٹس..." : "Optional note for invoice..."}
+                      value={form.notes}
+                      onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                      style={{ width: "100%", height: "26px", padding: "0.2rem 0.4rem", fontSize: "0.78rem", marginTop: "2px" }}
                     />
                   </div>
                 )}
+              </div>
 
-                {/* Row 8: Notes / Warranty Terms COLLAPSED by default */}
-                <div style={{ marginBottom: "0.35rem" }}>
-                  {!showNotes && !form.notes ? (
-                    <button
-                      type="button"
-                      className="ghost-btn btn-sm"
-                      onClick={() => setShowNotes(true)}
-                      style={{ fontSize: "0.76rem", color: "var(--primary)", padding: "2px 0", textAlign: "left", cursor: "pointer", background: "none", border: "none" }}
-                    >
-                      + {t("sales.memo_notes", "Add note / warranty terms")}
-                    </button>
-                  ) : (
-                    <div>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <span className="muted small" style={{ fontSize: "0.72rem" }}>{t("sales.memo_notes", "Memo / Warranty Terms")}</span>
-                        <button
-                          type="button"
-                          className="ghost-btn btn-sm"
-                          onClick={() => {
-                            setShowNotes(false);
-                            if (!form.notes) setForm({ ...form, notes: "" });
-                          }}
-                          style={{ fontSize: "0.7rem", padding: "0 4px" }}
-                        >
-                          ✕
-                        </button>
-                      </div>
-                      <input
-                        type="text"
-                        placeholder={isUrdu ? "رسید کے لیے اضافی نوٹس..." : "Optional note for invoice..."}
-                        value={form.notes}
-                        onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                        style={{ width: "100%", height: "26px", padding: "0.2rem 0.4rem", fontSize: "0.78rem", marginTop: "2px" }}
-                      />
-                    </div>
-                  )}
-                </div>
+              {/* Row 9: Complete Sale button pinned at bottom */}
+              <div style={{ marginTop: "auto", paddingTop: "0.35rem" }}>
+                <button
+                  ref={completeSaleBtnRef}
+                  type="button"
+                  className="pos-pay-btn"
+                  title="Complete Sale"
+                  onClick={handleSubmit}
+                  disabled={!canCreate || form.items.length === 0}
+                  style={{ width: "100%", height: "38px" }}
+                >
+                  <span>💳</span>
+                  <span>{t("sales.complete_sale", "Complete Sale")}</span>
+                </button>
+              </div>
 
-                {/* Row 9: Complete Sale button pinned at bottom */}
-                <div style={{ marginTop: "auto", paddingTop: "0.35rem" }}>
+              {/* Persistent Print Receipt Button on POS Counter */}
+              {lastSavedSale && (
+                <div style={{ marginTop: "0.35rem" }}>
                   <button
                     type="button"
-                    className="pos-pay-btn" title="Create Sale"
-                    onClick={handleSubmit}
-                    disabled={!canCreate || form.items.length === 0}
-                    style={{ width: "100%", height: "38px" }}
+                    className="secondary-btn"
+                    onClick={() => handleOpenReceipt(lastSavedSale)}
+                    style={{
+                      width: "100%",
+                      padding: "0.4rem",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "0.4rem",
+                      background: "#059669",
+                      color: "#ffffff",
+                      borderColor: "#047857",
+                      fontWeight: "700",
+                      fontSize: "0.82rem"
+                    }}
                   >
-                    <span>💳</span>
-                    <span>
-                      {canCreate
-                        ? t("sales.complete_sale", "Complete Sale")
-                        : t("sales.operational_role_required", "Create Sale (Restricted to Manager/Cashier)")}
-                    </span>
+                    <span>🧾</span>
+                    <span>Print Receipt #{lastSavedSale.invoice_number}</span>
                   </button>
                 </div>
+              )}
 
-                {/* Persistent Print Receipt Button on POS Counter */}
-                {lastSavedSale && (
-                  <div style={{ marginTop: "0.35rem" }}>
-                    <button
-                      type="button"
-                      className="secondary-btn"
-                      onClick={() => handleOpenReceipt(lastSavedSale)}
-                      style={{
-                        width: "100%",
-                        padding: "0.4rem",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: "0.4rem",
-                        background: "#059669",
-                        color: "#ffffff",
-                        borderColor: "#047857",
-                        fontWeight: "700",
-                        fontSize: "0.82rem"
-                      }}
-                    >
-                      <span>🧾</span>
-                      <span>Print Receipt #{lastSavedSale.invoice_number}</span>
-                    </button>
-                  </div>
-                )}
-
-                {!canCreate && (
-                  <div className="alert info" style={{ fontSize: "0.74rem", marginTop: "0.35rem", padding: "0.35rem 0.5rem" }}>
-                    ℹ️ <strong>Operational Role Required:</strong> {t("sales.operational_role_required", "Sales transactions must be performed by assigned Branch Managers and Cashiers.")}
-                  </div>
-                )}
-              </div>
+              {!canCreate && (
+                <div className="alert info" style={{ fontSize: "0.74rem", marginTop: "0.35rem", padding: "0.35rem 0.5rem" }}>
+                  ℹ️ <strong>Operational Role Required:</strong> {t("sales.operational_role_required", "Sales transactions must be performed by assigned Branch Managers and Cashiers.")}
+                </div>
+              )}
             </div>
           </div>
 

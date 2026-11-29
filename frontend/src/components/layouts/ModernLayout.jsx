@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { ThemeSwitcher } from "../ThemeSwitcher.jsx";
 import { LanguageSwitcher } from "../LanguageSwitcher.jsx";
 import { useLanguage } from "../../context/LanguageContext.jsx";
+import { SaleCounterShortcuts } from "../SaleCounterShortcuts.jsx";
+import PurchaseHeaderShortcuts from "../PurchaseHeaderShortcuts.jsx";
 
 export function ModernLayout({
   session,
@@ -508,9 +510,9 @@ export function ModernLayout({
 
         {/* ROW 2: Slim Breadcrumb Panel (Height: 34px) */}
         <div className="modern-row2-breadcrumb-bar">
-          <div className="modern-breadcrumb-container">
+          <div className="modern-breadcrumb-container" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
             {pageBreadcrumb.isNested ? (
-              <div className="modern-breadcrumb-trail">
+              <div className="modern-breadcrumb-trail" style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden" }}>
                 <span className="modern-breadcrumb-parent">
                   {pageBreadcrumb.parentIcon && <span className="modern-bc-icon">{pageBreadcrumb.parentIcon}</span>}
                   <span>{pageBreadcrumb.parent}</span>
@@ -522,13 +524,15 @@ export function ModernLayout({
                 </span>
               </div>
             ) : (
-              <div className="modern-breadcrumb-trail">
+              <div className="modern-breadcrumb-trail" style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden" }}>
                 <span className="modern-breadcrumb-active">
                   {pageBreadcrumb.currentIcon && <span className="modern-bc-icon">{pageBreadcrumb.currentIcon}</span>}
                   <span>{pageBreadcrumb.current}</span>
                 </span>
               </div>
             )}
+            {pageBreadcrumb?.isSaleCounter && <SaleCounterShortcuts />}
+            {((pageBreadcrumb && pageBreadcrumb.isPurchaseCounter) || isPurchaseCounter) && <PurchaseHeaderShortcuts isUrdu={isRtl} />}
           </div>
         </div>
 

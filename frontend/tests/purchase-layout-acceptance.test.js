@@ -248,7 +248,7 @@ test("Acceptance Criterion 7: Exact labeling ('Tax (PKR)' once, no 'Grand Total'
   );
 });
 
-test("Acceptance Criterion 8: Keyboard flow (initial scan focus, F8, F9, F2/Ctrl+Enter, Esc)", () => {
+test("Acceptance Criterion 8: Keyboard flow (initial scan focus, F8, F9, F10, F2/Ctrl+Enter)", () => {
   const purchasesSource = fs.readFileSync(purchasesPagePath, "utf8");
 
   // Initial focus on Universal Scan Field on mount
@@ -265,11 +265,18 @@ test("Acceptance Criterion 8: Keyboard flow (initial scan focus, F8, F9, F2/Ctrl
     "F8 must focus Universal Scan Field"
   );
 
-  // F9 focuses Paid Amount
+  // F9 focuses Discount input
   assert.match(
     purchasesSource,
-    /else\s+if\s*\(e\.key\s*===\s*"F9"\)\s*\{[^}]*paidAmountInputRef\.current\.focus\(\);/s,
-    "F9 must focus Paid Amount input"
+    /else\s+if\s*\(e\.key\s*===\s*"F9"\)\s*\{[^}]*discountInputRef\.current\.focus\(\);/s,
+    "F9 must focus Discount input"
+  );
+
+  // F10 focuses Payment Method control
+  assert.match(
+    purchasesSource,
+    /else\s+if\s*\(e\.key\s*===\s*"F10"\)\s*\{[^}]*focusPaymentMethod\(\);/s,
+    "F10 must focus Payment Method control"
   );
 
   // F2 or Ctrl+Enter submits
@@ -277,13 +284,6 @@ test("Acceptance Criterion 8: Keyboard flow (initial scan focus, F8, F9, F2/Ctrl
     purchasesSource,
     /e\.key\s*===\s*"F2"\s*\|\|\s*\(\(e\.ctrlKey\s*\|\|\s*e\.metaKey\)\s*&&\s*e\.key\s*===\s*"Enter"\)/,
     "F2 or Ctrl+Enter must trigger form submission"
-  );
-
-  // Esc refocuses scan field when no dropdown open
-  assert.match(
-    purchasesSource,
-    /else\s+if\s*\(e\.key\s*===\s*"Escape"\)\s*\{[^}]*focusUniversalScanField\(\);/s,
-    "Escape must refocus Universal Scan Field when dropdown closed"
   );
 });
 

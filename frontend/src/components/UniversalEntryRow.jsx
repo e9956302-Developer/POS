@@ -1481,6 +1481,7 @@ export function UniversalEntryRow({
               tabIndex={1}
               type="text"
               className="pos-scanner-input"
+              title={mode === "sale" || mode === "purchase" ? "Universal Scan Field (F8)" : undefined}
               style={{
                 width: "100%",
                 paddingLeft: "2rem",

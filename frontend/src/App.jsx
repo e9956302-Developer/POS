@@ -1673,7 +1673,8 @@ function AppContent() {
         parentIcon: "🛒",
         current: t(`nav.${sub.key}`, sub.label),
         currentIcon: sub.icon,
-        isNested: true
+        isNested: true,
+        isPurchaseCounter: subKey === "purchases_new"
       };
     }
 
@@ -1690,7 +1691,8 @@ function AppContent() {
         parentIcon: "💰",
         current: t(`nav.${sub.key}`, sub.label),
         currentIcon: sub.icon,
-        isNested: true
+        isNested: true,
+        isSaleCounter: subKey === "sales_new"
       };
     }
 
