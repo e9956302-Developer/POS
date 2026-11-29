@@ -198,15 +198,35 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
     }, 40);
   }, []);
 
-  // Default focus on Universal Scan Field on mount and tab change
+  const focusVendorField = useCallback(() => {
+    const doFocus = () => {
+      let el = vendorInputRef.current;
+      if (!el || typeof el.focus !== "function") {
+        el = document.querySelector("#purchase-vendor-select");
+      }
+      if (el && typeof el.focus === "function") {
+        try {
+          el.focus();
+          el.select?.();
+        } catch {}
+      }
+    };
+    doFocus();
+    requestAnimationFrame(doFocus);
+    setTimeout(doFocus, 30);
+    setTimeout(doFocus, 80);
+    setTimeout(doFocus, 150);
+  }, []);
+
+  // Default focus on Vendor / Supplier Field on mount and tab change
   useEffect(() => {
     if (activeTab === "new") {
       const timer = setTimeout(() => {
-        focusUniversalScanField();
+        focusVendorField();
       }, 70);
       return () => clearTimeout(timer);
     }
-  }, [activeTab, focusUniversalScanField]);
+  }, [activeTab, focusVendorField]);
 
   const focusPaymentMethod = useCallback((modeToFocus) => {
     const targetMode = modeToFocus || form.paymentMethod || "cash";

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, clearToken, setToken, getToken } from "./api.js";
-import { isNewSaleOrNewPurchase, scheduleAutoFocusFirstInput } from "./utils/focus.js";
+import { isNewSaleOrNewPurchase, scheduleAutoFocusFirstInput, scheduleAutoFocusVendor } from "./utils/focus.js";
 import { AdminPage } from "./pages/AdminPage.jsx";
 import { CashRegisterPage } from "./pages/CashRegisterPage.jsx";
 import { DashboardPage } from "./pages/DashboardPage.jsx";
@@ -1386,7 +1386,10 @@ function AppContent() {
   const handleSideMenuNavigate = useCallback((tabKey) => {
     setError("");
     setActiveTab(tabKey);
-    if (!isNewSaleOrNewPurchase(tabKey, session)) {
+    const cleanKey = String(tabKey || "").replace(/^#\/?/, "").toLowerCase().trim();
+    if (cleanKey === "purchases_new" || (cleanKey === "purchases" && canUse(session, "purchases", "create"))) {
+      scheduleAutoFocusVendor();
+    } else if (!isNewSaleOrNewPurchase(tabKey, session)) {
       scheduleAutoFocusFirstInput();
     }
   }, [session]);

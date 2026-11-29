@@ -1,6 +1,12 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { isNewSaleOrNewPurchase, focusFirstPageInput, isFieldFocusableAndVisible } from "../src/utils/focus.js";
+import {
+  isNewSaleOrNewPurchase,
+  focusFirstPageInput,
+  isFieldFocusableAndVisible,
+  focusNewPurchaseVendor,
+  scheduleAutoFocusVendor
+} from "../src/utils/focus.js";
 
 describe("Side Menu Autofocus Utility", () => {
   describe("isNewSaleOrNewPurchase exclusion filter", () => {
@@ -204,6 +210,39 @@ describe("Side Menu Autofocus Utility", () => {
       };
 
       const result = focusFirstPageInput({});
+      assert.equal(result, false);
+    });
+  });
+
+  describe("focusNewPurchaseVendor", () => {
+    it("focuses #purchase-vendor-select when New Purchase is opened", () => {
+      let vendorFocused = false;
+      const mockVendorInput = {
+        focus: () => { vendorFocused = true; },
+        select: () => {}
+      };
+
+      globalThis.document = {
+        querySelector: (sel) => {
+          if (sel.includes("#purchase-vendor-select")) return mockVendorInput;
+          return null;
+        }
+      };
+
+      const result = focusNewPurchaseVendor();
+      assert.equal(result, true);
+      assert.equal(vendorFocused, true);
+    });
+
+    it("does not steal focus if a modal is open", () => {
+      globalThis.document = {
+        querySelector: (sel) => {
+          if (sel.includes("modal-backdrop")) return {};
+          return null;
+        }
+      };
+
+      const result = focusNewPurchaseVendor();
       assert.equal(result, false);
     });
   });

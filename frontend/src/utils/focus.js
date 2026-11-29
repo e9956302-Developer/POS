@@ -202,3 +202,54 @@ export function scheduleAutoFocusFirstInput(options = {}) {
     autoFocusTimerIds.push(timerId);
   });
 }
+
+let vendorAutoFocusTimerIds = [];
+
+/**
+ * Focuses the vendor/supplier field on New Purchase counter
+ * @returns {boolean}
+ */
+export function focusNewPurchaseVendor() {
+  if (typeof document === "undefined") return false;
+
+  const activeModal = document.querySelector(".modal-backdrop, .modal-dialog, [role='dialog']");
+  if (activeModal) return false;
+
+  const vendorEl = document.querySelector("#purchase-vendor-select, .vendor-field-supplier input, [id*='purchase-vendor']");
+  if (vendorEl && typeof vendorEl.focus === "function") {
+    try {
+      vendorEl.focus({ preventScroll: false });
+      if (typeof vendorEl.select === "function") {
+        try { vendorEl.select(); } catch {}
+      }
+      return true;
+    } catch {}
+  }
+  return false;
+}
+
+/**
+ * Schedules autofocus on the vendor/supplier field with progressive retries
+ * when New Purchase is opened from the side menu.
+ * @param {object} [options]
+ * @param {number[]} [options.delays]
+ */
+export function scheduleAutoFocusVendor(options = {}) {
+  if (typeof window === "undefined") return;
+
+  const { delays = [30, 80, 150, 300] } = options;
+
+  vendorAutoFocusTimerIds.forEach((id) => clearTimeout(id));
+  vendorAutoFocusTimerIds = [];
+
+  delays.forEach((delay) => {
+    const timerId = setTimeout(() => {
+      const focused = focusNewPurchaseVendor();
+      if (focused) {
+        vendorAutoFocusTimerIds.forEach((id) => clearTimeout(id));
+        vendorAutoFocusTimerIds = [];
+      }
+    }, delay);
+    vendorAutoFocusTimerIds.push(timerId);
+  });
+}
