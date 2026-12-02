@@ -1463,6 +1463,13 @@ tbody tr.row-highlight-danger td.saas-actions-col {
   font-size: 1.3rem;
 }
 
+.nav-collapsed-abbr {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
 /* Sidebar Nav Sub-Menu Styles */
 .nav-group {
   display: flex;
@@ -1532,8 +1539,7 @@ tbody tr.row-highlight-danger td.saas-actions-col {
   border-color: rgba(246, 196, 83, 0.45);
 }
 
-.sub-nav-item .sub-nav-icon,
-.sub-nav-item > span:first-child {
+.sub-nav-item .sub-nav-icon {
   font-size: 0.95rem;
   line-height: 1.2;
   margin-top: 1px;
@@ -3552,6 +3558,10 @@ button.btn-activate:disabled:hover {
   .sidebar.collapsed .nav-item .nav-icon {
     width: 22px !important;
     font-size: 1.15rem !important;
+  }
+
+  .sidebar.collapsed .nav-item .nav-collapsed-abbr {
+    display: none !important;
   }
 
   .sidebar.collapsed .sidebar-footer-expanded {
@@ -10500,6 +10510,18 @@ tr.highlight-pulse > td {
   max-width: 68px;
 }
 
+.modern-sidebar.collapsed .modern-nav-item {
+  justify-content: center;
+  padding: 0.5rem 0;
+}
+
+.modern-nav-abbr {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
 .modern-sidebar-inner {
   display: flex;
   flex-direction: column;
@@ -12773,6 +12795,18 @@ body.lang-ur,
   width: 72px;
   min-width: 72px;
   max-width: 72px;
+}
+
+.executive-sidebar.collapsed .executive-nav-item {
+  justify-content: center;
+  padding: 0.55rem 0;
+}
+
+.executive-nav-abbr {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
 }
 
 .executive-sidebar-inner {

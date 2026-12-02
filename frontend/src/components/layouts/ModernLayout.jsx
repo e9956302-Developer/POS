@@ -141,8 +141,11 @@ export function ModernLayout({
                       }}
                       title={tab.label}
                     >
-                      <span className="modern-nav-icon">{tab.icon}</span>
-                      {!isCollapsed && (
+                      {isCollapsed ? (
+                        <span className="modern-nav-abbr" aria-hidden="true">
+                          {isRtl ? tab.label.trim().split(/\s+/)[0] : tab.label.trim().slice(0, 2).toUpperCase()}
+                        </span>
+                      ) : (
                         <>
                           <span className="modern-nav-label">{tab.label}</span>
                           <span
@@ -179,7 +182,6 @@ export function ModernLayout({
                               title={sub.label}
                             >
                               <span className="modern-sub-nav-bullet" />
-                              <span className="modern-sub-nav-icon">{sub.icon}</span>
                               <span className="modern-sub-nav-label">{sub.label}</span>
                             </button>
                           );
@@ -203,8 +205,13 @@ export function ModernLayout({
                   title={tab.label}
                   type="button"
                 >
-                  <span className="modern-nav-icon">{tab.icon}</span>
-                  {!isCollapsed && <span className="modern-nav-label">{tab.label}</span>}
+                  {isCollapsed ? (
+                    <span className="modern-nav-abbr" aria-hidden="true">
+                      {isRtl ? tab.label.trim().split(/\s+/)[0] : tab.label.trim().slice(0, 2).toUpperCase()}
+                    </span>
+                  ) : (
+                    <span className="modern-nav-label">{tab.label}</span>
+                  )}
                 </button>
               );
             })}

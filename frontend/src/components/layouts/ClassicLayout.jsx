@@ -165,7 +165,11 @@ export function ClassicLayout({
                       }}
                       title={tab.label}
                     >
-                      <span className="nav-icon">{tab.icon}</span>
+                      {isCollapsed && (
+                        <span className="nav-collapsed-abbr" aria-hidden="true">
+                          {isRtl ? tab.label.trim().split(/\s+/)[0] : tab.label.trim().slice(0, 2).toUpperCase()}
+                        </span>
+                      )}
                       <span className="nav-label" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
                         <span>{tab.label}</span>
                         {!isCollapsed && (
@@ -204,7 +208,6 @@ export function ClassicLayout({
                               }}
                               title={sub.label}
                             >
-                              <span className="sub-nav-icon" style={{ fontSize: "0.95rem" }}>{sub.icon}</span>
                               <span className="nav-label sub-nav-label">{sub.label}</span>
                             </button>
                           );
@@ -228,7 +231,11 @@ export function ClassicLayout({
                   title={tab.label}
                   type="button"
                 >
-                  <span className="nav-icon">{tab.icon}</span>
+                  {isCollapsed && (
+                    <span className="nav-collapsed-abbr" aria-hidden="true">
+                      {isRtl ? tab.label.trim().split(/\s+/)[0] : tab.label.trim().slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
                   <span className="nav-label">{tab.label}</span>
                 </button>
               );
