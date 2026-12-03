@@ -1712,7 +1712,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
             )}
           </div>
 
-          {/* ROW 2: Purchase Date (compact, clamp(8rem, 12%, 10rem)), Destination Outlet (clamp(11rem, 18%, 15rem)) */}
+          {/* ROW 2: Purchase Date (clamp(16rem, 40%, 24rem)), Destination Outlet (clamp(14rem, 32%, 20rem)) */}
           <div className="pos-purchase-row-2 purchase-info-row purchase-info-row-2">
             <div className="vendor-row-item vendor-field-date">
               <label htmlFor="purchase-date-input" className="vendor-row-label">

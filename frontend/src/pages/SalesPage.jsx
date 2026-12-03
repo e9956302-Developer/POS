@@ -1699,15 +1699,16 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 boxSizing: "border-box"
               }}
             >
-              {/* Sale Date - generous width, comfortable reading */}
+              {/* Sale Date - wider width matching Purchase Date */}
               <div
                 className="sale-row-item sale-field-date"
                 style={{
                   display: "flex",
                   alignItems: "center",
                   gap: "0.35rem",
-                  flex: "0 1 clamp(13rem, 25%, 18rem)",
-                  minWidth: "clamp(12rem, 22%, 16rem)",
+                  flex: "0 1 clamp(16rem, 40%, 24rem)",
+                  width: "clamp(16rem, 40%, 24rem)",
+                  minWidth: "clamp(14rem, 34%, 20rem)",
                   height: "34px"
                 }}
               >
@@ -1756,15 +1757,16 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 </div>
               </div>
 
-              {/* Store Outlet - flexes to fill the remaining width so long outlet names are fully visible */}
+              {/* Store Outlet - compact width matching Purchase Destination Outlet */}
               <div
                 className="sale-row-item sale-field-outlet"
                 style={{
                   display: "flex",
                   alignItems: "center",
                   gap: "0.35rem",
-                  flex: "1 1 clamp(18rem, 40%, 32rem)",
-                  minWidth: "clamp(16rem, 35%, 26rem)",
+                  flex: "0 1 clamp(14rem, 32%, 20rem)",
+                  width: "clamp(14rem, 32%, 20rem)",
+                  minWidth: "clamp(12rem, 26%, 16rem)",
                   height: "34px"
                 }}
               >

@@ -153,11 +153,11 @@ test("Field Length Acceptance: Date fields fit complete date without clipping ca
   const salesSource = fs.readFileSync(salesPagePath, "utf8");
   const stylesSource = fs.readFileSync(stylesPath, "utf8");
 
-  // SalesPage Sale Date wrapper has clamp(9.5rem, 12%, 11rem)
+  // SalesPage Sale Date wrapper has clamp(16rem, 40%, 24rem)
   assert.match(
     salesSource,
-    /flex:\s*"0 1 clamp\(13rem,\s*25%,\s*18rem\)",\s*minWidth:\s*"clamp\(12rem,\s*22%,\s*16rem\)"/s,
-    "Sale Date in SalesPage has clamp(9.5rem, 12%, 11rem)"
+    /flex:\s*"0 1 clamp\(16rem,\s*40%,\s*24rem\)",\s*width:\s*"clamp\(16rem,\s*40%,\s*24rem\)",\s*minWidth:\s*"clamp\(14rem,\s*34%,\s*20rem\)"/s,
+    "Sale Date in SalesPage has clamp(16rem, 40%, 24rem)"
   );
 
   // SalesPage Credit Due Date has clamp(9.5rem, 55%, 11rem)
@@ -167,11 +167,11 @@ test("Field Length Acceptance: Date fields fit complete date without clipping ca
     "Credit Due Date in SalesPage has clamp(9.5rem, 55%, 11rem)"
   );
 
-  // PurchasesPage Purchase Date has clamp(9.5rem, 12%, 11rem)
+  // PurchasesPage Purchase Date has clamp(16rem, 40%, 24rem) matching Sale Date
   assert.match(
     stylesSource,
-    /\.purchase-info-row-2\s+\.vendor-field-date[^}]*\{[^}]*width:\s*clamp\(13rem,\s*25%,\s*18rem\);/s,
-    "Purchase Date in PurchasesPage has clamp(9.5rem, 12%, 11rem)"
+    /\.purchase-info-row-2\s+\.vendor-field-date[^}]*\{[^}]*width:\s*clamp\(16rem,\s*40%,\s*24rem\);/s,
+    "Purchase Date in PurchasesPage has clamp(16rem, 40%, 24rem)"
   );
 
   // PurchasesPage Due Date has clamp(9.5rem, 55%, 11rem)
@@ -223,16 +223,16 @@ test("Field Length Acceptance: Purchaser CNIC, Name, Customer, Supplier, and Out
     "Purchaser CNIC in PurchasesPage has clamp(10rem, 14%, 13rem)"
   );
 
-  // Outlet dropdown: clamp(11rem, 16%, 15rem) in SalesPage, clamp(12rem, 20%, 16rem) in PurchasesPage
+  // Outlet dropdown: same compact clamp(14rem, 32%, 20rem) in both SalesPage and PurchasesPage
   assert.match(
     salesSource,
-    /flex:\s*"1 1 clamp\(18rem,\s*40%,\s*32rem\)",\s*minWidth:\s*"clamp\(16rem,\s*35%,\s*26rem\)"/s,
-    "Outlet dropdown in SalesPage has clamp(11rem, 16%, 15rem)"
+    /flex:\s*"0 1 clamp\(14rem,\s*32%,\s*20rem\)",\s*width:\s*"clamp\(14rem,\s*32%,\s*20rem\)",\s*minWidth:\s*"clamp\(12rem,\s*26%,\s*16rem\)"/s,
+    "Outlet dropdown in SalesPage has clamp(14rem, 32%, 20rem)"
   );
   assert.match(
     stylesSource,
-    /\.purchase-info-row-2\s+\.vendor-field-outlet[^}]*\{[^}]*flex:\s*1\s+1\s+clamp\(18rem,\s*40%,\s*32rem\);/s,
-    "Outlet dropdown in PurchasesPage has clamp(12rem, 20%, 16rem)"
+    /\.purchase-info-row-2\s+\.vendor-field-outlet[^}]*\{[^}]*flex:\s*0\s+1\s+clamp\(14rem,\s*32%,\s*20rem\);[^}]*width:\s*clamp\(14rem,\s*32%,\s*20rem\);/s,
+    "Outlet dropdown in PurchasesPage has clamp(14rem, 32%, 20rem)"
   );
 
   // Dropdown list attached to SearchableSelect is at least as wide as field (minWidth: 100%) and expands (width: max-content)

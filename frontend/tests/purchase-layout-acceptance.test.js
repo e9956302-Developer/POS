@@ -56,13 +56,13 @@ test("Acceptance Criterion 1: Fixed-height non-scrolling layout, 2 info rows, si
   // Date and Outlet in Row 2
   assert.match(
     stylesSource,
-    /\.purchase-info-row-2\s+\.vendor-field-date[^}]*width:\s*clamp\(13rem,\s*25%,\s*18rem\);/s,
-    "Row 2 date must be clamp(13rem, 25%, 18rem)"
+    /\.purchase-info-row-2\s+\.vendor-field-date[^}]*width:\s*clamp\(16rem,\s*40%,\s*24rem\);/s,
+    "Row 2 date must be clamp(16rem, 40%, 24rem)"
   );
   assert.match(
     stylesSource,
-    /\.purchase-info-row-2\s+\.vendor-field-outlet[^}]*flex:\s*1\s+1\s+clamp\(18rem,\s*40%,\s*32rem\);/s,
-    "Row 2 outlet must be clamp(18rem, 40%, 32rem)"
+    /\.purchase-info-row-2\s+\.vendor-field-outlet[^}]*flex:\s*0\s+1\s+clamp\(14rem,\s*32%,\s*20rem\);[^}]*width:\s*clamp\(14rem,\s*32%,\s*20rem\);/s,
+    "Row 2 outlet must be clamp(14rem, 32%, 20rem)"
   );
 
   // No page title block under breadcrumb

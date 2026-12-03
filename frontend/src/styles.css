@@ -14892,19 +14892,19 @@ body.lang-ur,
   min-width: clamp(10rem, 14%, 13rem);
 }
 
-/* Row 2 in both Purchase and Sale: Date & Outlet with generous, sufficient width so they are visible to read */
+/* Row 2 in both Purchase and Sale: Wider Date & compact Outlet with matching widths */
 .purchase-info-row-2 .vendor-field-date,
 .sale-info-row-2 .sale-field-date {
-  flex: 0 1 clamp(13rem, 25%, 18rem);
-  width: clamp(13rem, 25%, 18rem);
-  min-width: clamp(12rem, 22%, 16rem);
+  flex: 0 1 clamp(16rem, 40%, 24rem);
+  width: clamp(16rem, 40%, 24rem);
+  min-width: clamp(14rem, 34%, 20rem);
 }
 
 .purchase-info-row-2 .vendor-field-outlet,
 .sale-info-row-2 .sale-field-outlet {
-  flex: 1 1 clamp(18rem, 40%, 32rem);
-  min-width: clamp(16rem, 35%, 26rem);
-  width: auto;
+  flex: 0 1 clamp(14rem, 32%, 20rem);
+  width: clamp(14rem, 32%, 20rem);
+  min-width: clamp(12rem, 26%, 16rem);
 }
 
 .sale-info-row-1 .sale-field-customer {
