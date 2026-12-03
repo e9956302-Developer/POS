@@ -13,7 +13,7 @@ purchasesRouter.get(
   asyncHandler(async (req, res) => {
     const { branchId, search, status, from, to } = req.query;
     let sql = `
-      SELECT po.*, p.name AS vendor_name, b.name AS branch_name,
+      SELECT po.*, p.name AS vendor_name, p.phone AS vendor_phone, p.cnic AS vendor_cnic, b.name AS branch_name,
              (SELECT COUNT(*) FROM purchase_order_items poi WHERE poi.purchase_order_id = po.id) AS total_items
       FROM purchase_orders po
       JOIN branches b ON b.id = po.branch_id
@@ -32,8 +32,8 @@ purchasesRouter.get(
       sql += ` AND COALESCE(po.is_deleted, 0) = 0`;
     }
     if (search) {
-      sql += ` AND (po.invoice_number LIKE :search OR p.name LIKE :search OR po.purchaser_name LIKE :search OR po.notes LIKE :search)`;
-      params.search = `%${search}%`;
+      sql += ` AND (po.invoice_number LIKE :search OR p.name LIKE :search OR p.phone LIKE :search OR p.cnic LIKE :search OR po.purchaser_name LIKE :search OR po.purchaser_cnic LIKE :search OR po.notes LIKE :search OR CAST(po.id AS CHAR) LIKE :search)`;
+      params.search = `%${search.trim()}%`;
     }
     if (from) {
       sql += ` AND po.purchase_date >= :from`;
@@ -53,15 +53,25 @@ purchasesRouter.get(
 purchasesRouter.get(
   "/:id",
   asyncHandler(async (req, res) => {
+    const rawId = String(req.params.id || "").trim().replace(/^#/, "");
+    const isNumericId = /^\d+$/.test(rawId);
+    const idWhere = isNumericId
+      ? `(po.id = :numId OR LOWER(po.invoice_number) = LOWER(:rawId))`
+      : `LOWER(po.invoice_number) = LOWER(:rawId)`;
     const [purchase] = await query(
       `SELECT po.*, p.name AS vendor_name, p.phone AS vendor_phone, p.cnic AS vendor_cnic,
               b.name AS branch_name, b.phone AS branch_phone
        FROM purchase_orders po
        JOIN branches b ON b.id = po.branch_id
        LEFT JOIN parties p ON p.id = po.vendor_id
-       WHERE po.id = :id
-         AND ${businessScopeCondition(req.user, "b")}`,
-      { id: req.params.id, ...businessScopeParams(req.user) }
+       WHERE ${idWhere}
+         AND ${businessScopeCondition(req.user, "b")}
+       LIMIT 1`,
+      {
+        ...(isNumericId ? { numId: Number(rawId) } : {}),
+        rawId,
+        ...businessScopeParams(req.user)
+      }
     );
     if (!purchase) {
       const error = new Error("Purchase not found");
@@ -76,7 +86,7 @@ purchasesRouter.get(
        LEFT JOIN mobile_models mm ON mm.id = poi.model_id
        LEFT JOIN products p ON p.id = poi.product_id
        WHERE poi.purchase_order_id = :id`,
-      { id: req.params.id }
+      { id: purchase.id }
     );
     const paymentAllocations = await query(
       `SELECT pa.id, pa.payment_id, pa.applied_amount, pa.created_at,
@@ -87,7 +97,7 @@ purchasesRouter.get(
        LEFT JOIN users u ON u.id = p.created_by
        WHERE pa.reference_type = 'purchase' AND pa.reference_id = :id
        ORDER BY p.payment_date ASC, pa.id ASC`,
-      { id: req.params.id }
+      { id: purchase.id }
     );
     res.json({ ...purchase, items, payment_allocations: paymentAllocations });
   })

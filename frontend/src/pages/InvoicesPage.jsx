@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { api } from "../api.js";
 import { PaginationBar } from "../components/PaginationBar.jsx";
 import { SectionCard } from "../components/SectionCard.jsx";
@@ -35,12 +35,14 @@ export function InvoicesPage({ context }) {
 
   // Invoice directory list state
   const [invoicesList, setInvoicesList] = useState([]);
+  const [filteredInvoicesList, setFilteredInvoicesList] = useState([]);
   const [loadingList, setLoadingList] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  const isFirstSearchMount = useRef(true);
 
   // Return modal state
   const [showReturnModal, setShowReturnModal] = useState(false);
@@ -187,28 +189,74 @@ export function InvoicesPage({ context }) {
     return () => { isMounted = false; };
   }, [context?.session?.branch_id]);
 
-  async function fetchInvoiceDirectory() {
+  async function fetchInvoiceDirectory(searchOverride = null, pageOverride = null, statusOverride = null) {
     setLoadingList(true);
     try {
-      const qParams = new URLSearchParams({
-        page: String(page),
-        limit: String(limit)
-      });
-      if (search.trim()) qParams.append("search", search.trim());
-      if (statusFilter && statusFilter !== "all") qParams.append("status", statusFilter);
+      const effectiveSearch = (searchOverride !== null ? searchOverride : search).trim();
+      const effectivePage = pageOverride !== null ? pageOverride : page;
+      const effectiveStatus = statusOverride !== null ? statusOverride : statusFilter;
+
+      const qParams = new URLSearchParams();
+      if (effectiveSearch) qParams.append("search", effectiveSearch);
+      const queryStr = qParams.toString() ? `?${qParams.toString()}` : "";
 
       const res = type === "sale"
-        ? await api.sales(`?${qParams.toString()}`)
-        : await api.purchases(`?${qParams.toString()}`);
+        ? await api.sales(queryStr)
+        : await api.purchases(queryStr);
 
-      setInvoicesList(res.data || []);
-      if (res.pagination) {
+      const rawRows = Array.isArray(res) ? res : (res?.data || []);
+      const normalizedRows = rawRows.map((row) => {
+        if (row.payment_status) return row;
+        const total = Number(row.total_amount || 0);
+        const paid = Number(row.paid_amount || 0);
+        const bal = Math.max(0, Number(row.balance_amount ?? (total - paid)));
+        const computedStatus = bal <= 0.01 ? "paid" : paid > 0 ? "partial" : "unpaid";
+        return { ...row, payment_status: computedStatus };
+      });
+
+      const qLower = effectiveSearch.toLowerCase();
+      const searchMatchedRows = qLower
+        ? normalizedRows.filter((row) => {
+            const fields = [
+              row.id != null ? String(row.id) : "",
+              row.invoice_number,
+              row.customer_name,
+              row.vendor_name,
+              row.purchaser_name,
+              row.party_name,
+              row.customer_phone,
+              row.vendor_phone,
+              row.phone,
+              row.customer_cnic,
+              row.vendor_cnic,
+              row.purchaser_cnic,
+              row.branch_name,
+              row.payment_method,
+              row.notes
+            ];
+            return fields.some((f) => f && String(f).toLowerCase().includes(qLower));
+          })
+        : normalizedRows;
+
+      if (res?.pagination) {
+        setFilteredInvoicesList(searchMatchedRows);
+        setInvoicesList(searchMatchedRows);
         setPagination(res.pagination);
       } else {
-        setPagination({ page: 1, limit: limit, total: (res.data || []).length, totalPages: 1 });
+        const filtered = effectiveStatus && effectiveStatus !== "all"
+          ? searchMatchedRows.filter((row) => row.payment_status === effectiveStatus)
+          : searchMatchedRows;
+        const total = filtered.length;
+        const totalPages = Math.max(1, Math.ceil(total / limit));
+        const safePage = Math.min(effectivePage, totalPages);
+        const startIdx = (safePage - 1) * limit;
+        setFilteredInvoicesList(filtered);
+        setInvoicesList(filtered.slice(startIdx, startIdx + limit));
+        setPagination({ page: safePage, limit, total, totalPages });
       }
     } catch (e) {
       console.error("Failed to load invoice directory:", e);
+      setError(e.message || "Failed to load invoice directory");
     } finally {
       setLoadingList(false);
     }
@@ -218,19 +266,34 @@ export function InvoicesPage({ context }) {
     fetchInvoiceDirectory();
   }, [type, page, limit, statusFilter]);
 
+  useEffect(() => {
+    if (isFirstSearchMount.current) {
+      isFirstSearchMount.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      setPage(1);
+      fetchInvoiceDirectory(search, 1, statusFilter);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   async function handleSearchSubmit(e) {
     if (e) e.preventDefault();
     setPage(1);
-    fetchInvoiceDirectory();
+    fetchInvoiceDirectory(search, 1, statusFilter);
   }
 
   async function loadInvoiceById(targetId) {
+    const cleanTarget = String(targetId || "").trim().replace(/^#/, "");
+    if (!cleanTarget) return;
     setError("");
     setMessage("");
     try {
-      const result = type === "sale" ? await api.getSale(targetId) : await api.getPurchase(targetId);
+      const encoded = encodeURIComponent(cleanTarget);
+      const result = type === "sale" ? await api.getSale(encoded) : await api.getPurchase(encoded);
       setInvoice(result);
-      setId(result.id);
+      setId(String(result.id));
       smoothScrollTo("invoice-details-view", { offset: 85, delay: 70 });
     } catch (loadError) {
       setError(loadError.message);
@@ -239,7 +302,7 @@ export function InvoicesPage({ context }) {
 
   async function loadInvoice(event) {
     if (event) event.preventDefault();
-    if (!id) return;
+    if (!String(id || "").trim()) return;
     loadInvoiceById(id);
   }
 
@@ -250,6 +313,11 @@ export function InvoicesPage({ context }) {
       return;
     }
     if (!invoice) return;
+    const payAmount = Number(paymentForm.amount);
+    if (!Number.isFinite(payAmount) || payAmount <= 0) {
+      setError("Please enter a valid payment amount greater than 0");
+      return;
+    }
 
     setError("");
     setMessage("");
@@ -552,6 +620,8 @@ export function InvoicesPage({ context }) {
                 setPage(1);
                 setInvoice(null);
                 setId("");
+                setError("");
+                setMessage("");
               }}
             >
               🛒 {t("invoices.sales_invoices", "Sale Invoices")}
@@ -564,6 +634,8 @@ export function InvoicesPage({ context }) {
                 setPage(1);
                 setInvoice(null);
                 setId("");
+                setError("");
+                setMessage("");
               }}
             >
               📦 {t("invoices.purchase_bills", "Purchase Bills")}
@@ -571,57 +643,91 @@ export function InvoicesPage({ context }) {
           </div>
         }
       >
-        <form className="toolbar wrap" onSubmit={handleSearchSubmit} style={{ marginBottom: "1rem" }}>
-          <input
-            style={{ minWidth: "240px", flex: 1 }}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("invoices.search_placeholder", `Search ${type} by invoice #, party name, phone...`)}
-          />
-          <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
-            <option value="all">{t("invoices.all_payment_statuses", "All Payment Statuses")}</option>
-            <option value="paid">{t("invoices.status_paid", "Paid")}</option>
-            <option value="partial">{t("invoices.status_partial", "Partial")}</option>
-            <option value="unpaid">{t("invoices.status_unpaid", "Unpaid")}</option>
-          </select>
-          <button className="primary-btn" type="submit">
-            🔍 {t("invoices.search_btn", "Search")}
-          </button>
-          <button
-            type="button"
-            className="ghost-btn"
-            onClick={() => exportToCSV(`${type}_invoices`, invoicesList)}
+        <div
+          className="toolbar wrap"
+          style={{ marginBottom: "1rem", alignItems: "center", gap: "0.75rem" }}
+        >
+          <form
+            onSubmit={handleSearchSubmit}
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: "0.6rem",
+              flex: "1 1 560px",
+              minWidth: 0
+            }}
           >
-            📥 {t("invoices.export_csv", "Export CSV")}
-          </button>
-          {search && (
-            <button
-              type="button"
-              className="secondary-btn"
-              onClick={() => {
-                setSearch("");
+            <input
+              style={{ flex: "1 1 220px", minWidth: "180px", width: "auto" }}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("invoices.search_placeholder", `Search ${type} by invoice #, party name, phone...`)}
+            />
+            <select
+              style={{ flex: "0 0 auto", width: "auto", minWidth: "175px" }}
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
                 setPage(1);
-                setTimeout(fetchInvoiceDirectory, 50);
               }}
             >
-              {t("invoices.reset_btn", "Reset")}
+              <option value="all">{t("invoices.all_payment_statuses", "All Payment Statuses")}</option>
+              <option value="paid">{t("invoices.status_paid", "Paid")}</option>
+              <option value="partial">{t("invoices.status_partial", "Partial")}</option>
+              <option value="unpaid">{t("invoices.status_unpaid", "Unpaid")}</option>
+            </select>
+            <button className="primary-btn" type="submit">
+              🔍 {t("invoices.search_btn", "Search")}
             </button>
-          )}
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => exportToCSV(`${type}_invoices`, filteredInvoicesList.length ? filteredInvoicesList : invoicesList)}
+            >
+              📥 {t("invoices.export_csv", "Export CSV")}
+            </button>
+            {(search || statusFilter !== "all") && (
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => {
+                  setSearch("");
+                  setStatusFilter("all");
+                  setPage(1);
+                  fetchInvoiceDirectory("", 1, "all");
+                }}
+              >
+                {t("invoices.reset_btn", "Reset")}
+              </button>
+            )}
+          </form>
 
-          {/* Quick manual ID lookup */}
-          <div style={{ display: "flex", gap: "0.4rem", marginLeft: "auto", alignItems: "center" }}>
-            <span className="muted small">{t("invoices.quick_id", "Quick ID:")}</span>
+          {/* Quick manual ID / Invoice # lookup */}
+          <form
+            onSubmit={loadInvoice}
+            style={{
+              display: "flex",
+              gap: "0.4rem",
+              marginLeft: "auto",
+              alignItems: "center",
+              flex: "0 0 auto"
+            }}
+          >
+            <span className="muted small" style={{ whiteSpace: "nowrap" }}>
+              {t("invoices.quick_id", "Quick ID:")}
+            </span>
             <input
-              style={{ width: "90px", direction: "ltr", unicodeBidi: "isolate" }}
+              style={{ width: "120px", direction: "ltr", unicodeBidi: "isolate" }}
               value={id}
               onChange={(e) => setId(e.target.value)}
-              placeholder="ID #"
+              placeholder="ID or Inv #"
             />
-            <button className="secondary-btn btn-sm" type="button" onClick={loadInvoice}>
+            <button className="secondary-btn btn-sm" type="submit">
               {t("invoices.load_btn", "Load")}
             </button>
-          </div>
-        </form>
+          </form>
+        </div>
 
         {error ? <div className="alert error">{error}</div> : null}
         {message ? <div className="alert success">{message}</div> : null}
@@ -630,7 +736,7 @@ export function InvoicesPage({ context }) {
           <div className="empty-state" style={{ padding: "1.5rem" }}>Loading invoices...</div>
         ) : invoicesList.length === 0 ? (
           <div className="empty-state" style={{ padding: "1.5rem" }}>
-            No {type} invoices found matching your filters.
+            No {type === "sale" ? "sale invoices" : "purchase bills"} found matching your filters.
           </div>
         ) : (
           <AdaptiveTable
@@ -657,8 +763,8 @@ export function InvoicesPage({ context }) {
                 label: "Party",
                 priority: 2,
                 truncate: true,
-                tooltip: (row) => row.customer_name || row.vendor_name || row.party_name || "—",
-                render: (_, row) => row.customer_name || row.vendor_name || row.party_name || "—"
+                tooltip: (row) => row.customer_name || row.vendor_name || row.purchaser_name || row.party_name || "Walk-in / N/A",
+                render: (_, row) => row.customer_name || row.vendor_name || row.purchaser_name || row.party_name || "Walk-in / N/A"
               },
               {
                 key: "total_amount",
@@ -709,7 +815,11 @@ export function InvoicesPage({ context }) {
                 key: "date",
                 label: "Date",
                 priority: 3,
-                render: (_, row) => <span className="muted small">{row.sale_date || row.purchase_date || "—"}</span>
+                render: (_, row) => (
+                  <span className="muted small">
+                    {row.sale_date || row.purchase_date ? String(row.sale_date || row.purchase_date).slice(0, 10) : "—"}
+                  </span>
+                )
               },
               {
                 key: "branch_name",
@@ -763,10 +873,14 @@ export function InvoicesPage({ context }) {
                       label="Edit"
                       onClick={async (e) => {
                         e.stopPropagation();
-                        const full = type === "sale" ? await api.getSale(row.id) : await api.getPurchase(row.id);
-                        setInvoice(full);
-                        setId(full.id);
-                        openEditModal(full);
+                        try {
+                          const full = type === "sale" ? await api.getSale(row.id) : await api.getPurchase(row.id);
+                          setInvoice(full);
+                          setId(String(full.id));
+                          openEditModal(full);
+                        } catch (loadErr) {
+                          setError(loadErr.message || "Failed to load transaction for editing");
+                        }
                       }}
                       title={`Edit ${type === "sale" ? "Sale" : "Purchase"} Products & Amounts`}
                     />
@@ -777,13 +891,17 @@ export function InvoicesPage({ context }) {
                     label="Return"
                     onClick={async (e) => {
                       e.stopPropagation();
-                      const full = type === "sale" ? await api.getSale(row.id) : await api.getPurchase(row.id);
-                      setOrderForReturn(full);
-                      setShowReturnModal(true);
+                      try {
+                        const full = type === "sale" ? await api.getSale(row.id) : await api.getPurchase(row.id);
+                        setOrderForReturn(full);
+                        setShowReturnModal(true);
+                      } catch (loadErr) {
+                        setError(loadErr.message || "Failed to load transaction for return");
+                      }
                     }}
                     title={`Create ${type === "sale" ? "Sale" : "Purchase"} Return`}
                   />
-                  {Number(row.balance_amount) > 0 && (row.customer_phone || row.phone) && (
+                  {Number(row.balance_amount) > 0 && (row.customer_phone || row.vendor_phone || row.phone) && (
                     <TableActionButton
                       variant="whatsapp"
                       icon="💬"
@@ -791,8 +909,8 @@ export function InvoicesPage({ context }) {
                       onClick={(e) => {
                         e.stopPropagation();
                         openWhatsAppReminder({
-                          phone: row.customer_phone || row.phone,
-                          customerName: row.customer_name || row.party_name,
+                          phone: row.customer_phone || row.vendor_phone || row.phone,
+                          customerName: row.customer_name || row.vendor_name || row.purchaser_name || row.party_name,
                           invoiceNumber: row.invoice_number,
                           balance: row.balance_amount,
                           dueDate: row.due_date,
@@ -873,7 +991,7 @@ export function InvoicesPage({ context }) {
                 </div>
                 <div className="right" style={{ textAlign: "right" }}>
                   <p><strong>Invoice:</strong> {invoice.invoice_number}</p>
-                  <p><strong>Date:</strong> {invoice.sale_date || invoice.purchase_date}</p>
+                  <p><strong>Date:</strong> {invoice.sale_date || invoice.purchase_date ? String(invoice.sale_date || invoice.purchase_date).slice(0, 10) : "—"}</p>
                 </div>
               </div>
 
