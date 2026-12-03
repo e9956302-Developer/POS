@@ -551,6 +551,140 @@
   --success: var(--positive);
 }
 
+/* 6. GUEST NIGHT MODE (Landing & Login Screens) */
+[data-theme="night"] {
+  color-scheme: dark;
+  --bg: #070a12;
+  --surface: #0d1526;
+  --surface-strong: #131d35;
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --surface-glass: rgba(13, 21, 38, 0.88);
+  --border: #223048;
+  --border-strong: #334155;
+  --table-border: #1e293b;
+
+  --text: #f1f5f9;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --muted: #94a3b8;
+
+  --primary: #38bdf8;
+  --primary-strong: #0284c7;
+  --primary-rgb: 56, 189, 248;
+  --primary-contrast: #0b1120;
+
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.14);
+  --danger-fg: #fca5a5;
+  --danger-border: rgba(248, 113, 113, 0.35);
+
+  --warning: #fbbf24;
+  --warning-bg: rgba(251, 191, 36, 0.14);
+  --warning-fg: #fde68a;
+  --warning-border: rgba(251, 191, 36, 0.35);
+
+  --positive: #34d399;
+  --positive-bg: rgba(52, 211, 153, 0.14);
+  --positive-fg: #6ee7b7;
+  --positive-border: rgba(52, 211, 153, 0.35);
+
+  --info: #38bdf8;
+  --info-bg: rgba(56, 189, 248, 0.14);
+  --info-fg: #7dd3fc;
+  --info-border: rgba(56, 189, 248, 0.35);
+
+  --input-bg: #111c33;
+  --btn-secondary-bg: #1e293b;
+  --btn-secondary-text: #f1f5f9;
+  --alert-error-bg: rgba(248, 113, 113, 0.15);
+  --alert-success-bg: rgba(52, 211, 153, 0.15);
+  --shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+
+  --text-primary: var(--text);
+  --text-secondary: var(--text-muted);
+  --border-color: var(--border);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --card-bg: var(--surface);
+  --card-subtle-bg: var(--surface-strong);
+  --surface-muted: var(--surface-strong);
+  --surface-subtle: rgba(255, 255, 255, 0.04);
+  --surface-sunken: rgba(0, 0, 0, 0.25);
+  --bg-subtle: var(--surface-subtle);
+  --bg-disabled: rgba(255, 255, 255, 0.06);
+  --bg-input: var(--input-bg);
+  --primary-color: var(--primary);
+  --primary-subtle: rgba(56, 189, 248, 0.14);
+  --error: var(--danger);
+  --success: var(--positive);
+}
+
+/* 7. GUEST DAY MODE (Landing & Login Screens) */
+[data-theme="day"] {
+  color-scheme: light;
+  --bg: #f7fafc;
+  --surface: #ffffff;
+  --surface-strong: #f1f5f9;
+  --surface-hover: rgba(15, 23, 42, 0.05);
+  --surface-glass: rgba(255, 255, 255, 0.9);
+  --border: #cbd5e1;
+  --border-strong: #94a3b8;
+  --table-border: #e2e8f0;
+
+  --text: #0f172a;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --muted: #64748b;
+
+  --primary: #0ea5e9;
+  --primary-strong: #0284c7;
+  --primary-rgb: 14, 165, 233;
+  --primary-contrast: #ffffff;
+
+  --danger: #dc2626;
+  --danger-bg: #fee2e2;
+  --danger-fg: #b91c1c;
+  --danger-border: #fca5a5;
+
+  --warning: #d97706;
+  --warning-bg: #fef3c7;
+  --warning-fg: #b45309;
+  --warning-border: #fde68a;
+
+  --positive: #16a34a;
+  --positive-bg: #dcfce7;
+  --positive-fg: #15803d;
+  --positive-border: #86efac;
+
+  --info: #0284c7;
+  --info-bg: #e0f2fe;
+  --info-fg: #0369a1;
+  --info-border: #7dd3fc;
+
+  --input-bg: #ffffff;
+  --btn-secondary-bg: #f1f5f9;
+  --btn-secondary-text: #0f172a;
+  --alert-error-bg: #fee2e2;
+  --alert-success-bg: #dcfce7;
+  --shadow: 0 16px 36px rgba(15, 23, 42, 0.09);
+
+  --text-primary: var(--text);
+  --text-secondary: var(--text-muted);
+  --border-color: var(--border);
+  --border-subtle: rgba(15, 23, 42, 0.1);
+  --card-bg: var(--surface);
+  --card-subtle-bg: var(--surface-strong);
+  --surface-muted: var(--surface-strong);
+  --surface-subtle: #f1f5f9;
+  --surface-sunken: #e2e8f0;
+  --bg-subtle: var(--surface-subtle);
+  --bg-disabled: #e2e8f0;
+  --bg-input: var(--input-bg);
+  --primary-color: var(--primary);
+  --primary-subtle: rgba(14, 165, 233, 0.12);
+  --error: var(--danger);
+  --success: var(--positive);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -3150,20 +3284,83 @@ button:disabled,
 
 .login-shell {
   min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.25rem;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  background-color: var(--dm-bg-page, var(--bg));
+  color: var(--text);
+  transition: background-color 250ms ease, color 250ms ease;
+}
+
+.login-topbar {
+  width: 100%;
+  max-width: 1120px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+  z-index: 10;
+}
+
+.login-main-center {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
   display: grid;
   place-items: center;
-  padding: 1rem;
+  padding: 0.5rem 0;
+}
+
+.login-back-to-landing-btn {
+  background: var(--dm-bg-card-subtle, var(--surface));
+  border: 1px solid var(--dm-border-card, var(--border));
+  color: var(--dm-text-muted, var(--text-muted));
+  padding: 0.5rem 1rem;
+  border-radius: 9999px;
+  font-size: 0.88rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  backdrop-filter: blur(8px);
+  transition: all 0.2s ease;
+}
+
+.login-back-to-landing-btn:hover {
+  color: var(--dm-accent, var(--primary));
+  border-color: var(--dm-border-accent, var(--primary));
 }
 
 .login-card {
   width: min(420px, 100%);
+  max-width: 100%;
+  min-width: 0;
   padding: 2rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 24px;
   box-shadow: var(--shadow);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+  box-sizing: border-box;
+  transition: background-color 250ms ease, color 250ms ease, border-color 250ms ease, box-shadow 250ms ease;
+}
+
+@media (max-width: 480px) {
+  .login-shell {
+    padding: 0.85rem;
+  }
+  .login-card {
+    padding: 1.35rem 1.15rem;
+  }
 }
 
 .scanner-block,

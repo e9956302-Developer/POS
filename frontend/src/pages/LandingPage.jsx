@@ -1,7 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
+import { DayNightSwitch, useDayNightTheme } from "../components/DayNightSwitch.jsx";
 import {
-  Sun,
-  Moon,
   PlayCircle,
   Play,
   ShoppingCart,
@@ -62,126 +61,13 @@ export function LandingPage({ onGoToLogin, onQuickDemoLogin }) {
   // ---------------------------------------------------------------------------
   // THEME MANAGEMENT: Animated Day / Night Switch with Auto-Timezone
   // ---------------------------------------------------------------------------
-  const computeAutoTheme = () => {
-    try {
-      const localHour = new Date().getHours();
-      if (typeof localHour === "number" && !isNaN(localHour)) {
-        return localHour >= 6 && localHour < 19 ? "day" : "night";
-      }
-    } catch (e) {}
-
-    try {
-      const tz = Intl.DateTimeFormat().resolvedOptions?.().timeZone;
-      const hourStr = new Intl.DateTimeFormat("en-US", {
-        ...(tz ? { timeZone: tz } : {}),
-        hour: "numeric",
-        hourCycle: "h23",
-        hour12: false
-      }).format(new Date());
-      const hour = parseInt(hourStr, 10);
-      if (!isNaN(hour)) {
-        return hour >= 6 && hour < 19 ? "day" : "night";
-      }
-    } catch (e) {}
-
-    if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
-      return "day";
-    }
-    return "night";
-  };
-
-  const getInitialThemeState = () => {
-    try {
-      const saved = localStorage.getItem("dm360-theme-mode");
-      if (saved === "day" || saved === "night") {
-        return { theme: saved, isAuto: false };
-      }
-    } catch (e) {}
-
-    if (typeof document !== "undefined") {
-      const domTheme = document.documentElement.getAttribute("data-theme");
-      if (domTheme === "day" || domTheme === "night") {
-        return { theme: domTheme, isAuto: true };
-      }
-    }
-    return { theme: computeAutoTheme(), isAuto: true };
-  };
-
-  const [{ theme, isAuto }, setThemeState] = useState(getInitialThemeState);
-  const [canAnimate, setCanAnimate] = useState(false);
-
-  // Enable animation after initial paint (prevents initial slide animation on load)
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setCanAnimate(true);
-      if (typeof document !== "undefined") {
-        document.documentElement.classList.remove("theme-preload");
-      }
-    }, 60);
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Sync theme to DOM and handle auto timezone boundary re-checks (15m + visibility/focus)
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    document.documentElement.setAttribute("data-theme-auto", isAuto ? "true" : "false");
-
-    if (!isAuto) return;
-
-    const checkAutoBoundary = () => {
-      const calculated = computeAutoTheme();
-      setThemeState((prev) => {
-        if (!prev.isAuto) return prev;
-        if (prev.theme !== calculated) {
-          document.documentElement.setAttribute("data-theme", calculated);
-          return { theme: calculated, isAuto: true };
-        }
-        return prev;
-      });
-    };
-
-    // Re-check every 15 minutes
-    const interval = setInterval(checkAutoBoundary, 15 * 60 * 1000);
-
-    // Re-check when window regains focus or visibility
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        checkAutoBoundary();
-      }
-    };
-    const handleFocus = () => {
-      checkAutoBoundary();
-    };
-
-    window.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("focus", handleFocus);
-
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("focus", handleFocus);
-    };
-  }, [isAuto, theme]);
-
-  const handleToggleTheme = () => {
-    const nextTheme = theme === "night" ? "day" : "night";
-    setThemeState({ theme: nextTheme, isAuto: false });
-    document.documentElement.setAttribute("data-theme", nextTheme);
-    document.documentElement.setAttribute("data-theme-auto", "false");
-    try {
-      localStorage.setItem("dm360-theme-mode", nextTheme);
-    } catch (e) {}
-  };
-
-  const handleResetToAuto = () => {
-    try {
-      localStorage.removeItem("dm360-theme-mode");
-    } catch (e) {}
-    const autoTheme = computeAutoTheme();
-    setThemeState({ theme: autoTheme, isAuto: true });
-    document.documentElement.setAttribute("data-theme", autoTheme);
-    document.documentElement.setAttribute("data-theme-auto", "true");
-  };
+  const {
+    theme,
+    isAuto,
+    canAnimate,
+    handleToggleTheme,
+    handleResetToAuto
+  } = useDayNightTheme();
 
   // ---------------------------------------------------------------------------
   // 3 DISTINCT PRODUCT VIDEOS SHOWCASE (WITH POSTERS & MATCHING DURATIONS)
@@ -566,45 +452,13 @@ export function LandingPage({ onGoToLogin, onQuickDemoLogin }) {
 
           <div className="landing-nav-right">
             {/* One simple, modern, ANIMATED toggle switch: only theme control on the page */}
-            <div className="landing-theme-switch-wrapper">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={theme === "night" ? "true" : "false"}
-                aria-label="Switch day/night theme"
-                title={theme === "night" ? "Night mode — tap for Day" : "Day mode — tap for Night"}
-                className={`theme-toggle-switch ${theme === "night" ? "is-night" : "is-day"} ${canAnimate ? "can-animate" : "no-animate"}`}
-                onClick={handleToggleTheme}
-              >
-                <span className="theme-switch-track">
-                  <span className="theme-switch-knob">
-                    <Sun className="theme-icon theme-icon-sun" size={14} aria-hidden="true" />
-                    <Moon className="theme-icon theme-icon-moon" size={14} aria-hidden="true" />
-                  </span>
-                </span>
-              </button>
-              {isAuto ? (
-                <button
-                  type="button"
-                  className="theme-auto-badge"
-                  onClick={handleResetToAuto}
-                  title="Auto Day/Night mode active (06:00–18:59 Day, 19:00–05:59 Night) • Click to re-sync"
-                  aria-label="Automatic day/night mode active"
-                >
-                  AUTO
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="theme-reset-auto-btn"
-                  onClick={handleResetToAuto}
-                  title="Reset to automatic Day/Night mode based on time of day"
-                  aria-label="Reset to automatic day/night mode"
-                >
-                  Auto ↺
-                </button>
-              )}
-            </div>
+            <DayNightSwitch
+              theme={theme}
+              isAuto={isAuto}
+              canAnimate={canAnimate}
+              onToggle={handleToggleTheme}
+              onResetToAuto={handleResetToAuto}
+            />
 
             <button
               type="button"

@@ -2,9 +2,17 @@ import { useState, useEffect } from "react";
 import { api } from "../api.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import { LanguageSwitcher } from "../components/LanguageSwitcher.jsx";
+import { DayNightSwitch, useDayNightTheme } from "../components/DayNightSwitch.jsx";
 
 export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, onMfaSetupRequired }) {
   const { t, isRtl } = useLanguage();
+  const {
+    theme: dayNightTheme,
+    isAuto: isAutoTheme,
+    canAnimate: canAnimateTheme,
+    handleToggleTheme,
+    handleResetToAuto
+  } = useDayNightTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -131,42 +139,29 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
 
   return (
     <div className="login-shell" style={{ position: "relative" }}>
-      {onBackToLanding && (
-        <button
-          type="button"
-          onClick={onBackToLanding}
-          className="login-back-to-landing-btn"
-          style={{
-            position: "absolute",
-            top: "1.5rem",
-            left: "1.5rem",
-            background: "rgba(15, 23, 42, 0.75)",
-            border: "1px solid rgba(255, 255, 255, 0.12)",
-            color: "#94a3b8",
-            padding: "0.5rem 1rem",
-            borderRadius: "9999px",
-            fontSize: "0.88rem",
-            cursor: "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "0.5rem",
-            backdropFilter: "blur(8px)",
-            transition: "all 0.2s ease",
-            zIndex: 10
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.color = "#38bdf8";
-            e.currentTarget.style.borderColor = "rgba(56, 189, 248, 0.4)";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.color = "#94a3b8";
-            e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.12)";
-          }}
-        >
-          <span>{isRtl ? "→" : "←"}</span> {t("auth.backToLanding", "Back to Product Overview")}
-        </button>
-      )}
+      <div className="login-topbar">
+        {onBackToLanding ? (
+          <button
+            type="button"
+            onClick={onBackToLanding}
+            className="login-back-to-landing-btn"
+          >
+            <span>{isRtl ? "→" : "←"}</span> {t("auth.backToLanding", "Back to Product Overview")}
+          </button>
+        ) : (
+          <span />
+        )}
 
+        <DayNightSwitch
+          theme={dayNightTheme}
+          isAuto={isAutoTheme}
+          canAnimate={canAnimateTheme}
+          onToggle={handleToggleTheme}
+          onResetToAuto={handleResetToAuto}
+        />
+      </div>
+
+      <div className="login-main-center">
       {step === "mfa_enroll" ? (
         /* ========================================================
            STEP: FORCED MFA ENROLLMENT (top_admin first login)
@@ -203,13 +198,13 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
                   width={180} height={180}
                 />
               </div>
-              <p style={{ fontSize: "0.78rem", color: "#94a3b8", marginBottom: "0.4rem" }}>
-                Or enter this key manually: <code style={{ background: "rgba(255,255,255,0.08)", padding: "2px 6px", borderRadius: "4px", fontSize: "0.76rem" }}>{enrollData.secret}</code>
+              <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginBottom: "0.4rem" }}>
+                Or enter this key manually: <code style={{ background: "var(--surface-strong, rgba(255,255,255,0.08))", padding: "2px 6px", borderRadius: "4px", fontSize: "0.76rem" }}>{enrollData.secret}</code>
               </p>
               <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", margin: "0.75rem 0 0.3rem" }}>
                 2. Save your recovery codes (keep these safe — you won&apos;t see them again):
               </p>
-              <div style={{ background: "rgba(15,23,42,0.6)", borderRadius: "6px", padding: "0.5rem 0.75rem", fontSize: "0.74rem", fontFamily: "monospace", lineHeight: 1.8, marginBottom: "0.75rem", maxHeight: "120px", overflowY: "auto" }}>
+              <div style={{ background: "var(--surface-strong, rgba(15,23,42,0.6))", borderRadius: "6px", padding: "0.5rem 0.75rem", fontSize: "0.74rem", fontFamily: "monospace", lineHeight: 1.8, marginBottom: "0.75rem", maxHeight: "120px", overflowY: "auto", border: "1px solid var(--border)" }}>
                 {enrollData.recoveryCodes.map((c) => <div key={c}>{c}</div>)}
               </div>
               <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", margin: "0 0 0.3rem" }}>
@@ -236,7 +231,7 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
               >
                 {busy ? "Enabling MFA…" : "Confirm & Enable MFA 🔐"}
               </button>
-              <button type="button" className="btn btn-ghost" onClick={() => { setStep("credentials"); setLocalError(""); setEnrollData(null); }} style={{ marginTop: "0.6rem", fontSize: "0.82rem", color: "#94a3b8" }}>
+              <button type="button" className="btn btn-ghost" onClick={() => { setStep("credentials"); setLocalError(""); setEnrollData(null); }} style={{ marginTop: "0.6rem", fontSize: "0.82rem", color: "var(--text-muted)" }}>
                 ← Back to Login
               </button>
             </form>
@@ -320,7 +315,7 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
             <p style={{ margin: "0 0 0.6rem 0", fontSize: "0.78rem", color: "var(--text-muted, #94a3b8)", textAlign: "center", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700 }}>
               ⚡ {t("auth.demoProfiles", "1-Click Demo Profiles")}
             </p>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.45rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "0.45rem" }}>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -457,7 +452,7 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
                   setUseRecoveryCode(false);
                   setLocalError("");
                 }}
-                style={{ marginTop: "0.8rem", fontSize: "0.82rem", color: "#38bdf8" }}
+                style={{ marginTop: "0.8rem", fontSize: "0.82rem", color: "var(--primary, #38bdf8)" }}
               >
                 ← Back to 6-digit Authenticator Code
               </button>
@@ -472,13 +467,14 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
                 setStep("credentials");
                 setLocalError("");
               }}
-              style={{ fontSize: "0.82rem", color: "#94a3b8" }}
+              style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}
             >
               ← Back to Email / Password
             </button>
           </div>
         </form>
       )}
+      </div>
     </div>
   );
 }

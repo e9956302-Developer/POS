@@ -925,15 +925,7 @@ function AppContent() {
   // Load user's scoped theme whenever session changes (login or app load)
   useEffect(() => {
     if (!session) {
-      if (guestView === "landing") {
-        // Landing page manages its own day/night data-theme tokens
-        return;
-      }
-      try {
-        const guestTheme = localStorage.getItem("mp_theme_guest") || "dark";
-        setTheme(guestTheme);
-        document.documentElement.setAttribute("data-theme", guestTheme);
-      } catch {}
+      // Guest views (landing & login) manage their own shared day/night data-theme tokens
       return;
     }
     const userKey = getThemeStorageKey(session);
@@ -954,17 +946,11 @@ function AppContent() {
 
   // Persist theme changes to this specific user's scoped storage key
   useEffect(() => {
-    if (!session && guestView === "landing") {
-      // Landing page manages its own day/night data-theme tokens
+    if (!session) {
+      // Guest views (landing & login) manage their own shared day/night data-theme tokens
       return;
     }
     document.documentElement.setAttribute("data-theme", theme);
-    if (!session) {
-      try {
-        localStorage.setItem("mp_theme_guest", theme);
-      } catch {}
-      return;
-    }
     const userKey = getThemeStorageKey(session);
     try {
       localStorage.setItem(userKey, theme);

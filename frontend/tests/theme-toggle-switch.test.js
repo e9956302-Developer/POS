@@ -199,6 +199,103 @@ test("Theme Toggle Switch Acceptance Suite", async (t) => {
     assert.equal(boundaryState.hasOppositeClass, true, "Switch knob and track updated to matching position");
   });
 
+  await t.test("7. Login screen inherits Auto Day/Night mode when nothing selected on Landing Page", async () => {
+    await page.setViewport({ width: 1280, height: 800 });
+    await page.goto(URL, { waitUntil: "networkidle0" });
+    await page.evaluate(() => localStorage.clear());
+    await page.reload({ waitUntil: "networkidle0" });
+
+    const landingAutoTheme = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+    await page.click(".landing-btn-login");
+    await page.waitForSelector(".login-card", { timeout: 5000 });
+    await new Promise((r) => setTimeout(r, 200));
+
+    const loginAuto = await page.evaluate(() => {
+      const btn = document.querySelector(".theme-toggle-switch");
+      const autoBadge = document.querySelector(".theme-auto-badge");
+      return {
+        htmlTheme: document.documentElement.getAttribute("data-theme"),
+        dataThemeAuto: document.documentElement.getAttribute("data-theme-auto"),
+        autoBadgeVisible: Boolean(autoBadge && autoBadge.offsetParent !== null),
+        switchVisible: Boolean(btn && btn.offsetParent !== null),
+        savedChoice: localStorage.getItem("dm360-theme-mode")
+      };
+    });
+
+    assert.equal(loginAuto.switchVisible, true, "Day/Night switch is visible on Login screen");
+    assert.equal(loginAuto.autoBadgeVisible, true, "AUTO badge stays visible on Login screen when no manual choice was made");
+    assert.equal(loginAuto.dataThemeAuto, "true", "data-theme-auto='true' on Login screen");
+    assert.equal(loginAuto.htmlTheme, landingAutoTheme, "Login screen matches Landing Page Auto theme");
+    assert.equal(loginAuto.savedChoice, null, "No manual theme saved while in Auto mode");
+
+    // Verify auto boundary transition works on Login screen too
+    const oppositeTheme = loginAuto.htmlTheme === "day" ? "night" : "day";
+    const targetHour = oppositeTheme === "night" ? 22 : 11;
+    await page.evaluate((hour) => {
+      Date.prototype.getHours = function() { return hour; };
+      window.dispatchEvent(new Event("focus"));
+    }, targetHour);
+    await new Promise((r) => setTimeout(r, 350));
+
+    const afterLoginBoundary = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+    assert.equal(afterLoginBoundary, oppositeTheme, "Login screen auto-switches when day/night time boundary crosses");
+  });
+
+  await t.test("8. Login screen continues with manual Landing Page selection and keeps responsive layout", async () => {
+    await page.goto(URL, { waitUntil: "networkidle0" });
+    await page.evaluate(() => localStorage.clear());
+    await page.reload({ waitUntil: "networkidle0" });
+
+    const initialLanding = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+    // User manually selects opposite mode on Landing Page
+    await page.click(".theme-toggle-switch");
+    await new Promise((r) => setTimeout(r, 250));
+    const chosenOnLanding = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+    assert.notEqual(chosenOnLanding, initialLanding, "Landing Page switched to manual selection");
+
+    // Navigate to Login screen
+    await page.click(".landing-btn-login");
+    await page.waitForSelector(".login-card", { timeout: 5000 });
+    await new Promise((r) => setTimeout(r, 200));
+
+    const loginManual = await page.evaluate(() => {
+      const resetBtn = document.querySelector(".theme-reset-auto-btn");
+      const autoBadge = document.querySelector(".theme-auto-badge");
+      return {
+        htmlTheme: document.documentElement.getAttribute("data-theme"),
+        dataThemeAuto: document.documentElement.getAttribute("data-theme-auto"),
+        autoBadgeVisible: Boolean(autoBadge && autoBadge.offsetParent !== null),
+        resetBtnVisible: Boolean(resetBtn && resetBtn.offsetParent !== null),
+        savedChoice: localStorage.getItem("dm360-theme-mode")
+      };
+    });
+
+    assert.equal(loginManual.htmlTheme, chosenOnLanding, "Login screen continues with Landing Page manual selection");
+    assert.equal(loginManual.savedChoice, chosenOnLanding, "Saved dm360-theme-mode preserved across Landing -> Login");
+    assert.equal(loginManual.autoBadgeVisible, false, "AUTO badge hidden when continuing manual selection");
+    assert.equal(loginManual.resetBtnVisible, true, "Auto reset button shown on Login screen in manual mode");
+
+    // Toggle on Login screen, then check persistence back to Landing Page
+    await page.click(".theme-toggle-switch");
+    await new Promise((r) => setTimeout(r, 250));
+    const toggledOnLogin = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+    assert.notEqual(toggledOnLogin, chosenOnLanding, "Login screen toggle switches Day/Night theme");
+
+    // Mobile check on Login screen (375x667)
+    await page.setViewport({ width: 375, height: 667 });
+    await new Promise((r) => setTimeout(r, 150));
+    const loginMobile = await page.evaluate(() => ({
+      noOverflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth
+    }));
+    assert.equal(loginMobile.noOverflow, true, "No horizontal overflow on Login screen at 375x667 mobile");
+
+    // Navigate back to Landing Page and verify selection carries back
+    await page.click(".login-back-to-landing-btn");
+    await page.waitForSelector(".landing-nav-right", { timeout: 5000 });
+    const backOnLanding = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+    assert.equal(backOnLanding, toggledOnLogin, "Theme selected on Login screen carries back to Landing Page");
+  });
+
   await browser.close();
   assert.equal(errors.length, 0, `Page had zero console errors: ${errors.join(", ")}`);
 });
