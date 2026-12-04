@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { api } from "../api.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
-import { LanguageSwitcher } from "../components/LanguageSwitcher.jsx";
 import { DayNightSwitch, useDayNightTheme } from "../components/DayNightSwitch.jsx";
 
 export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, onMfaSetupRequired }) {
@@ -122,13 +121,6 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
     }
   }
 
-  function handleDemoSelect(demoEmail, demoPass) {
-    setEmail(demoEmail);
-    setPassword(demoPass);
-    setStep("credentials");
-    setLocalError("");
-  }
-
   const activeError = error || localError;
   const isDeactivatedAlert =
     activeError &&
@@ -146,7 +138,7 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
             onClick={onBackToLanding}
             className="login-back-to-landing-btn"
           >
-            <span>{isRtl ? "→" : "←"}</span> {t("auth.backToLanding", "Back to Product Overview")}
+            <span>{isRtl ? "→" : "←"}</span> Main Page
           </button>
         ) : (
           <span />
@@ -239,10 +231,6 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
         </div>
       ) : step === "credentials" ? (
         <form className="login-card" onSubmit={handleSubmit}>
-          <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.25rem" }}>
-            <LanguageSwitcher compact />
-          </div>
-
           <div className="brand-lockup large" style={{ flexDirection: "column", alignItems: "center", textAlign: "center", gap: "0.6rem" }}>
             <img src="/logo.png" alt="DigitalMarkaz360" className="login-logo-img" />
             <div>
@@ -310,50 +298,6 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
           <button className="primary-btn" disabled={busy}>
             {busy ? t("auth.loggingIn", "Signing in...") : t("auth.loginBtn", "Login")}
           </button>
-
-          <div style={{ marginTop: "1.25rem", borderTop: "1px solid var(--border, #223048)", paddingTop: "1rem" }}>
-            <p style={{ margin: "0 0 0.6rem 0", fontSize: "0.78rem", color: "var(--text-muted, #94a3b8)", textAlign: "center", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 700 }}>
-              ⚡ {t("auth.demoProfiles", "1-Click Demo Profiles")}
-            </p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "0.45rem" }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ fontSize: "0.78rem", padding: "0.45rem 0.5rem", textAlign: "left", justifyContent: "flex-start" }}
-                onClick={() => handleDemoSelect("admin@mobilepos.local", "admin123")}
-                title="Full company administration access"
-              >
-                👑 Company Admin
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ fontSize: "0.78rem", padding: "0.45rem 0.5rem", textAlign: "left", justifyContent: "flex-start" }}
-                onClick={() => handleDemoSelect("manager@mobilepos.local", "admin123")}
-                title="Branch operations, stock, and repairs"
-              >
-                🏢 Branch Manager
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ fontSize: "0.78rem", padding: "0.45rem 0.5rem", textAlign: "left", justifyContent: "flex-start" }}
-                onClick={() => handleDemoSelect("cashier@mobilepos.local", "admin123")}
-                title="Fast billing & cash drawer"
-              >
-                🛒 Cashier Desk
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ fontSize: "0.78rem", padding: "0.45rem 0.5rem", textAlign: "left", justifyContent: "flex-start" }}
-                onClick={() => handleDemoSelect("topadmin@mobilepos.local", "admin123")}
-                title="Multi-tenant SaaS administrative console (MFA Protected)"
-              >
-                🛡️ SaaS Top Admin
-              </button>
-            </div>
-          </div>
         </form>
       ) : (
         /* ========================================================
