@@ -8,7 +8,9 @@ export function PartyLedgerModal({
   party,
   canCreatePayment = true,
   canDeletePayment = true,
-  onOpenPaymentModal
+  refreshTrigger = 0,
+  onOpenPaymentModal,
+  onPaymentDeleted
 }) {
   const { t } = useLanguage();
   const [loading, setLoading] = useState(false);
@@ -25,6 +27,16 @@ export function PartyLedgerModal({
     try {
       const data = await api.partyLedger(party.id);
       setLedgerData(data);
+      const autoExpanded = new Set(
+        (data?.entries || [])
+          .filter(
+            (e) =>
+              (e.type === "payment_received" || e.type === "payment_made") &&
+              ((Array.isArray(e.allocations) && e.allocations.length > 0) || Number(e.advanceAmount || 0) > 0)
+          )
+          .map((e) => e.paymentId)
+      );
+      setExpandedPaymentIds(autoExpanded);
     } catch (err) {
       setError(err.message || "Failed to load party ledger");
     } finally {
@@ -36,7 +48,7 @@ export function PartyLedgerModal({
     if (isOpen && party?.id) {
       fetchLedger();
     }
-  }, [isOpen, party?.id, fetchLedger]);
+  }, [isOpen, party?.id, refreshTrigger, fetchLedger]);
 
   const toggleExpand = (paymentId) => {
     setExpandedPaymentIds((prev) => {
@@ -57,6 +69,9 @@ export function PartyLedgerModal({
       await api.deletePayment(paymentId);
       setDeleteConfirmId(null);
       await fetchLedger();
+      if (onPaymentDeleted) {
+        onPaymentDeleted();
+      }
     } catch (err) {
       setError(err.message || "Failed to delete payment");
     } finally {
@@ -79,12 +94,12 @@ export function PartyLedgerModal({
         className="modal-dialog party-ledger-modal"
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: "clamp(340px, 94vw, 1020px)",
-          maxWidth: "1020px",
+          width: "clamp(20rem, 94vw, 64rem)",
+          maxWidth: "96vw",
           maxHeight: "92vh",
           display: "flex",
           flexDirection: "column",
-          borderRadius: "14px",
+          borderRadius: "0.875rem",
           overflow: "hidden"
         }}
       >
@@ -125,8 +140,8 @@ export function PartyLedgerModal({
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            {/* Contextual Receive / Make Payment Buttons */}
-            {canCreatePayment && isCustomer && (
+            {/* Contextual Receive / Make Payment Buttons (only when money is due in that direction) */}
+            {canCreatePayment && isCustomer && hasReceivableDue && (
               <button
                 type="button"
                 className="primary-btn btn-sm"
@@ -138,7 +153,7 @@ export function PartyLedgerModal({
               </button>
             )}
 
-            {canCreatePayment && isVendor && (
+            {canCreatePayment && isVendor && hasPayableDue && (
               <button
                 type="button"
                 className="primary-btn btn-sm"
@@ -321,6 +336,9 @@ export function PartyLedgerModal({
                     const isPayment = row.type === "payment_received" || row.type === "payment_made";
                     const isExpanded = expandedPaymentIds.has(row.paymentId);
                     const hasAllocations = isPayment && Array.isArray(row.allocations) && row.allocations.length > 0;
+                    const hasAdvance = isPayment && Number(row.advanceAmount || 0) > 0;
+                    const hasBreakdown = hasAllocations || hasAdvance;
+                    const canDeleteRow = isPayment && canDeletePayment && (row.referenceType === "party" || Boolean(row.paymentNumber));
 
                     return (
                       <React.Fragment key={row.id}>
@@ -333,7 +351,7 @@ export function PartyLedgerModal({
                               : row.type === "opening_balance"
                               ? "rgba(245, 158, 11, 0.04)"
                               : "transparent",
-                            borderBottom: isExpanded ? "none" : "1px solid var(--border)"
+                            borderBottom: isExpanded && hasBreakdown ? "none" : "1px solid var(--border)"
                           }}
                         >
                           {/* Date */}
@@ -360,7 +378,7 @@ export function PartyLedgerModal({
                               </div>
                             )}
                             {/* Toggle Allocations Pill */}
-                            {hasAllocations && (
+                            {hasBreakdown && (
                               <button
                                 type="button"
                                 className="ghost-btn btn-sm"
@@ -372,7 +390,9 @@ export function PartyLedgerModal({
                                   color: "var(--primary)"
                                 }}
                               >
-                                {isExpanded ? "▲ Hide Breakdown" : `▼ ${row.allocations.length} Allocations`}
+                                {isExpanded
+                                  ? "▲ Hide Breakdown"
+                                  : `▼ ${row.allocations.length} Allocation${row.allocations.length === 1 ? "" : "s"}${hasAdvance ? " + Advance" : ""}`}
                               </button>
                             )}
                           </td>
@@ -400,7 +420,7 @@ export function PartyLedgerModal({
 
                           {/* Actions (Delete Payment) */}
                           <td style={{ textAlign: "center" }}>
-                            {isPayment && canDeletePayment && (
+                            {canDeleteRow && (
                               <button
                                 type="button"
                                 className="ghost-btn btn-sm"
@@ -415,20 +435,20 @@ export function PartyLedgerModal({
                         </tr>
 
                         {/* Indented Allocation Breakdown for Payments */}
-                        {isExpanded && hasAllocations && (
+                        {isExpanded && hasBreakdown && (
                           <tr style={{ background: "var(--surface-sunken, rgba(0,0,0,0.08))", borderBottom: "1px solid var(--border)" }}>
                             <td colSpan={7} style={{ padding: "0.5rem 1rem 0.65rem 2.5rem" }}>
                               <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-muted)", marginBottom: "4px" }}>
-                                ↳ Applied Allocations for Payment {row.referenceNumber}:
+                                ↳ Allocation Breakdown for {row.referenceNumber}:
                               </div>
                               <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
-                                {row.allocations.map((alloc) => (
+                                {(row.allocations || []).map((alloc) => (
                                   <div
                                     key={alloc.id}
                                     style={{
                                       display: "flex",
                                       justifyContent: "space-between",
-                                      maxWidth: "420px",
+                                      maxWidth: "26rem",
                                       padding: "2px 8px",
                                       background: "var(--surface)",
                                       borderRadius: "4px",
@@ -445,12 +465,12 @@ export function PartyLedgerModal({
                                   </div>
                                 ))}
 
-                                {Number(row.advanceAmount || 0) > 0 && (
+                                {hasAdvance && (
                                   <div
                                     style={{
                                       display: "flex",
                                       justifyContent: "space-between",
-                                      maxWidth: "420px",
+                                      maxWidth: "26rem",
                                       padding: "2px 8px",
                                       background: "rgba(245, 158, 11, 0.08)",
                                       borderRadius: "4px",

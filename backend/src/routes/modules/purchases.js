@@ -88,6 +88,18 @@ purchasesRouter.get(
        WHERE poi.purchase_order_id = :id`,
       { id: purchase.id }
     );
+    const [initialPayment] = await query(
+      `SELECT p.id, p.amount, p.payment_date, p.payment_method, p.account, p.notes, p.created_at,
+              u.full_name AS created_by_name
+       FROM payments p
+       LEFT JOIN users u ON u.id = p.created_by
+       WHERE p.reference_type = 'purchase'
+         AND p.reference_id = :id
+         AND NOT EXISTS (SELECT 1 FROM payment_allocations pa WHERE pa.payment_id = p.id)
+       ORDER BY p.id ASC
+       LIMIT 1`,
+      { id: purchase.id }
+    );
     const paymentAllocations = await query(
       `SELECT pa.id, pa.payment_id, pa.applied_amount, pa.created_at,
               p.payment_number, p.payment_date, p.payment_method, p.account, p.notes,
@@ -99,7 +111,7 @@ purchasesRouter.get(
        ORDER BY p.payment_date ASC, pa.id ASC`,
       { id: purchase.id }
     );
-    res.json({ ...purchase, items, payment_allocations: paymentAllocations });
+    res.json({ ...purchase, items, initial_payment: initialPayment || null, payment_allocations: paymentAllocations });
   })
 );
 

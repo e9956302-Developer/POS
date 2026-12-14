@@ -2471,8 +2471,10 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                             <span className="status-pill status-danger">Voided</span>
                           ) : balance <= 0 ? (
                             <span className="status-pill status-success">Paid</span>
+                          ) : paid > 0 ? (
+                            <span className="status-pill status-warning">Partially Paid</span>
                           ) : (
-                            <span className="status-pill status-warning">Credit</span>
+                            <span className="status-pill status-danger">Unpaid</span>
                           )}
                         </td>
                         <td style={{ textAlign: "right", verticalAlign: "middle" }}>
@@ -2487,20 +2489,20 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                             />
 
                             {/* Record Payment button for open credit balance */}
-                            {!purchase.is_deleted && Number(purchase.balance_amount || 0) > 0 && canRecordPayment ? (
+                            {!purchase.is_deleted && Number(purchase.balance_amount || 0) > 0 && purchase.vendor_id && canRecordPayment ? (
                               <TableActionButton
                                 variant="details"
                                 icon="💵"
-                                label="Pay"
+                                label="Record Payment"
                                 onClick={() => {
                                   setPartyPaymentState({
                                     isOpen: true,
-                                    partyId: purchase.supplier_id,
+                                    partyId: purchase.vendor_id,
                                     direction: "out",
                                     initialTransaction: {
                                       referenceType: "purchase",
                                       referenceId: purchase.id,
-                                      transactionNumber: purchase.purchase_number,
+                                      transactionNumber: purchase.invoice_number || `Purchase #${purchase.id}`,
                                       balanceDue: Number(purchase.balance_amount || 0)
                                     }
                                   });
@@ -2987,20 +2989,24 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
         data={receiptPurchase}
         shopName={shopName}
         companyLogo={companyLogo}
-        onRecordPayment={(data) => {
-          setReceiptPurchase(null);
-          setPartyPaymentState({
-            isOpen: true,
-            partyId: data.supplier_id,
-            direction: "out",
-            initialTransaction: {
-              referenceType: "purchase",
-              referenceId: data.id,
-              transactionNumber: data.purchase_number,
-              balanceDue: Number(data.balance_amount || 0)
-            }
-          });
-        }}
+        onRecordPayment={
+          canRecordPayment && receiptPurchase?.vendor_id
+            ? (data) => {
+                setReceiptPurchase(null);
+                setPartyPaymentState({
+                  isOpen: true,
+                  partyId: data.vendor_id,
+                  direction: "out",
+                  initialTransaction: {
+                    referenceType: "purchase",
+                    referenceId: data.id,
+                    transactionNumber: data.invoice_number || `Purchase #${data.id}`,
+                    balanceDue: Number(data.balance_amount || 0)
+                  }
+                });
+              }
+            : null
+        }
       />
 
       {/* VENDOR RETURN (RMA) MODAL */}

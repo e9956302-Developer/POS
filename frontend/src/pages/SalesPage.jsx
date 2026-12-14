@@ -8,6 +8,7 @@ import { AdaptiveTable } from "../components/AdaptiveTable.jsx";
 import { PaginationBar } from "../components/PaginationBar.jsx";
 import { QuickAddProductModal } from "../components/QuickAddProductModal.jsx";
 import { ReturnOrderModal } from "../components/ReturnOrderModal.jsx";
+import { PartyPaymentModal } from "../components/PartyPaymentModal.jsx";
 import { TableActionButton } from "../components/TableActionColumn.jsx";
 import { exportToCSV } from "../utils/export.js";
 import { openWhatsAppReminder } from "../utils/whatsapp.js";
@@ -67,6 +68,12 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
   const canEdit = context.can ? context.can("sales", "edit") : false;
   const canDelete = context.can ? context.can("sales", "delete") : false;
   const canView = context.can ? context.can("sales", "view") : true;
+  const canRecordPayment = context?.can
+    ? (context.can("invoices", "payment") ||
+       context.can("parties", "create") ||
+       context.can("sales", "create") ||
+       context.can("cash_register", "create"))
+    : true;
 
   // View state: "checkout" (Add Sale) | "history" (Search, View, Edit, Delete)
   const [activeTab, setActiveTab] = useState(() => (activeSubPage === "history" ? "history" : "checkout"));
@@ -154,6 +161,12 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
   const [receiptOrder, setReceiptOrder] = useState(null);
   const [receiptMode, setReceiptMode] = useState("thermal"); // "thermal" | "standard"
   const [returnOrder, setReturnOrder] = useState(null);
+  const [partyPaymentState, setPartyPaymentState] = useState({
+    isOpen: false,
+    partyId: null,
+    direction: "in",
+    initialTransaction: null
+  });
   const isBranchFixed = Boolean(context.session?.is_branch_locked || context.session?.branchLocked);
   const currentBranch = (context?.branches || []).find((b) => String(b.id) === String(form.branchId));
   const currentBranchName = currentBranch?.name || context?.session?.branch_name || (isUrdu ? "موجودہ برانچ" : "current branch");
@@ -2879,7 +2892,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     if (Number(row.paid_amount || 0) > 0) {
                       return (
                         <div style={{ textAlign: "right" }}>
-                          <span className="badge" style={{ background: "rgba(245, 158, 11, 0.12)", color: "#f59e0b" }}>Partial</span>
+                          <span className="badge" style={{ background: "rgba(245, 158, 11, 0.12)", color: "#f59e0b" }}>Partially Paid</span>
                           <div style={{ fontSize: "0.74rem", color: "#f59e0b" }}>Due: PKR {numBal.toLocaleString()}</div>
                         </div>
                       );
@@ -2906,6 +2919,29 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     onClick={() => handleOpenReceipt(row)}
                     title="View & Print 80mm Receipt or A4 Invoice"
                   />
+
+                  {/* Record Payment button for open credit balance */}
+                  {!row.is_deleted && Number(row.balance_amount || 0) > 0 && row.customer_id && canRecordPayment ? (
+                    <TableActionButton
+                      variant="details"
+                      icon="💵"
+                      label="Record Payment"
+                      onClick={() => {
+                        setPartyPaymentState({
+                          isOpen: true,
+                          partyId: row.customer_id,
+                          direction: "in",
+                          initialTransaction: {
+                            referenceType: "sale",
+                            referenceId: row.id,
+                            transactionNumber: row.invoice_number || `Sale #${row.id}`,
+                            balanceDue: Number(row.balance_amount || 0)
+                          }
+                        });
+                      }}
+                      title="Record customer payment against this sale"
+                    />
+                  ) : null}
 
                   {/* Edit button - guarded by canEdit permission */}
                   {!row.is_deleted && canEdit ? (
@@ -3351,6 +3387,24 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                       <span>{isUrdu ? "بقایا (Balance Due):" : "Balance Due:"}</span>
                       <span>Rs. {Number(receiptOrder.balance_amount || 0).toLocaleString()}</span>
                     </div>
+                    {(Number(receiptOrder.initial_payment?.amount || 0) > 0 ||
+                      (Array.isArray(receiptOrder.payment_allocations) && receiptOrder.payment_allocations.length > 0)) && (
+                      <div style={{ marginTop: "0.4rem", paddingTop: "0.3rem", borderTop: "1px dotted #888", fontSize: "0.75rem" }}>
+                        <div style={{ fontWeight: "700", marginBottom: "2px" }}>Payment History:</div>
+                        {Number(receiptOrder.initial_payment?.amount || 0) > 0 && (
+                          <div style={{ display: "flex", justifyContent: "space-between" }}>
+                            <span>Initial ({String(receiptOrder.initial_payment.payment_date || receiptOrder.sale_date || "").slice(0, 10)})</span>
+                            <span>PKR {Number(receiptOrder.initial_payment.amount).toLocaleString()} received</span>
+                          </div>
+                        )}
+                        {(receiptOrder.payment_allocations || []).map((alloc) => (
+                          <div key={alloc.id} style={{ display: "flex", justifyContent: "space-between" }}>
+                            <span>{alloc.payment_number || `Pmt #${alloc.payment_id}`} ({String(alloc.payment_date || alloc.created_at || "").slice(0, 10)})</span>
+                            <span>PKR {Number(alloc.applied_amount).toLocaleString()} received</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <div style={{ borderBottom: "1px dashed #000", margin: "0.75rem 0" }} />
@@ -3455,6 +3509,24 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                         <span>Balance:</span>
                         <span>PKR {Number(receiptOrder.balance_amount || 0).toLocaleString()}</span>
                       </div>
+                      {(Number(receiptOrder.initial_payment?.amount || 0) > 0 ||
+                        (Array.isArray(receiptOrder.payment_allocations) && receiptOrder.payment_allocations.length > 0)) && (
+                        <div style={{ marginTop: "0.5rem", paddingTop: "0.4rem", borderTop: "1px dashed var(--border)", fontSize: "0.8rem" }}>
+                          <div style={{ fontWeight: "700", marginBottom: "2px", color: "var(--text-muted)" }}>Payment History:</div>
+                          {Number(receiptOrder.initial_payment?.amount || 0) > 0 && (
+                            <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text)" }}>
+                              <span>Initial ({String(receiptOrder.initial_payment.payment_date || receiptOrder.sale_date || "").slice(0, 10)})</span>
+                              <span>{Number(receiptOrder.initial_payment.amount).toLocaleString()} received</span>
+                            </div>
+                          )}
+                          {(receiptOrder.payment_allocations || []).map((alloc) => (
+                            <div key={alloc.id} style={{ display: "flex", justifyContent: "space-between", color: "var(--text-muted)" }}>
+                              <span>{alloc.payment_number || `Pmt #${alloc.payment_id}`} ({String(alloc.payment_date || alloc.created_at || "").slice(0, 10)})</span>
+                              <span>{Number(alloc.applied_amount).toLocaleString()} received</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -3485,6 +3557,30 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
               </div>
 
               <div style={{ display: "flex", gap: "0.5rem" }}>
+                {!receiptOrder.is_deleted && Number(receiptOrder.balance_amount || 0) > 0 && receiptOrder.customer_id && canRecordPayment && (
+                  <button
+                    type="button"
+                    className="primary-btn btn-sm"
+                    style={{ background: "#2563eb", borderColor: "#1d4ed8" }}
+                    onClick={() => {
+                      const ord = receiptOrder;
+                      setReceiptOrder(null);
+                      setPartyPaymentState({
+                        isOpen: true,
+                        partyId: ord.customer_id,
+                        direction: "in",
+                        initialTransaction: {
+                          referenceType: "sale",
+                          referenceId: ord.id,
+                          transactionNumber: ord.invoice_number || `Sale #${ord.id}`,
+                          balanceDue: Number(ord.balance_amount || 0)
+                        }
+                      });
+                    }}
+                  >
+                    💵 Record Payment
+                  </button>
+                )}
                 <button type="button" className="secondary-btn" onClick={() => setReceiptOrder(null)}>
                   Close
                 </button>
@@ -3513,6 +3609,24 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
           context?.refreshAll?.();
         }}
       />
+
+      {/* SHARED PARTY PAYMENT MODAL */}
+      {partyPaymentState.isOpen && (
+        <PartyPaymentModal
+          isOpen={partyPaymentState.isOpen}
+          onClose={() => setPartyPaymentState({ isOpen: false, partyId: null, direction: "in", initialTransaction: null })}
+          parties={context.parties || []}
+          branches={context.branches || []}
+          preselectedPartyId={partyPaymentState.partyId}
+          initialDirection={partyPaymentState.direction}
+          initialTransaction={partyPaymentState.initialTransaction}
+          onPaymentSuccess={() => {
+            setPartyPaymentState({ isOpen: false, partyId: null, direction: "in", initialTransaction: null });
+            fetchSalesList();
+            context?.refreshAll?.();
+          }}
+        />
+      )}
     </div>
   );
 }

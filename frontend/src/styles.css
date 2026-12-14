@@ -15649,5 +15649,110 @@ body.lang-ur,
   white-space: nowrap;
 }
 
+/* ============================================================================
+   PARTY PAYMENT MODAL & FIFO ALLOCATION TABLE (RELATIVE SIZING & AUTO-FIT)
+   ============================================================================ */
+.party-payment-modal {
+  width: clamp(20rem, 94vw, 58rem) !important;
+  max-width: 96vw !important;
+  max-height: 92vh !important;
+  display: flex;
+  flex-direction: column;
+  border-radius: 0.875rem;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.party-payment-modal .payment-top-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(clamp(10.5rem, 28%, 15rem), 1fr));
+  gap: 0.75rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.party-payment-modal .payment-allocations-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.party-payment-modal .payment-allocations-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 0;
+  font-size: clamp(0.72rem, 1.15vw, 0.84rem);
+}
+
+.party-payment-modal .payment-allocations-table thead th,
+.party-payment-modal .payment-allocations-table tbody td {
+  white-space: normal !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+  min-width: 0 !important;
+  padding: clamp(0.35rem, 0.9vw, 0.6rem) clamp(0.25rem, 0.7vw, 0.6rem) !important;
+  box-sizing: border-box;
+}
+
+.party-payment-modal .payment-allocations-table thead th {
+  font-size: clamp(0.65rem, 1vw, 0.75rem) !important;
+  line-height: 1.2;
+}
+
+.party-payment-modal .payment-allocations-table .tx-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.party-payment-modal .payment-allocations-table .apply-input {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  padding: 0.25rem 0.4rem !important;
+  font-size: clamp(0.74rem, 1.1vw, 0.85rem) !important;
+  font-weight: 700;
+  text-align: right;
+  box-sizing: border-box;
+}
+
+/* Lower-priority columns shrink first on compact / zoomed viewports */
+.party-payment-modal .payment-allocations-table .col-tx { width: 25%; }
+.party-payment-modal .payment-allocations-table .col-date { width: 13%; }
+.party-payment-modal .payment-allocations-table .col-total { width: 14%; }
+.party-payment-modal .payment-allocations-table .col-paid { width: 14%; }
+.party-payment-modal .payment-allocations-table .col-due { width: 15%; }
+.party-payment-modal .payment-allocations-table .col-apply { width: 19%; }
+
+@media (max-width: 44rem) {
+  .party-payment-modal .payment-allocations-table .col-total,
+  .party-payment-modal .payment-allocations-table .col-paid {
+    width: 11%;
+    font-size: 0.68rem !important;
+  }
+  .party-payment-modal .payment-allocations-table .col-date {
+    width: 12%;
+    font-size: 0.68rem !important;
+  }
+  .party-payment-modal .payment-allocations-table .col-tx { width: 26%; }
+  .party-payment-modal .payment-allocations-table .col-due { width: 17%; }
+  .party-payment-modal .payment-allocations-table .col-apply { width: 23%; }
+}
+
+@media (max-width: 30rem) {
+  .party-payment-modal .payment-allocations-table .col-paid,
+  .party-payment-modal .payment-allocations-table .col-total {
+    display: none;
+  }
+  .party-payment-modal .payment-allocations-table .col-tx { width: 34%; }
+  .party-payment-modal .payment-allocations-table .col-date { width: 18%; }
+  .party-payment-modal .payment-allocations-table .col-due { width: 22%; }
+  .party-payment-modal .payment-allocations-table .col-apply { width: 26%; }
+}
+
+
 
 

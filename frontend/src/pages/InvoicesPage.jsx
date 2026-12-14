@@ -10,6 +10,7 @@ import { openWhatsAppReminder } from "../utils/whatsapp.js";
 import { smoothScrollTo } from "../utils/scroll.js";
 import { AdaptiveTable } from "../components/AdaptiveTable.jsx";
 import { ReceiptModal } from "../components/ReceiptModal.jsx";
+import { PartyPaymentModal } from "../components/PartyPaymentModal.jsx";
 import { TableActionButton } from "../components/TableActionColumn.jsx";
 import { useLanguage } from "../context/LanguageContext.jsx";
 
@@ -55,7 +56,12 @@ export function InvoicesPage({ context }) {
     type: "sale",
     defaultMode: "thermal"
   });
-  const [paymentReceipt, setPaymentReceipt] = useState(null);
+  const [partyPaymentState, setPartyPaymentState] = useState({
+    isOpen: false,
+    partyId: null,
+    direction: "in",
+    initialTransaction: null
+  });
 
   async function handleOpenInvoiceReceipt(ord, targetType = type, mode = "thermal") {
     try {
@@ -78,13 +84,6 @@ export function InvoicesPage({ context }) {
 
   const shopName = context?.companyName || context?.session?.business_name || context?.session?.businessName || "DigitalMarkaz360";
   const companyLogo = context?.companyLogo || context?.session?.business_logo || context?.session?.logo_url || context?.session?.businessLogo || (typeof window !== "undefined" && window.__POS_COMPANY_LOGO__) || null;
-
-  const [paymentForm, setPaymentForm] = useState({
-    amount: "",
-    paymentMethod: "cash",
-    paymentDate: new Date().toISOString().slice(0, 10),
-    notes: ""
-  });
 
   // Deletion Confirmation Modal State
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -150,7 +149,11 @@ export function InvoicesPage({ context }) {
       : (!CNIC_REGEX.test(editForm.purchaserCnic.trim()) ? "Invalid CNIC format. Expected format: 12345-1234567-1 or 13 digits" : ""))
     : "";
 
-  const canPostPayment = context?.can ? context.can("invoices", "payment") : true;
+  const canPostPayment = context?.can
+    ? (context.can("invoices", "payment") ||
+       context.can("parties", "create") ||
+       context.can("cash_register", "create"))
+    : true;
   const canEdit = context?.can ? context.can(type === "sale" ? "sales" : "purchases", "edit") : true;
   const canDelete = context?.can ? context.can(type === "sale" ? "sales" : "purchases", "delete") : true;
 
@@ -306,64 +309,20 @@ export function InvoicesPage({ context }) {
     loadInvoiceById(id);
   }
 
-  async function postPayment(event) {
-    event.preventDefault();
-    if (!canPostPayment) {
-      setError("You do not have permission to post payments");
-      return;
-    }
-    if (!invoice) return;
-    const payAmount = Number(paymentForm.amount);
-    if (!Number.isFinite(payAmount) || payAmount <= 0) {
-      setError("Please enter a valid payment amount greater than 0");
-      return;
-    }
-
-    setError("");
-    setMessage("");
-    try {
-      await api.createPayment({
-        referenceType: type,
-        referenceId: invoice.id,
-        branchId: invoice.branch_id,
-        partyId: invoice.customer_id || invoice.vendor_id || null,
-        paymentMethod: paymentForm.paymentMethod,
-        amount: Number(paymentForm.amount),
-        paymentDate: paymentForm.paymentDate,
-        notes: paymentForm.notes
-      });
-      const refreshed = type === "sale" ? await api.getSale(invoice.id) : await api.getPurchase(invoice.id);
-      setInvoice(refreshed);
-      setMessage("Payment recorded successfully!");
-
-      // Open Payment Collection / Disbursement Receipt (Thermal 80mm & A4)
-      setPaymentReceipt({
-        voucher_number: `PAY-${Date.now().toString().slice(-6)}`,
-        payment_date: paymentForm.paymentDate,
-        reference_invoice: invoice.invoice_number,
-        direction: type === "sale" ? "in" : "out",
-        type: type,
-        customer_name: invoice.customer_name,
-        vendor_name: invoice.vendor_name,
-        party_name: invoice.customer_name || invoice.vendor_name || invoice.party_name || invoice.purchaser_name,
-        party_phone: invoice.customer_phone || invoice.vendor_phone || invoice.phone,
-        amount: Number(paymentForm.amount),
-        payment_method: paymentForm.paymentMethod,
-        previous_balance: Number(invoice.balance_amount || 0),
-        new_balance: Math.max(0, Number(invoice.balance_amount || 0) - Number(paymentForm.amount)),
-        notes: paymentForm.notes
-      });
-
-      setPaymentForm({
-        amount: "",
-        paymentMethod: "cash",
-        paymentDate: new Date().toISOString().slice(0, 10),
-        notes: ""
-      });
-      fetchInvoiceDirectory();
-    } catch (paymentError) {
-      setError(paymentError.message);
-    }
+  function openRecordPaymentModal(ord, targetType = type) {
+    if (!ord) return;
+    const pId = targetType === "sale" ? ord.customer_id : ord.vendor_id;
+    setPartyPaymentState({
+      isOpen: true,
+      partyId: pId || null,
+      direction: targetType === "sale" ? "in" : "out",
+      initialTransaction: {
+        referenceType: targetType,
+        referenceId: ord.id,
+        transactionNumber: ord.invoice_number || `${targetType === "sale" ? "Sale" : "Purchase"} #${ord.id}`,
+        balanceDue: Number(ord.balance_amount || 0)
+      }
+    });
   }
 
   function openEditModal(targetOrder = null) {
@@ -796,7 +755,7 @@ export function InvoicesPage({ context }) {
                             : "#ef4444"
                     }}
                   >
-                    {val || "unpaid"}
+                    {val === "paid" ? "Paid" : val === "partial" ? "Partially Paid" : "Unpaid"}
                   </span>
                 )
               },
@@ -866,6 +825,18 @@ export function InvoicesPage({ context }) {
                     }}
                     title="View invoice details"
                   />
+                  {!row.is_deleted && Number(row.balance_amount || 0) > 0 && (row.customer_id || row.vendor_id) && canPostPayment && (
+                    <TableActionButton
+                      variant="details"
+                      icon="💵"
+                      label="Record Payment"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openRecordPaymentModal(row, type);
+                      }}
+                      title="Record payment against this transaction"
+                    />
+                  )}
                   {!row.is_deleted && canEdit && (
                     <TableActionButton
                       variant="edit"
@@ -1099,56 +1070,156 @@ export function InvoicesPage({ context }) {
             </div>
           </SectionCard>
 
-          <SectionCard title={t("invoices.post_payment_title", "Post Payment")} subtitle={t("invoices.post_payment_subtitle", "Record a later collection or supplier payment against this invoice.")}>
+          <SectionCard
+            title={t("invoices.payment_history_title", "Payment History & Recording")}
+            subtitle={t("invoices.post_payment_subtitle", "Initial checkout payment and subsequent allocated payments against this transaction.")}
+            action={
+              !invoice.is_deleted &&
+              Number(invoice.balance_amount || 0) > 0 &&
+              (invoice.customer_id || invoice.vendor_id) &&
+              canPostPayment ? (
+                <button
+                  type="button"
+                  className="primary-btn btn-sm"
+                  onClick={() => openRecordPaymentModal(invoice, type)}
+                >
+                  💵 {t("invoices.record_payment_btn", "Record Payment")}
+                </button>
+              ) : null
+            }
+          >
             {invoice.is_deleted ? (
               <div className="alert error">
                 Cannot record payments on a voided transaction.
               </div>
             ) : (
-              <form className="form-grid" onSubmit={postPayment}>
-                <label>
-                  {t("invoices.payment_amount", "Amount (PKR)")}
-                  <input
-                    type="number"
-                    value={paymentForm.amount}
-                    onChange={(event) => setPaymentForm({ ...paymentForm, amount: event.target.value })}
-                    style={{ direction: "ltr", unicodeBidi: "isolate" }}
-                  />
-                </label>
-                <label>
-                  {t("invoices.payment_method", "Payment Method")}
-                  <select
-                    value={paymentForm.paymentMethod}
-                    onChange={(event) => setPaymentForm({ ...paymentForm, paymentMethod: event.target.value })}
-                  >
-                    <option value="cash">{t("sales.cash", "Cash")}</option>
-                    <option value="bank_transfer">{t("sales.bank_transfer", "Bank Transfer")}</option>
-                    <option value="mobile_wallet">{t("sales.mobile_wallet", "Mobile Wallet")}</option>
-                  </select>
-                </label>
-                <label>
-                  {t("invoices.payment_date", "Date")}
-                  <input
-                    type="date"
-                    value={paymentForm.paymentDate}
-                    onChange={(event) => setPaymentForm({ ...paymentForm, paymentDate: event.target.value })}
-                    style={{ direction: "ltr", unicodeBidi: "isolate" }}
-                  />
-                </label>
-                <label className="full-span">
-                  {t("invoices.payment_notes", "Notes")}
-                  <textarea
-                    rows="3"
-                    value={paymentForm.notes}
-                    onChange={(event) => setPaymentForm({ ...paymentForm, notes: event.target.value })}
-                  />
-                </label>
-                <div className="full-span row-actions">
-                  <button className="primary-btn" type="submit" disabled={!canPostPayment || Number(invoice.balance_amount) <= 0}>
-                    {t("invoices.record_payment_btn", "Record Payment")}
-                  </button>
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+                {/* Summary Bar */}
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
+                    gap: "0.6rem",
+                    padding: "0.75rem",
+                    borderRadius: "8px",
+                    background: "var(--surface)",
+                    border: "1px solid var(--border)"
+                  }}
+                >
+                  <div>
+                    <span className="muted small" style={{ display: "block" }}>Total</span>
+                    <strong>PKR {Number(invoice.total_amount || 0).toLocaleString()}</strong>
+                  </div>
+                  <div>
+                    <span className="muted small" style={{ display: "block" }}>Paid</span>
+                    <strong style={{ color: "#10b981" }}>PKR {Number(invoice.paid_amount || 0).toLocaleString()}</strong>
+                  </div>
+                  <div>
+                    <span className="muted small" style={{ display: "block" }}>Balance Due</span>
+                    <strong style={{ color: Number(invoice.balance_amount || 0) > 0 ? "#f59e0b" : "#10b981" }}>
+                      PKR {Number(invoice.balance_amount || 0).toLocaleString()}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="muted small" style={{ display: "block" }}>Status</span>
+                    <strong>
+                      {Number(invoice.balance_amount || 0) <= 0
+                        ? "Paid"
+                        : Number(invoice.paid_amount || 0) > 0
+                        ? "Partially Paid"
+                        : "Unpaid"}
+                    </strong>
+                  </div>
                 </div>
-              </form>
+
+                {/* Payment History List */}
+                {(() => {
+                  const verb = type === "sale" ? "received" : "paid";
+                  const initAmt = Number(invoice.initial_payment?.amount || 0);
+                  const allocs = Array.isArray(invoice.payment_allocations) ? invoice.payment_allocations : [];
+                  if (initAmt <= 0 && allocs.length === 0) {
+                    return (
+                      <div className="muted small" style={{ padding: "0.75rem 0" }}>
+                        No payments recorded yet for this {type === "sale" ? "sale" : "purchase"}.
+                      </div>
+                    );
+                  }
+                  return (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                      {initAmt > 0 && (
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            padding: "0.6rem 0.75rem",
+                            borderRadius: "8px",
+                            border: "1px solid var(--border)",
+                            background: "var(--surface)"
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: "0.88rem" }}>
+                              Initial Payment (at {type === "sale" ? "sale" : "purchase"})
+                            </div>
+                            <div className="muted small">
+                              {String(invoice.initial_payment.payment_date || invoice.sale_date || invoice.purchase_date || "").slice(0, 10)} •{" "}
+                              {invoice.initial_payment.payment_method || invoice.payment_method || "cash"}
+                            </div>
+                          </div>
+                          <strong style={{ color: "#10b981" }}>
+                            PKR {initAmt.toLocaleString()} {verb}
+                          </strong>
+                        </div>
+                      )}
+
+                      {allocs.map((alloc) => (
+                        <div
+                          key={alloc.id}
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            padding: "0.6rem 0.75rem",
+                            borderRadius: "8px",
+                            border: "1px solid var(--border)",
+                            background: "var(--surface)"
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: "0.88rem" }}>
+                              {alloc.payment_number || `Payment #${alloc.payment_id}`}
+                            </div>
+                            <div className="muted small">
+                              {String(alloc.payment_date || alloc.created_at || "").slice(0, 10)} •{" "}
+                              {alloc.account || alloc.payment_method || "cash"}
+                              {alloc.created_by_name ? ` • by ${alloc.created_by_name}` : ""}
+                            </div>
+                            {alloc.notes && (
+                              <div className="muted small" style={{ fontStyle: "italic" }}>"{alloc.notes}"</div>
+                            )}
+                          </div>
+                          <strong style={{ color: "#10b981" }}>
+                            PKR {Number(alloc.applied_amount || 0).toLocaleString()} {verb}
+                          </strong>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+
+                {Number(invoice.balance_amount || 0) > 0 && (invoice.customer_id || invoice.vendor_id) && canPostPayment && (
+                  <div style={{ display: "flex", justifyContent: "flex-end", paddingTop: "0.25rem" }}>
+                    <button
+                      type="button"
+                      className="primary-btn"
+                      onClick={() => openRecordPaymentModal(invoice, type)}
+                    >
+                      💵 {t("invoices.record_payment_btn", "Record Payment")}
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
           </SectionCard>
         </div>
@@ -1627,18 +1698,38 @@ export function InvoicesPage({ context }) {
         defaultMode={receiptModal.defaultMode}
         shopName={shopName}
         companyLogo={companyLogo}
+        onRecordPayment={
+          canPostPayment && (receiptModal.data?.customer_id || receiptModal.data?.vendor_id)
+            ? (ord) => {
+                const targetType = receiptModal.type;
+                setReceiptModal((prev) => ({ ...prev, isOpen: false }));
+                openRecordPaymentModal(ord, targetType);
+              }
+            : null
+        }
       />
 
-      {/* PAYMENT COLLECTION / DISBURSEMENT RECEIPT MODAL */}
-      <ReceiptModal
-        isOpen={Boolean(paymentReceipt)}
-        onClose={() => setPaymentReceipt(null)}
-        type="payment"
-        data={paymentReceipt}
-        defaultMode="thermal"
-        shopName={shopName}
-        companyLogo={companyLogo}
-      />
+      {/* SHARED PARTY PAYMENT MODAL */}
+      {partyPaymentState.isOpen && (
+        <PartyPaymentModal
+          isOpen={partyPaymentState.isOpen}
+          onClose={() => setPartyPaymentState({ isOpen: false, partyId: null, direction: "in", initialTransaction: null })}
+          parties={context?.parties || []}
+          branches={context?.branches || []}
+          preselectedPartyId={partyPaymentState.partyId}
+          initialDirection={partyPaymentState.direction}
+          initialTransaction={partyPaymentState.initialTransaction}
+          onPaymentSuccess={async () => {
+            setPartyPaymentState({ isOpen: false, partyId: null, direction: "in", initialTransaction: null });
+            setMessage("Payment recorded successfully!");
+            fetchInvoiceDirectory();
+            if (invoice?.id) {
+              await loadInvoiceById(invoice.id);
+            }
+            context?.refreshAll?.();
+          }}
+        />
+      )}
     </div>
   );
 }

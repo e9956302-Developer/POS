@@ -14,7 +14,7 @@ async function cashSummary(branchId, date) {
      FROM payments
      WHERE branch_id = :branchId
        AND payment_date = :date
-       AND payment_method = 'cash'`,
+       AND COALESCE(account, payment_method) = 'cash'`,
     { branchId, date }
   );
 

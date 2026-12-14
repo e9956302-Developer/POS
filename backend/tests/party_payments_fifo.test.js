@@ -29,7 +29,7 @@ before(async () => {
   const pkgResult = await query(
     `INSERT INTO subscription_plans (name, monthly_price, price, billing_period, duration_value, duration_unit, max_branches, trial_days, grace_days, is_active, allowed_pages)
      VALUES (?, 1000, 1000, 'monthly', 1, 'month', 10, 14, 7, 1, ?)`,
-    [`Party Payment Plan ${ts}`, JSON.stringify(["dashboard", "sales", "purchases", "inventory", "parties", "invoices"])]
+    [`Party Payment Plan ${ts}`, JSON.stringify(["dashboard", "sales", "purchases", "inventory", "parties", "invoices", "cash_register"])]
   );
   planId = pkgResult.insertId;
 
@@ -477,5 +477,196 @@ test("Validation: boundary checks on payment amounts and transaction limits", as
     })
   });
   assert.equal(overBalancePmt.status, 400);
+});
+
+test("Cash account updates once for full amount, initial payment + allocations on transaction, and atomic delete reversal", async () => {
+  const futureDue = "2099-12-31";
+  const payDate = "2026-11-15";
+
+  // Check initial cash register summary on payDate
+  const preCashRes = await fetch(`${baseUrl}/cash-register/session?branchId=${branchId}&date=${payDate}`, {
+    headers: { Authorization: `Bearer ${managerToken}` }
+  });
+  assert.equal(preCashRes.status, 200);
+  const preCash = await preCashRes.json();
+  const baseCashIn = Number(preCash.summary.cashIn || 0);
+  const baseCashOut = Number(preCash.summary.cashOut || 0);
+
+  // Create customer
+  const custRes = await fetch(`${baseUrl}/parties`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${managerToken}` },
+    body: JSON.stringify({ branchId, partyType: "customer", name: "Cash Flow Customer", phone: "03005556667" })
+  });
+  const cust = await custRes.json();
+
+  // Sale #1: Total 150, Initial Paid 50 at sale time, Balance 100
+  const s1Res = await fetch(`${baseUrl}/sales`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${managerToken}` },
+    body: JSON.stringify({
+      branchId,
+      customerId: cust.id,
+      saleDate: "2026-11-01",
+      paymentMethod: "cash",
+      paidAmount: 50,
+      dueDate: futureDue,
+      items: [{ itemType: "product", productId, name: "Item 1", quantity: 1, unitPrice: 150 }]
+    })
+  });
+  const s1 = await s1Res.json();
+  assert.equal(Number(s1.balance_amount), 100);
+
+  // Sale #2: Total 200, Paid 0, Balance 200
+  const s2Res = await fetch(`${baseUrl}/sales`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${managerToken}` },
+    body: JSON.stringify({
+      branchId,
+      customerId: cust.id,
+      saleDate: "2026-11-02",
+      paymentMethod: "cash",
+      paidAmount: 0,
+      dueDate: futureDue,
+      items: [{ itemType: "product", productId, name: "Item 2", quantity: 2, unitPrice: 100 }]
+    })
+  });
+  const s2 = await s2Res.json();
+  assert.equal(Number(s2.balance_amount), 200);
+
+  // Check GET /api/parties shows receivable_due = 300
+  const partiesRes = await fetch(`${baseUrl}/parties`, {
+    headers: { Authorization: `Bearer ${managerToken}` }
+  });
+  const partiesList = await partiesRes.json();
+  const custParty = partiesList.find((p) => p.id === cust.id);
+  assert.equal(Number(custParty.receivable_due), 300);
+
+  // Record payment of 150 into cash account (100 to Sale #1, 50 to Sale #2)
+  const pmtRes = await fetch(`${baseUrl}/payments`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${managerToken}` },
+    body: JSON.stringify({
+      partyId: cust.id,
+      branchId,
+      direction: "in",
+      amount: 150,
+      account: "cash",
+      paymentMethod: "cash",
+      paymentDate: payDate,
+      allocations: [
+        { referenceType: "sale", referenceId: s1.id, appliedAmount: 100 },
+        { referenceType: "sale", referenceId: s2.id, appliedAmount: 50 }
+      ]
+    })
+  });
+  assert.equal(pmtRes.status, 201);
+  const pmt = await pmtRes.json();
+
+  // Cash register rises by EXACTLY 150 once (not 100 + 50 separately, not doubled)
+  const postCashRes = await fetch(`${baseUrl}/cash-register/session?branchId=${branchId}&date=${payDate}`, {
+    headers: { Authorization: `Bearer ${managerToken}` }
+  });
+  const postCash = await postCashRes.json();
+  assert.equal(Number(postCash.summary.cashIn), baseCashIn + 150);
+  assert.equal(Number(postCash.summary.cashOut), baseCashOut);
+
+  // Sale #1 detail shows initial_payment (50) AND payment_allocations (100)
+  const s1Detail = await (await fetch(`${baseUrl}/sales/${s1.id}`, { headers: { Authorization: `Bearer ${managerToken}` } })).json();
+  assert.ok(s1Detail.initial_payment);
+  assert.equal(Number(s1Detail.initial_payment.amount), 50);
+  assert.equal(s1Detail.payment_allocations.length, 1);
+  assert.equal(Number(s1Detail.payment_allocations[0].applied_amount), 100);
+  assert.equal(Number(s1Detail.paid_amount), 150);
+  assert.equal(Number(s1Detail.balance_amount), 0);
+
+  // Delete payment and verify cash register + sale + party due all revert atomically
+  const delRes = await fetch(`${baseUrl}/payments/${pmt.id}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${managerToken}` }
+  });
+  assert.equal(delRes.status, 200);
+
+  const afterDelCashRes = await fetch(`${baseUrl}/cash-register/session?branchId=${branchId}&date=${payDate}`, {
+    headers: { Authorization: `Bearer ${managerToken}` }
+  });
+  const afterDelCash = await afterDelCashRes.json();
+  assert.equal(Number(afterDelCash.summary.cashIn), baseCashIn);
+
+  const s1AfterDel = await (await fetch(`${baseUrl}/sales/${s1.id}`, { headers: { Authorization: `Bearer ${managerToken}` } })).json();
+  assert.equal(Number(s1AfterDel.paid_amount), 50);
+  assert.equal(Number(s1AfterDel.balance_amount), 100);
+  assert.equal(s1AfterDel.payment_allocations.length, 0);
+
+  const partiesAfterDel = await (await fetch(`${baseUrl}/parties`, { headers: { Authorization: `Bearer ${managerToken}` } })).json();
+  const custAfterDel = partiesAfterDel.find((p) => p.id === cust.id);
+  assert.equal(Number(custAfterDel.receivable_due), 300);
+});
+
+test("Permissions & voided orders: technician denied payment recording, voided sales excluded from open dues", async () => {
+  const ts = Date.now().toString().slice(-6);
+  const [techRole] = await query("SELECT id FROM roles WHERE name = 'technician'");
+  const hash = await bcrypt.hash("Tech123!", 6);
+  const techUser = await query(
+    "INSERT INTO users (business_id, branch_id, role_id, full_name, email, password_hash, is_active) VALUES (?, ?, ?, 'Tech User', ?, ?, 1)",
+    [businessId, branchId, techRole.id, `tech_${ts}@test.local`, hash]
+  );
+  const techToken = jwt.sign(
+    { userId: techUser.insertId, businessId, branchId, roleName: "technician" },
+    env.jwtSecret,
+    { expiresIn: "1h" }
+  );
+
+  // Create customer & credit sale, then void the sale
+  const custRes = await fetch(`${baseUrl}/parties`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${managerToken}` },
+    body: JSON.stringify({ branchId, partyType: "customer", name: "Voided Sale Customer", phone: "03001112233" })
+  });
+  const cust = await custRes.json();
+
+  const saleRes = await fetch(`${baseUrl}/sales`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${managerToken}` },
+    body: JSON.stringify({
+      branchId,
+      customerId: cust.id,
+      saleDate: "2026-11-10",
+      paymentMethod: "cash",
+      paidAmount: 0,
+      dueDate: "2099-12-31",
+      items: [{ itemType: "product", productId, name: "Void Item", quantity: 1, unitPrice: 100 }]
+    })
+  });
+  const sale = await saleRes.json();
+
+  // Technician cannot record payment -> 403
+  const techPmtRes = await fetch(`${baseUrl}/payments`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${techToken}` },
+    body: JSON.stringify({
+      partyId: cust.id,
+      direction: "in",
+      amount: 50,
+      paymentDate: "2026-11-11",
+      allocations: [{ referenceType: "sale", referenceId: sale.id, amount: 50 }]
+    })
+  });
+  assert.equal(techPmtRes.status, 403);
+
+  // Void the sale
+  const voidRes = await fetch(`${baseUrl}/sales/${sale.id}`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${managerToken}` },
+    body: JSON.stringify({ reason: "Test void" })
+  });
+  assert.equal(voidRes.status, 200);
+
+  // Open transactions must NOT include the voided sale
+  const openRes = await fetch(`${baseUrl}/payments/party/${cust.id}/open-transactions?direction=in`, {
+    headers: { Authorization: `Bearer ${managerToken}` }
+  });
+  const openData = await openRes.json();
+  assert.equal(openData.openTransactions.length, 0);
 });
 

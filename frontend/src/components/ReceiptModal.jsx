@@ -159,6 +159,10 @@ export function ReceiptModal({
 
   // Payment method
   const paymentMethodStr = String(data.payment_method || "CASH").toUpperCase();
+  const verbLabel = type === "purchase" ? "paid" : "received";
+  const initialPaymentAmt = Number(data.initial_payment?.amount || 0);
+  const paymentAllocations = Array.isArray(data.payment_allocations) ? data.payment_allocations : [];
+  const hasPaymentHistory = initialPaymentAmt > 0 || paymentAllocations.length > 0;
 
   return (
     <div className="modal-backdrop printable-modal-backdrop" onClick={onClose} style={{ zIndex: 9999 }}>
@@ -485,13 +489,23 @@ export function ReceiptModal({
                         <span style={{ direction: "ltr" }}>{data.due_date.slice(0, 10)}</span>
                       </div>
                     )}
-                    {data.payment_allocations && data.payment_allocations.length > 0 && (
+                    {hasPaymentHistory && (
                       <div style={{ marginTop: "0.4rem", paddingTop: "0.3rem", borderTop: "1px dotted #888", fontSize: "0.75rem" }}>
-                        <div style={{ fontWeight: "700", marginBottom: "2px" }}>Payment Allocations:</div>
-                        {data.payment_allocations.map((alloc) => (
+                        <div style={{ fontWeight: "700", marginBottom: "2px" }}>Payment History:</div>
+                        {initialPaymentAmt > 0 && (
+                          <div style={{ display: "flex", justifyContent: "space-between" }}>
+                            <span>
+                              Initial ({String(data.initial_payment.payment_date || data.sale_date || data.purchase_date || "").slice(0, 10)})
+                            </span>
+                            <span>PKR {initialPaymentAmt.toLocaleString()} {verbLabel}</span>
+                          </div>
+                        )}
+                        {paymentAllocations.map((alloc) => (
                           <div key={alloc.id} style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span>{String(alloc.created_at || "").slice(0, 10)}</span>
-                            <span>Rs. {Number(alloc.applied_amount).toLocaleString()}</span>
+                            <span>
+                              {alloc.payment_number || `Pmt #${alloc.payment_id}`} ({String(alloc.payment_date || alloc.created_at || "").slice(0, 10)})
+                            </span>
+                            <span>PKR {Number(alloc.applied_amount).toLocaleString()} {verbLabel}</span>
                           </div>
                         ))}
                       </div>
@@ -762,13 +776,23 @@ export function ReceiptModal({
                         <span>Balance:</span>
                         <span>PKR {balanceAmount.toLocaleString()}</span>
                       </div>
-                      {data.payment_allocations && data.payment_allocations.length > 0 && (
+                      {hasPaymentHistory && (
                         <div style={{ marginTop: "0.5rem", paddingTop: "0.4rem", borderTop: "1px dashed #cbd5e1", fontSize: "0.82rem" }}>
-                          <div style={{ fontWeight: "700", marginBottom: "0.25rem", color: "#475569" }}>Payment Allocations:</div>
-                          {data.payment_allocations.map((alloc) => (
-                            <div key={alloc.id} style={{ display: "flex", justifyContent: "space-between", color: "#64748b" }}>
-                              <span>{String(alloc.created_at || "").slice(0, 10)} (Pmt #{alloc.payment_id})</span>
-                              <span>PKR {Number(alloc.applied_amount).toLocaleString()}</span>
+                          <div style={{ fontWeight: "700", marginBottom: "0.25rem", color: "#475569" }}>Payment History:</div>
+                          {initialPaymentAmt > 0 && (
+                            <div style={{ display: "flex", justifyContent: "space-between", color: "#475569", marginBottom: "2px" }}>
+                              <span>
+                                Initial ({String(data.initial_payment.payment_date || data.sale_date || data.purchase_date || "").slice(0, 10)} • {data.initial_payment.payment_method || data.payment_method || "cash"})
+                              </span>
+                              <span>{initialPaymentAmt.toLocaleString()} {verbLabel}</span>
+                            </div>
+                          )}
+                          {paymentAllocations.map((alloc) => (
+                            <div key={alloc.id} style={{ display: "flex", justifyContent: "space-between", color: "#64748b", marginBottom: "2px" }}>
+                              <span>
+                                {alloc.payment_number || `Pmt #${alloc.payment_id}`} ({String(alloc.payment_date || alloc.created_at || "").slice(0, 10)})
+                              </span>
+                              <span>{Number(alloc.applied_amount).toLocaleString()} {verbLabel}</span>
                             </div>
                           ))}
                         </div>
@@ -830,7 +854,7 @@ export function ReceiptModal({
           </div>
 
           <div style={{ display: "flex", gap: "0.5rem" }}>
-            {balanceAmount > 0 && onRecordPayment && (
+            {!data.is_deleted && balanceAmount > 0 && onRecordPayment && (
               <button
                 type="button"
                 className="primary-btn btn-sm"

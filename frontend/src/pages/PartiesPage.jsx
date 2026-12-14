@@ -38,6 +38,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
     direction: "in"
   });
   const [ledgerParty, setLedgerParty] = useState(null);
+  const [ledgerRefreshTrigger, setLedgerRefreshTrigger] = useState(0);
 
   const canCreate = context.can ? context.can("parties", "create") : true;
   const canEdit = context.can ? context.can("parties", "edit") : true;
@@ -68,7 +69,10 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
   const [pageSize, setPageSize] = useState(10);
 
   useEffect(() => {
-    setList(context.parties || []);
+    const nextParties = context.parties || [];
+    setList(nextParties);
+    setSelectedParty((prev) => (prev ? nextParties.find((p) => p.id === prev.id) || prev : null));
+    setLedgerParty((prev) => (prev ? nextParties.find((p) => p.id === prev.id) || prev : null));
   }, [context.parties]);
 
   function resetForm() {
@@ -754,39 +758,43 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                             title="View account ledger and payment allocation history"
                           />
 
-                          {/* Receive Payment Button (Customer / Both) */}
-                          {canRecordPayment && (party.party_type === "customer" || party.party_type === "both") && (
-                            <TableActionButton
-                              variant="details"
-                              icon="📥"
-                              label="Receive"
-                              onClick={() => {
-                                setPaymentModalState({
-                                  isOpen: true,
-                                  partyId: party.id,
-                                  direction: "in"
-                                });
-                              }}
-                              title="Receive payment from customer against open balance/sales"
-                            />
-                          )}
+                          {/* Receive Payment Button (Customer / Both with money due to us) */}
+                          {canRecordPayment &&
+                            (party.party_type === "customer" || party.party_type === "both") &&
+                            Number(party.receivable_due || 0) > 0 && (
+                              <TableActionButton
+                                variant="details"
+                                icon="📥"
+                                label="Receive"
+                                onClick={() => {
+                                  setPaymentModalState({
+                                    isOpen: true,
+                                    partyId: party.id,
+                                    direction: "in"
+                                  });
+                                }}
+                                title="Receive payment from customer against open balance/sales"
+                              />
+                            )}
 
-                          {/* Make Payment Button (Vendor / Both) */}
-                          {canRecordPayment && (party.party_type === "vendor" || party.party_type === "both") && (
-                            <TableActionButton
-                              variant="details"
-                              icon="📤"
-                              label="Pay"
-                              onClick={() => {
-                                setPaymentModalState({
-                                  isOpen: true,
-                                  partyId: party.id,
-                                  direction: "out"
-                                });
-                              }}
-                              title="Make payment to supplier against open balance/purchases"
-                            />
-                          )}
+                          {/* Make Payment Button (Vendor / Both with money due from us) */}
+                          {canRecordPayment &&
+                            (party.party_type === "vendor" || party.party_type === "both") &&
+                            Number(party.payable_due || 0) > 0 && (
+                              <TableActionButton
+                                variant="details"
+                                icon="📤"
+                                label="Pay"
+                                onClick={() => {
+                                  setPaymentModalState({
+                                    isOpen: true,
+                                    partyId: party.id,
+                                    direction: "out"
+                                  });
+                                }}
+                                title="Make payment to supplier against open balance/purchases"
+                              />
+                            )}
 
                           {/* Delete Button - guarded by canDelete */}
                           {canDelete ? (
@@ -1032,45 +1040,49 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                   📖 View Ledger
                 </button>
 
-                {canRecordPayment && (selectedParty.party_type === "customer" || selectedParty.party_type === "both") && (
-                  <button
-                    type="button"
-                    className="primary-btn btn-sm"
-                    style={{ background: "#10b981", borderColor: "#10b981" }}
-                    onClick={() => {
-                      const pId = selectedParty.id;
-                      setSelectedParty(null);
-                      setPaymentModalState({
-                        isOpen: true,
-                        partyId: pId,
-                        direction: "in"
-                      });
-                    }}
-                    title="Receive payment from customer"
-                  >
-                    📥 Receive Payment
-                  </button>
-                )}
+                {canRecordPayment &&
+                  (selectedParty.party_type === "customer" || selectedParty.party_type === "both") &&
+                  Number(selectedParty.receivable_due || 0) > 0 && (
+                    <button
+                      type="button"
+                      className="primary-btn btn-sm"
+                      style={{ background: "#10b981", borderColor: "#10b981" }}
+                      onClick={() => {
+                        const pId = selectedParty.id;
+                        setSelectedParty(null);
+                        setPaymentModalState({
+                          isOpen: true,
+                          partyId: pId,
+                          direction: "in"
+                        });
+                      }}
+                      title="Receive payment from customer"
+                    >
+                      📥 Receive Payment
+                    </button>
+                  )}
 
-                {canRecordPayment && (selectedParty.party_type === "vendor" || selectedParty.party_type === "both") && (
-                  <button
-                    type="button"
-                    className="primary-btn btn-sm"
-                    style={{ background: "#0284c7", borderColor: "#0284c7" }}
-                    onClick={() => {
-                      const pId = selectedParty.id;
-                      setSelectedParty(null);
-                      setPaymentModalState({
-                        isOpen: true,
-                        partyId: pId,
-                        direction: "out"
-                      });
-                    }}
-                    title="Make payment to supplier"
-                  >
-                    📤 Make Payment
-                  </button>
-                )}
+                {canRecordPayment &&
+                  (selectedParty.party_type === "vendor" || selectedParty.party_type === "both") &&
+                  Number(selectedParty.payable_due || 0) > 0 && (
+                    <button
+                      type="button"
+                      className="primary-btn btn-sm"
+                      style={{ background: "#0284c7", borderColor: "#0284c7" }}
+                      onClick={() => {
+                        const pId = selectedParty.id;
+                        setSelectedParty(null);
+                        setPaymentModalState({
+                          isOpen: true,
+                          partyId: pId,
+                          direction: "out"
+                        });
+                      }}
+                      title="Make payment to supplier"
+                    >
+                      📤 Make Payment
+                    </button>
+                  )}
 
                 <button
                   type="button"
@@ -1330,6 +1342,10 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
           onClose={() => setLedgerParty(null)}
           canCreatePayment={canRecordPayment}
           canDeletePayment={canDeletePayment}
+          refreshTrigger={ledgerRefreshTrigger}
+          onPaymentDeleted={() => {
+            context.refreshAll();
+          }}
           onOpenPaymentModal={(partyId, direction) => {
             setPaymentModalState({
               isOpen: true,
@@ -1352,9 +1368,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
           onPaymentSuccess={() => {
             setPaymentModalState({ isOpen: false, partyId: null, direction: "in" });
             context.refreshAll();
-            if (ledgerParty) {
-              setLedgerParty({ ...ledgerParty });
-            }
+            setLedgerRefreshTrigger((prev) => prev + 1);
           }}
         />
       )}

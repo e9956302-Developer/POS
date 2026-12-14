@@ -87,6 +87,18 @@ salesRouter.get(
        WHERE soi.sale_order_id = :id`,
       { id: sale.id }
     );
+    const [initialPayment] = await query(
+      `SELECT p.id, p.amount, p.payment_date, p.payment_method, p.account, p.notes, p.created_at,
+              u.full_name AS created_by_name
+       FROM payments p
+       LEFT JOIN users u ON u.id = p.created_by
+       WHERE p.reference_type = 'sale'
+         AND p.reference_id = :id
+         AND NOT EXISTS (SELECT 1 FROM payment_allocations pa WHERE pa.payment_id = p.id)
+       ORDER BY p.id ASC
+       LIMIT 1`,
+      { id: sale.id }
+    );
     const paymentAllocations = await query(
       `SELECT pa.id, pa.payment_id, pa.applied_amount, pa.created_at,
               p.payment_number, p.payment_date, p.payment_method, p.account, p.notes,
@@ -98,7 +110,7 @@ salesRouter.get(
        ORDER BY p.payment_date ASC, pa.id ASC`,
       { id: sale.id }
     );
-    res.json({ ...sale, items, payment_allocations: paymentAllocations });
+    res.json({ ...sale, items, initial_payment: initialPayment || null, payment_allocations: paymentAllocations });
   })
 );
 

@@ -145,10 +145,10 @@ reportsRouter.get(
          p.id AS party_id,
          p.branch_id,
          p.opening_balance AS total_amount,
-         0 AS paid_amount,
-         p.opening_balance AS balance_amount,
+         COALESCE(p.opening_balance_paid, 0) AS paid_amount,
+         GREATEST(0, p.opening_balance - COALESCE(p.opening_balance_paid, 0)) AS balance_amount,
          p.opening_balance_date AS due_date,
-         'pending' AS status,
+         CASE WHEN COALESCE(p.opening_balance_paid, 0) > 0 THEN 'partial' ELSE 'pending' END AS status,
          p.created_at,
          'OPENING-BAL' AS invoice_number,
          p.name AS party_name,
@@ -156,6 +156,7 @@ reportsRouter.get(
        FROM parties p
        WHERE p.business_id = :businessId
          AND p.opening_balance > 0
+         AND GREATEST(0, p.opening_balance - COALESCE(p.opening_balance_paid, 0)) > 0
          AND (p.opening_balance_type = 'receivable' OR (p.opening_balance_type IS NULL AND p.party_type = 'customer'))
          ${req.user.branch_id && !isBusinessAdmin(req.user) ? "AND (p.branch_id = :userBranchId OR p.branch_id IS NULL)" : ""}`,
       scopeParams
@@ -188,10 +189,10 @@ reportsRouter.get(
          p.id AS party_id,
          p.branch_id,
          p.opening_balance AS total_amount,
-         0 AS paid_amount,
-         p.opening_balance AS balance_amount,
+         COALESCE(p.opening_balance_paid, 0) AS paid_amount,
+         GREATEST(0, p.opening_balance - COALESCE(p.opening_balance_paid, 0)) AS balance_amount,
          p.opening_balance_date AS due_date,
-         'pending' AS status,
+         CASE WHEN COALESCE(p.opening_balance_paid, 0) > 0 THEN 'partial' ELSE 'pending' END AS status,
          p.created_at,
          'OPENING-BAL' AS invoice_number,
          p.name AS party_name,
@@ -199,6 +200,7 @@ reportsRouter.get(
        FROM parties p
        WHERE p.business_id = :businessId
          AND p.opening_balance > 0
+         AND GREATEST(0, p.opening_balance - COALESCE(p.opening_balance_paid, 0)) > 0
          AND (p.opening_balance_type = 'payable' OR (p.opening_balance_type IS NULL AND p.party_type = 'vendor'))
          ${req.user.branch_id && !isBusinessAdmin(req.user) ? "AND (p.branch_id = :userBranchId OR p.branch_id IS NULL)" : ""}`,
       scopeParams

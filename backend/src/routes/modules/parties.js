@@ -6,6 +6,7 @@ import {
   assertBranchAccess,
   businessScopeCondition,
   businessScopeParams,
+  dateValue,
   requirePermission
 } from "../../middleware/auth.js";
 
@@ -16,7 +17,37 @@ partiesRouter.get(
   asyncHandler(async (req, res) => {
     const { type, search = "" } = req.query;
     let sql = `
-      SELECT p.*
+      SELECT p.*,
+        (
+          CASE
+            WHEN COALESCE(p.opening_balance, 0) > COALESCE(p.opening_balance_paid, 0)
+             AND (p.opening_balance_type = 'receivable' OR (p.opening_balance_type IS NULL AND p.party_type IN ('customer', 'both')))
+            THEN GREATEST(0, COALESCE(p.opening_balance, 0) - COALESCE(p.opening_balance_paid, 0))
+            ELSE 0
+          END
+          + COALESCE((
+            SELECT SUM(so.balance_amount)
+            FROM sale_orders so
+            WHERE so.customer_id = p.id
+              AND COALESCE(so.is_deleted, 0) = 0
+              AND so.balance_amount > 0
+          ), 0)
+        ) AS receivable_due,
+        (
+          CASE
+            WHEN COALESCE(p.opening_balance, 0) > COALESCE(p.opening_balance_paid, 0)
+             AND (p.opening_balance_type = 'payable' OR (p.opening_balance_type IS NULL AND p.party_type = 'vendor'))
+            THEN GREATEST(0, COALESCE(p.opening_balance, 0) - COALESCE(p.opening_balance_paid, 0))
+            ELSE 0
+          END
+          + COALESCE((
+            SELECT SUM(po.balance_amount)
+            FROM purchase_orders po
+            WHERE po.vendor_id = p.id
+              AND COALESCE(po.is_deleted, 0) = 0
+              AND po.balance_amount > 0
+          ), 0)
+        ) AS payable_due
       FROM parties p
       LEFT JOIN branches b ON b.id = p.branch_id
       WHERE p.business_id = :businessId
@@ -253,10 +284,13 @@ partiesRouter.get(
     const obType = party.opening_balance_type || (party.party_type === "vendor" ? "payable" : "receivable");
 
     if (obTotal > 0) {
+      const obDateStr = dateValue(party.opening_balance_date || party.created_at) || "";
       entries.push({
         id: `ob-${party.id}`,
-        date: party.opening_balance_date ? String(party.opening_balance_date).slice(0, 10) : String(party.created_at).slice(0, 10),
-        rawDate: new Date(party.opening_balance_date || party.created_at).getTime(),
+        sortRank: 0,
+        numId: party.id,
+        date: obDateStr,
+        rawDate: new Date(obDateStr || party.created_at).getTime(),
         type: "opening_balance",
         referenceNumber: "Opening Balance",
         description: `Opening Balance (${obType === "payable" ? "Payable" : "Receivable"})`,
@@ -273,15 +307,19 @@ partiesRouter.get(
       `SELECT so.id, so.invoice_number, so.sale_date, so.total_amount, so.paid_amount, so.balance_amount, so.payment_method, so.created_at
        FROM sale_orders so
        WHERE so.customer_id = :id
+         AND COALESCE(so.is_deleted, 0) = 0
        ORDER BY so.sale_date ASC, so.id ASC`,
       { id: partyId }
     );
     for (const s of sales) {
+      const sDateStr = dateValue(s.sale_date || s.created_at) || "";
       entries.push({
         id: `sale-${s.id}`,
+        sortRank: 1,
+        numId: s.id,
         saleId: s.id,
-        date: s.sale_date ? String(s.sale_date).slice(0, 10) : "",
-        rawDate: new Date(s.sale_date || s.created_at).getTime(),
+        date: sDateStr,
+        rawDate: new Date(sDateStr || s.created_at).getTime(),
         type: "sale",
         referenceNumber: s.invoice_number || `Sale #${s.id}`,
         description: `Sale Invoice #${s.invoice_number || s.id}`,
@@ -302,15 +340,19 @@ partiesRouter.get(
       `SELECT po.id, po.invoice_number, po.purchase_date, po.total_amount, po.paid_amount, po.balance_amount, po.created_at
        FROM purchase_orders po
        WHERE po.vendor_id = :id
+         AND COALESCE(po.is_deleted, 0) = 0
        ORDER BY po.purchase_date ASC, po.id ASC`,
       { id: partyId }
     );
     for (const p of purchases) {
+      const pDateStr = dateValue(p.purchase_date || p.created_at) || "";
       entries.push({
         id: `purchase-${p.id}`,
+        sortRank: 1,
+        numId: p.id,
         purchaseId: p.id,
-        date: p.purchase_date ? String(p.purchase_date).slice(0, 10) : "",
-        rawDate: new Date(p.purchase_date || p.created_at).getTime(),
+        date: pDateStr,
+        rawDate: new Date(pDateStr || p.created_at).getTime(),
         type: "purchase",
         referenceNumber: p.invoice_number || `Purchase #${p.id}`,
         description: `Purchase Bill #${p.invoice_number || p.id}`,
@@ -328,12 +370,17 @@ partiesRouter.get(
 
     // 4. Payments Recorded (Full Amount ONE entry with allocations)
     const payments = await query(
-      `SELECT p.id, p.payment_number, p.direction, p.amount, p.applied_amount, p.advance_amount,
+      `SELECT p.id, p.payment_number, p.reference_type, p.reference_id, p.direction,
+              p.amount, p.applied_amount, p.advance_amount,
               p.payment_date, p.payment_method, p.account, p.notes, p.created_at,
               u.full_name AS created_by_name
        FROM payments p
        LEFT JOIN users u ON u.id = p.created_by
+       LEFT JOIN sale_orders so_ref ON p.reference_type = 'sale' AND p.reference_id = so_ref.id
+       LEFT JOIN purchase_orders po_ref ON p.reference_type = 'purchase' AND p.reference_id = po_ref.id
        WHERE p.party_id = :id
+         AND (p.reference_type != 'sale' OR COALESCE(so_ref.is_deleted, 0) = 0)
+         AND (p.reference_type != 'purchase' OR COALESCE(po_ref.is_deleted, 0) = 0)
        ORDER BY p.payment_date ASC, p.id ASC`,
       { id: partyId }
     );
@@ -349,12 +396,17 @@ partiesRouter.get(
 
       const isReceived = pay.direction === "in";
       const fullAmount = Number(pay.amount || 0);
+      const payDateStr = dateValue(pay.payment_date || pay.created_at) || "";
 
       entries.push({
         id: `payment-${pay.id}`,
+        sortRank: 2,
+        numId: pay.id,
         paymentId: pay.id,
-        date: pay.payment_date ? String(pay.payment_date).slice(0, 10) : "",
-        rawDate: new Date(pay.payment_date || pay.created_at).getTime(),
+        paymentNumber: pay.payment_number || null,
+        referenceType: pay.reference_type,
+        date: payDateStr,
+        rawDate: new Date(payDateStr || pay.created_at).getTime(),
         type: isReceived ? "payment_received" : "payment_made",
         direction: pay.direction,
         referenceNumber: pay.payment_number || `PAY-${pay.id}`,
@@ -378,10 +430,11 @@ partiesRouter.get(
       });
     }
 
-    // Sort entries chronologically: rawDate ASC, then by id
+    // Sort entries chronologically: date ASC, then opening balance -> sales/purchases -> payments, then id
     entries.sort((a, b) => {
-      if (a.rawDate !== b.rawDate) return a.rawDate - b.rawDate;
-      return a.id.localeCompare(b.id);
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      if (a.sortRank !== b.sortRank) return a.sortRank - b.sortRank;
+      return (a.numId || 0) - (b.numId || 0);
     });
 
     // Compute running balance based on party perspective

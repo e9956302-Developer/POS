@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { api } from "../api.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import { SearchableSelect } from "./SearchableSelect.jsx";
@@ -17,6 +17,10 @@ const PAYMENT_METHODS = [
   { id: "cheque", label: "Cheque", icon: "📑" }
 ];
 
+function round2(val) {
+  return Math.round((Number(val) || 0) * 100) / 100;
+}
+
 export function PartyPaymentModal({
   isOpen,
   onClose,
@@ -27,14 +31,16 @@ export function PartyPaymentModal({
   initialTransaction = null, // { referenceType: "sale"|"purchase", referenceId, transactionNumber, balanceDue }
   onPaymentSuccess
 }) {
-  const { t, language } = useLanguage();
+  const { language } = useLanguage();
   const isUrdu = language === "ur";
 
   // Form State
   const [selectedPartyId, setSelectedPartyId] = useState(preselectedPartyId ? String(preselectedPartyId) : "");
   const [direction, setDirection] = useState(initialDirection || "in");
   const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [amountInput, setAmountInput] = useState("");
+  const [amountInput, setAmountInput] = useState(() =>
+    initialTransaction?.balanceDue ? String(initialTransaction.balanceDue) : ""
+  );
   const [account, setAccount] = useState("cash");
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [notes, setNotes] = useState("");
@@ -45,30 +51,66 @@ export function PartyPaymentModal({
   const [partyInfo, setPartyInfo] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [amountError, setAmountError] = useState("");
   const [rowErrors, setRowErrors] = useState({});
 
-  // Auto-detect direction from party or preselection
-  useEffect(() => {
-    if (preselectedPartyId) {
-      setSelectedPartyId(String(preselectedPartyId));
-    }
-  }, [preselectedPartyId]);
+  const initialTxAppliedRef = useRef(false);
 
+  // Sync / reset props when modal opens or closes
   useEffect(() => {
-    if (initialDirection) {
-      setDirection(initialDirection);
+    if (!isOpen) {
+      initialTxAppliedRef.current = false;
+      setAmountInput("");
+      setNotes("");
+      setAccount("cash");
+      setPaymentMethod("cash");
+      setPaymentDate(new Date().toISOString().slice(0, 10));
+      setSubmitError("");
+      setAmountError("");
+      setRowErrors({});
+      setOpenTransactions([]);
+      return;
     }
-  }, [initialDirection]);
-
-  // Set initial amount if opening for a specific transaction
-  useEffect(() => {
-    if (initialTransaction && initialTransaction.balanceDue && !amountInput) {
+    setSelectedPartyId(preselectedPartyId ? String(preselectedPartyId) : "");
+    setDirection(initialDirection || "in");
+    if (initialTransaction && initialTransaction.balanceDue) {
       setAmountInput(String(initialTransaction.balanceDue));
+    } else {
+      setAmountInput("");
     }
-  }, [initialTransaction]);
+  }, [isOpen, preselectedPartyId, initialDirection, initialTransaction]);
+
+  // Pure FIFO Calculation Algorithm:
+  // Fills untouched rows in row order with whatever remains after manual rows
+  const applyFIFO = useCallback((targetAmount, currentRows) => {
+    const parsedTarget = Number(targetAmount);
+    const totalPayment = !isNaN(parsedTarget) && parsedTarget > 0 ? round2(parsedTarget) : 0;
+
+    let manualSum = 0;
+    for (const r of currentRows) {
+      if (r.isManual) {
+        manualSum = round2(manualSum + Math.max(0, Number(r.appliedAmount || 0)));
+      }
+    }
+
+    let remainingForUntouched = round2(Math.max(0, totalPayment - manualSum));
+
+    return currentRows.map((row) => {
+      if (row.isManual) {
+        return row; // Never override user-edited rows
+      }
+      const alloc = round2(Math.min(Number(row.balanceDue || 0), remainingForUntouched));
+      remainingForUntouched = round2(Math.max(0, remainingForUntouched - alloc));
+      return {
+        ...row,
+        appliedAmount: alloc,
+        appliedText: String(alloc)
+      };
+    });
+  }, []);
 
   // Fetch open transactions when party or direction changes
-  const fetchOpenTransactions = useCallback(async (pId, dir) => {
+  const fetchOpenTransactions = useCallback(async (pId, dir, seedAmount, targetTx) => {
     if (!pId) {
       setOpenTransactions([]);
       setPartyInfo(null);
@@ -80,94 +122,112 @@ export function PartyPaymentModal({
     try {
       const res = await api.partyOpenTransactions(pId, `?direction=${dir}`);
       setPartyInfo(res.party || null);
-      
-      const txs = (res.openTransactions || []).map((tx) => ({
+
+      const rawRows = (res.openTransactions || []).map((tx) => ({
         ...tx,
         appliedAmount: 0,
+        appliedText: "0",
         isManual: false
       }));
 
-      setOpenTransactions(txs);
+      // If opened from a specific transaction (Record Payment on a sale/purchase),
+      // make sure that transaction is ready and receives its balance if there are older open rows ahead of it.
+      let preparedRows = rawRows;
+      if (targetTx && targetTx.referenceType && targetTx.referenceId != null && !initialTxAppliedRef.current) {
+        const matchIdx = rawRows.findIndex(
+          (r) => r.referenceType === targetTx.referenceType && Number(r.referenceId) === Number(targetTx.referenceId)
+        );
+        if (matchIdx > 0) {
+          const targetRow = rawRows[matchIdx];
+          const targetAmt = round2(Math.min(Number(targetRow.balanceDue || 0), Number(seedAmount || targetRow.balanceDue || 0)));
+          preparedRows = rawRows.map((r, idx) =>
+            idx === matchIdx
+              ? { ...r, appliedAmount: targetAmt, appliedText: String(targetAmt), isManual: true }
+              : r
+          );
+        }
+        initialTxAppliedRef.current = true;
+      }
+
+      const effectiveSeed = Number(seedAmount);
+      if (!isNaN(effectiveSeed) && effectiveSeed > 0) {
+        setOpenTransactions(applyFIFO(effectiveSeed, preparedRows));
+      } else {
+        setOpenTransactions(preparedRows);
+      }
     } catch (err) {
       setSubmitError(err.message || "Failed to load open transactions for party");
       setOpenTransactions([]);
     } finally {
       setLoadingOpenTx(false);
     }
-  }, []);
+  }, [applyFIFO]);
 
   useEffect(() => {
     if (isOpen && selectedPartyId) {
-      fetchOpenTransactions(selectedPartyId, direction);
+      const seedAmt = amountInput || (initialTransaction?.balanceDue ? String(initialTransaction.balanceDue) : "");
+      fetchOpenTransactions(selectedPartyId, direction, seedAmt, initialTransaction);
     }
-  }, [isOpen, selectedPartyId, direction, fetchOpenTransactions]);
+  }, [isOpen, selectedPartyId, direction, fetchOpenTransactions]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // FIFO Calculation Algorithm:
-  // Fills untouched rows in row order with whatever remains after manual rows
-  const applyFIFO = useCallback((targetAmount, currentRows) => {
-    const totalPayment = Math.max(0, Number(targetAmount) || 0);
-
-    // Sum all manually set rows
-    let manualSum = 0;
-    for (const r of currentRows) {
-      if (r.isManual) {
-        manualSum += Number(r.appliedAmount || 0);
-      }
-    }
-
-    let remainingForUntouched = Math.max(0, totalPayment - manualSum);
-
-    return currentRows.map((row) => {
-      if (row.isManual) {
-        return row; // Keep exact user-typed value
-      }
-      const alloc = Math.min(Number(row.balanceDue || 0), remainingForUntouched);
-      remainingForUntouched = Math.max(0, remainingForUntouched - alloc);
-      return {
-        ...row,
-        appliedAmount: alloc
-      };
-    });
-  }, []);
-
-  // When Amount field changes, re-run FIFO on untouched rows
+  // When Amount field changes, validate and re-run FIFO on untouched rows
   const handleAmountChange = (e) => {
     const val = e.target.value;
     setAmountInput(val);
     setSubmitError("");
 
-    setOpenTransactions((prevRows) => {
-      return applyFIFO(val, prevRows);
-    });
+    if (val === "") {
+      setAmountError("");
+      setOpenTransactions((prevRows) => applyFIFO(0, prevRows));
+      return;
+    }
+
+    const parsed = Number(val);
+    if (isNaN(parsed)) {
+      setAmountError("Enter a valid payment amount.");
+      return;
+    }
+    if (parsed < 0) {
+      setAmountError("Negative amounts are not allowed.");
+      setOpenTransactions((prevRows) => applyFIFO(0, prevRows));
+      return;
+    }
+
+    setAmountError("");
+    setOpenTransactions((prevRows) => applyFIFO(parsed, prevRows));
   };
 
   // When a staff member manually edits an Apply field
   const handleRowApplyChange = (rowId, inputVal) => {
     setSubmitError("");
-    const numericVal = inputVal === "" ? 0 : parseFloat(inputVal);
-    const safeVal = isNaN(numericVal) ? 0 : Math.max(0, numericVal);
+    const trimmed = String(inputVal ?? "").trim();
+    const numericVal = trimmed === "" ? 0 : Number(trimmed);
 
-    setOpenTransactions((prevRows) =>
-      prevRows.map((r) => {
-        if (r.id === rowId) {
-          return {
-            ...r,
-            appliedAmount: safeVal,
-            isManual: true // Mark as manually set
-          };
-        }
-        return r;
-      })
-    );
+    setOpenTransactions((prevRows) => {
+      const nextRows = prevRows.map((r) => {
+        if (r.id !== rowId) return r;
 
-    // Check inline validation for this row
-    setOpenTransactions((rows) => {
-      const targetRow = rows.find((r) => r.id === rowId);
-      if (targetRow) {
-        if (safeVal > targetRow.balanceDue) {
+        if (isNaN(numericVal)) {
           setRowErrors((prev) => ({
             ...prev,
-            [rowId]: `${targetRow.transactionNumber} — applied amount cannot be more than its balance of ${targetRow.balanceDue.toLocaleString()}`
+            [rowId]: `${r.transactionNumber} — enter a valid non-negative amount`
+          }));
+          return { ...r, appliedText: inputVal, appliedAmount: 0, isManual: true };
+        }
+
+        if (numericVal < 0) {
+          setRowErrors((prev) => ({
+            ...prev,
+            [rowId]: `${r.transactionNumber} — negative amounts are not allowed`
+          }));
+          return { ...r, appliedText: inputVal, appliedAmount: round2(numericVal), isManual: true };
+        }
+
+        const safeRounded = round2(numericVal);
+        if (safeRounded > round2(r.balanceDue)) {
+          setRowErrors((prev) => ({
+            ...prev,
+            [rowId]: `${r.transactionNumber} — applied amount cannot be more than its balance of ${Number(r.balanceDue).toLocaleString()}`
           }));
         } else {
           setRowErrors((prev) => {
@@ -176,8 +236,15 @@ export function PartyPaymentModal({
             return next;
           });
         }
-      }
-      return rows;
+
+        return {
+          ...r,
+          appliedAmount: safeRounded,
+          appliedText: inputVal,
+          isManual: true
+        };
+      });
+      return nextRows;
     });
   };
 
@@ -187,24 +254,30 @@ export function PartyPaymentModal({
     setSubmitError("");
     setOpenTransactions((prevRows) => {
       const cleared = prevRows.map((r) => ({ ...r, isManual: false }));
-      return applyFIFO(amountInput, cleared);
+      return applyFIFO(amountError ? 0 : amountInput, cleared);
     });
   };
 
   // Calculations for Totals Area
-  const paymentAmountNum = Math.max(0, Number(amountInput) || 0);
+  const rawPaymentNum = Number(amountInput);
+  const paymentAmountNum = !isNaN(rawPaymentNum) && rawPaymentNum > 0 ? round2(rawPaymentNum) : 0;
+
   const totalApplied = useMemo(() => {
-    return openTransactions.reduce((sum, r) => sum + Number(r.appliedAmount || 0), 0);
+    return round2(openTransactions.reduce((sum, r) => sum + Number(r.appliedAmount || 0), 0));
   }, [openTransactions]);
 
-  const unappliedAmount = Math.max(0, paymentAmountNum - totalApplied);
+  const unappliedAmount = round2(Math.max(0, paymentAmountNum - totalApplied));
+  const exceedsPaymentAmount = paymentAmountNum > 0 && totalApplied > paymentAmountNum;
+  const hasNegativeApply = openTransactions.some((r) => Number(r.appliedAmount || 0) < 0);
+  const hasRowErrors = Object.keys(rowErrors).length > 0;
+
   const appliedCount = useMemo(() => {
     return openTransactions.filter((r) => Number(r.appliedAmount || 0) > 0).length;
   }, [openTransactions]);
 
   // Plain words confirmation summary
   const confirmationText = useMemo(() => {
-    if (paymentAmountNum <= 0) return "";
+    if (paymentAmountNum <= 0 || amountError || exceedsPaymentAmount || hasNegativeApply || hasRowErrors) return "";
     const isCustomer = direction === "in";
     const verb = isCustomer ? (isUrdu ? "وصول ہوگی" : "will be received") : (isUrdu ? "ادا ہوگی" : "will be paid");
     const formattedAmount = paymentAmountNum.toLocaleString();
@@ -212,13 +285,13 @@ export function PartyPaymentModal({
     const formattedAdvance = unappliedAmount.toLocaleString();
 
     if (unappliedAmount > 0 && appliedCount > 0) {
-      return `PKR ${formattedAmount} ${verb}: PKR ${formattedApplied} applied to ${appliedCount} transaction${appliedCount > 1 ? "s" : ""}, PKR ${formattedAdvance} kept as advance.`;
+      return `${formattedAmount} ${verb}: ${formattedApplied} applied to ${appliedCount} transaction${appliedCount > 1 ? "s" : ""}, ${formattedAdvance} kept as advance.`;
     }
     if (unappliedAmount > 0 && appliedCount === 0) {
-      return `PKR ${formattedAmount} ${verb} and kept as advance on-account balance.`;
+      return `${formattedAmount} ${verb} and kept as advance on-account balance.`;
     }
-    return `PKR ${formattedAmount} ${verb} and fully applied to ${appliedCount} transaction${appliedCount > 1 ? "s" : ""}.`;
-  }, [paymentAmountNum, totalApplied, unappliedAmount, appliedCount, direction, isUrdu]);
+    return `${formattedAmount} ${verb} and fully applied to ${appliedCount} transaction${appliedCount > 1 ? "s" : ""}.`;
+  }, [paymentAmountNum, totalApplied, unappliedAmount, appliedCount, direction, isUrdu, amountError, exceedsPaymentAmount, hasNegativeApply, hasRowErrors]);
 
   // Form submission
   const handleSavePayment = async (e) => {
@@ -229,8 +302,20 @@ export function PartyPaymentModal({
       setSubmitError("Please select a party.");
       return;
     }
+    if (amountError || rawPaymentNum < 0) {
+      setSubmitError(amountError || "Negative amounts are not allowed.");
+      return;
+    }
     if (paymentAmountNum <= 0) {
       setSubmitError("Payment Amount must be greater than zero.");
+      return;
+    }
+    if (!paymentDate) {
+      setSubmitError("Payment Date is required.");
+      return;
+    }
+    if (hasNegativeApply) {
+      setSubmitError("Negative applied amounts are not allowed.");
       return;
     }
     if (totalApplied > paymentAmountNum) {
@@ -238,12 +323,22 @@ export function PartyPaymentModal({
       return;
     }
 
-    // Check per-row limits
     for (const r of openTransactions) {
-      if (Number(r.appliedAmount || 0) > Number(r.balanceDue || 0)) {
-        setSubmitError(`${r.transactionNumber} — applied amount cannot be more than its balance of ${r.balanceDue.toLocaleString()}`);
+      const val = Number(r.appliedAmount || 0);
+      if (val < 0) {
+        setSubmitError(`${r.transactionNumber} — negative amounts are not allowed`);
         return;
       }
+      if (round2(val) > round2(r.balanceDue || 0)) {
+        setSubmitError(`${r.transactionNumber} — applied amount cannot be more than its balance of ${Number(r.balanceDue).toLocaleString()}`);
+        return;
+      }
+    }
+
+    if (hasRowErrors) {
+      const firstErr = Object.values(rowErrors)[0];
+      setSubmitError(firstErr || "Please fix allocation errors before saving.");
+      return;
     }
 
     const allocationsPayload = openTransactions
@@ -252,7 +347,7 @@ export function PartyPaymentModal({
         referenceType: r.referenceType,
         referenceId: r.referenceId,
         referenceNumber: r.transactionNumber,
-        appliedAmount: Number(r.appliedAmount)
+        appliedAmount: round2(r.appliedAmount)
       }));
 
     setIsSubmitting(true);
@@ -293,31 +388,31 @@ export function PartyPaymentModal({
     ? (isUrdu ? "رقم وصول کریں (کسٹمر)" : "Receive Payment (Customer)")
     : (isUrdu ? "رقم ادا کریں (سپلائر)" : "Make Payment (Supplier)");
 
+  const saveBlocked =
+    isSubmitting ||
+    !selectedPartyId ||
+    paymentAmountNum <= 0 ||
+    Boolean(amountError) ||
+    exceedsPaymentAmount ||
+    hasNegativeApply ||
+    hasRowErrors;
+
   return (
     <div className="modal-backdrop" onClick={onClose} style={{ zIndex: 1100 }}>
       <div
         className="modal-dialog party-payment-modal"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          width: "clamp(320px, 92vw, 920px)",
-          maxWidth: "920px",
-          maxHeight: "92vh",
-          display: "flex",
-          flexDirection: "column",
-          borderRadius: "14px",
-          overflow: "hidden"
-        }}
       >
         {/* Header */}
         <div className="modal-header" style={{ padding: "0.85rem 1.25rem", borderBottom: "1px solid var(--border)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
             <span style={{ fontSize: "1.35rem" }}>{isCustomerPayment ? "📥" : "📤"}</span>
-            <div>
-              <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700 }}>{titleText}</h3>
+            <div style={{ minWidth: 0 }}>
+              <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700 }}>{titleText}</h3>
               <span className="muted small">
                 {isCustomerPayment
-                  ? "Record incoming payments against credit sales with FIFO allocation"
-                  : "Record outgoing payments against credit purchases with FIFO allocation"}
+                  ? "Record incoming payment against credit sales with FIFO allocation"
+                  : "Record outgoing payment against credit purchases with FIFO allocation"}
               </span>
             </div>
           </div>
@@ -330,43 +425,46 @@ export function PartyPaymentModal({
         <div
           className="modal-body"
           style={{
-            padding: "1.1rem 1.25rem",
+            padding: "1rem 1.25rem",
             overflowY: "auto",
             display: "flex",
             flexDirection: "column",
-            gap: "1rem"
+            gap: "0.9rem"
           }}
         >
           {submitError && (
-            <div className="alert danger" style={{ padding: "0.6rem 0.85rem", fontSize: "0.85rem", margin: 0 }}>
+            <div className="alert danger" role="alert" style={{ padding: "0.6rem 0.85rem", fontSize: "0.85rem", margin: 0 }}>
               ⚠️ {submitError}
             </div>
           )}
 
-          {/* Section 1: Top Fields */}
+          {/* Section 1: Top Fields in Exact Order (Party, Date, Amount, Account, Payment Method, Notes) */}
           <div
             className="payment-top-fields"
             style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(clamp(11rem, 28%, 15rem), 1fr))",
-              gap: "0.75rem",
               background: "var(--surface-sunken, rgba(0,0,0,0.06))",
               padding: "0.85rem",
-              borderRadius: "10px",
+              borderRadius: "0.625rem",
               border: "1px solid var(--border)"
             }}
           >
             {/* 1. Party */}
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
-                {isCustomerPayment ? "Customer Profile" : "Supplier Profile"} *
+                {isCustomerPayment ? "Party (Customer)" : "Party (Supplier)"} *
               </label>
               <SearchableSelect
+                name="partyId"
                 options={partyOptions}
                 value={selectedPartyId}
-                onChange={(val) => {
-                  setSelectedPartyId(val);
-                  const p = parties.find((item) => String(item.id) === String(val));
+                onChange={(e) => {
+                  const val = e && typeof e === "object" && e.target ? e.target.value : e;
+                  const nextId = val ? String(val) : "";
+                  setSelectedPartyId(nextId);
+                  setSubmitError("");
+                  setRowErrors({});
+                  initialTxAppliedRef.current = false;
+                  const p = parties.find((item) => String(item.id) === nextId);
                   if (p && !initialDirection) {
                     setDirection(p.party_type === "vendor" ? "out" : "in");
                   }
@@ -376,26 +474,28 @@ export function PartyPaymentModal({
             </div>
 
             {/* 2. Date */}
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
-                Payment Date *
+                Date *
               </label>
               <input
                 type="date"
+                name="paymentDate"
                 required
                 value={paymentDate}
                 onChange={(e) => setPaymentDate(e.target.value)}
-                style={{ width: "100%", padding: "0.4rem 0.6rem", fontSize: "0.88rem", borderRadius: "8px", border: "1px solid var(--border)" }}
+                style={{ width: "100%", padding: "0.4rem 0.6rem", fontSize: "0.88rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
               />
             </div>
 
             {/* 3. Amount */}
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
-                Payment Amount (PKR) *
+                Amount (PKR) *
               </label>
               <input
                 type="number"
+                name="amount"
                 min="0.01"
                 step="any"
                 required
@@ -407,25 +507,32 @@ export function PartyPaymentModal({
                   padding: "0.4rem 0.6rem",
                   fontSize: "0.95rem",
                   fontWeight: 700,
-                  borderRadius: "8px",
-                  border: "1px solid var(--border)",
-                  color: "var(--primary)"
+                  borderRadius: "0.5rem",
+                  border: amountError ? "1px solid var(--danger)" : "1px solid var(--border)",
+                  color: "var(--primary)",
+                  boxSizing: "border-box"
                 }}
               />
+              {amountError && (
+                <div role="alert" style={{ color: "var(--danger)", fontSize: "0.75rem", marginTop: "0.2rem" }}>
+                  {amountError}
+                </div>
+              )}
             </div>
 
             {/* 4. Account (Received In / Paid From) */}
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
-                {isCustomerPayment ? "Received In (Account) *" : "Paid From (Account) *"}
+                {isCustomerPayment ? "Received In" : "Paid From"} *
               </label>
               <select
+                name="account"
                 value={account}
                 onChange={(e) => {
                   setAccount(e.target.value);
                   setPaymentMethod(e.target.value);
                 }}
-                style={{ width: "100%", padding: "0.45rem 0.6rem", fontSize: "0.88rem", borderRadius: "8px", border: "1px solid var(--border)" }}
+                style={{ width: "100%", padding: "0.45rem 0.6rem", fontSize: "0.88rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
               >
                 {ACCOUNT_OPTIONS.map((acc) => (
                   <option key={acc.id} value={acc.id}>
@@ -436,14 +543,15 @@ export function PartyPaymentModal({
             </div>
 
             {/* 5. Payment Method */}
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
                 Payment Method
               </label>
               <select
+                name="paymentMethod"
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
-                style={{ width: "100%", padding: "0.45rem 0.6rem", fontSize: "0.88rem", borderRadius: "8px", border: "1px solid var(--border)" }}
+                style={{ width: "100%", padding: "0.45rem 0.6rem", fontSize: "0.88rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
               >
                 {PAYMENT_METHODS.map((pm) => (
                   <option key={pm.id} value={pm.id}>
@@ -454,28 +562,29 @@ export function PartyPaymentModal({
             </div>
 
             {/* 6. Notes */}
-            <div style={{ gridColumn: "1 / -1" }}>
+            <div style={{ gridColumn: "1 / -1", minWidth: 0 }}>
               <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
-                Notes / Reference Memo (Optional)
+                Notes (Optional)
               </label>
               <input
                 type="text"
+                name="notes"
                 placeholder="Bank cheque #, online receipt ID, transfer details..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                style={{ width: "100%", padding: "0.4rem 0.6rem", fontSize: "0.85rem", borderRadius: "8px", border: "1px solid var(--border)" }}
+                style={{ width: "100%", padding: "0.4rem 0.6rem", fontSize: "0.85rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
               />
             </div>
           </div>
 
-          {/* Section 2: Allocation Table Header & Action */}
+          {/* Section 2: Allocation Table Header & Reset to FIFO */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
             <div>
-              <strong style={{ fontSize: "0.95rem" }}>Open Dues & Allocation (FIFO)</strong>
+              <strong style={{ fontSize: "0.95rem" }}>Open Transactions & FIFO Allocation</strong>
               <div className="muted small">
                 {openTransactions.length === 0
                   ? "No unpaid transactions with balance due found for this party."
-                  : "Amounts auto-allocated oldest-first. You can freely edit any row."}
+                  : "Suggested oldest-first (FIFO). Edit any Apply cell freely; untouched rows adjust automatically."}
               </div>
             </div>
             {openTransactions.length > 0 && (
@@ -497,9 +606,8 @@ export function PartyPaymentModal({
             style={{
               margin: 0,
               maxHeight: "clamp(12rem, 32vh, 22rem)",
-              overflowY: "auto",
               border: "1px solid var(--border)",
-              borderRadius: "8px"
+              borderRadius: "0.5rem"
             }}
           >
             {loadingOpenTx ? (
@@ -508,38 +616,48 @@ export function PartyPaymentModal({
               </div>
             ) : openTransactions.length === 0 ? (
               <div style={{ padding: "2rem", textAlign: "center", color: "var(--text-muted)" }}>
-                {selectedPartyId ? "No open dues found. Any recorded amount will be kept as advance." : "Select a party to view open credit transactions."}
+                {selectedPartyId
+                  ? "No open dues found. Any recorded amount will be kept as advance on account."
+                  : "Select a party to view open credit transactions."}
               </div>
             ) : (
-              <table className="data-table" style={{ width: "100%", margin: 0, fontSize: "0.84rem" }}>
+              <table className="data-table payment-allocations-table">
                 <thead>
                   <tr style={{ background: "var(--surface)", position: "sticky", top: 0, zIndex: 2 }}>
-                    <th style={{ textAlign: "left", width: "28%" }}>Transaction</th>
-                    <th style={{ textAlign: "center", width: "16%" }}>Date</th>
-                    <th style={{ textAlign: "right", width: "16%" }}>Total</th>
-                    <th style={{ textAlign: "right", width: "16%" }}>Already Paid</th>
-                    <th style={{ textAlign: "right", width: "16%" }}>Balance Due</th>
-                    <th style={{ textAlign: "right", width: "20%" }}>Apply (PKR)</th>
+                    <th className="col-tx" style={{ textAlign: "left" }}>Transaction</th>
+                    <th className="col-date" style={{ textAlign: "center" }}>Date</th>
+                    <th className="col-total" style={{ textAlign: "right" }}>Total Amount</th>
+                    <th className="col-paid" style={{ textAlign: "right" }}>Already Paid</th>
+                    <th className="col-due" style={{ textAlign: "right" }}>Balance Due</th>
+                    <th className="col-apply" style={{ textAlign: "right" }}>Apply</th>
                   </tr>
                 </thead>
                 <tbody>
                   {openTransactions.map((row) => {
                     const hasError = Boolean(rowErrors[row.id]);
                     const isAllocated = Number(row.appliedAmount || 0) > 0;
+                    const isInitialSelected =
+                      initialTransaction &&
+                      initialTransaction.referenceType === row.referenceType &&
+                      Number(initialTransaction.referenceId) === Number(row.referenceId);
+
                     return (
                       <tr
                         key={row.id}
+                        data-tx-id={row.id}
                         style={{
-                          background: row.isManual
-                            ? "rgba(56, 189, 248, 0.05)"
+                          background: hasError
+                            ? "rgba(239, 68, 68, 0.06)"
+                            : row.isManual
+                            ? "rgba(56, 189, 248, 0.06)"
                             : isAllocated
-                            ? "rgba(16, 185, 129, 0.04)"
+                            ? "rgba(16, 185, 129, 0.05)"
                             : "transparent"
                         }}
                       >
                         {/* Transaction Column */}
-                        <td>
-                          <div style={{ fontWeight: 600 }}>
+                        <td className="col-tx">
+                          <div className="tx-title">
                             {row.type === "opening_balance" ? (
                               <span style={{ color: "#f59e0b" }}>⭐ Opening Balance</span>
                             ) : (
@@ -553,51 +671,56 @@ export function PartyPaymentModal({
                               ? "Credit Sale"
                               : "Credit Purchase"}
                             {row.isManual && (
-                              <span style={{ marginLeft: "6px", color: "var(--primary)", fontWeight: 700 }}>
+                              <span style={{ marginLeft: "0.35rem", color: "var(--primary)", fontWeight: 700 }}>
                                 (Manual)
+                              </span>
+                            )}
+                            {isInitialSelected && !row.isManual && (
+                              <span style={{ marginLeft: "0.35rem", color: "var(--primary)", fontWeight: 700 }}>
+                                (Selected)
                               </span>
                             )}
                           </div>
                           {hasError && (
-                            <div style={{ color: "var(--danger)", fontSize: "0.72rem", marginTop: "2px" }}>
+                            <div role="alert" style={{ color: "var(--danger)", fontSize: "0.74rem", marginTop: "0.2rem", fontWeight: 600 }}>
                               {rowErrors[row.id]}
                             </div>
                           )}
                         </td>
 
                         {/* Date Column */}
-                        <td style={{ textAlign: "center" }}>{row.date || "—"}</td>
+                        <td className="col-date" style={{ textAlign: "center" }}>{row.date || "—"}</td>
 
                         {/* Total Amount */}
-                        <td style={{ textAlign: "right" }}>PKR {Number(row.totalAmount || 0).toLocaleString()}</td>
+                        <td className="col-total" style={{ textAlign: "right" }}>
+                          PKR {Number(row.totalAmount || 0).toLocaleString()}
+                        </td>
 
                         {/* Already Paid */}
-                        <td style={{ textAlign: "right", color: "var(--text-muted)" }}>
+                        <td className="col-paid" style={{ textAlign: "right", color: "var(--text-muted)" }}>
                           PKR {Number(row.alreadyPaid || 0).toLocaleString()}
                         </td>
 
                         {/* Balance Due */}
-                        <td style={{ textAlign: "right", fontWeight: 700, color: "var(--danger)" }}>
+                        <td className="col-due" style={{ textAlign: "right", fontWeight: 700, color: "var(--danger)" }}>
                           PKR {Number(row.balanceDue || 0).toLocaleString()}
                         </td>
 
                         {/* Apply Input */}
-                        <td style={{ textAlign: "right" }}>
+                        <td className="col-apply" style={{ textAlign: "right" }}>
                           <input
                             type="number"
+                            className="apply-input"
+                            aria-label={`Apply for ${row.transactionNumber}`}
                             min="0"
                             max={row.balanceDue}
                             step="any"
-                            value={row.appliedAmount === 0 ? "0" : row.appliedAmount}
+                            value={row.appliedText !== undefined ? row.appliedText : String(row.appliedAmount ?? 0)}
+                            onFocus={(e) => e.target.select()}
                             onChange={(e) => handleRowApplyChange(row.id, e.target.value)}
-                            title={`Apply amount up to ${row.balanceDue.toLocaleString()}`}
+                            title={`Apply amount up to ${Number(row.balanceDue).toLocaleString()}`}
                             style={{
-                              width: "clamp(5.5rem, 90%, 7.5rem)",
-                              padding: "0.25rem 0.45rem",
-                              fontSize: "0.85rem",
-                              fontWeight: 700,
-                              textAlign: "right",
-                              borderRadius: "6px",
+                              borderRadius: "0.375rem",
                               border: hasError ? "1px solid var(--danger)" : "1px solid var(--border)",
                               background: row.isManual ? "var(--surface)" : undefined
                             }}
@@ -617,10 +740,10 @@ export function PartyPaymentModal({
             style={{
               padding: "0.75rem 1rem",
               background: "var(--surface)",
-              border: "1px solid var(--border)",
-              borderRadius: "10px",
+              border: exceedsPaymentAmount ? "1px solid var(--danger)" : "1px solid var(--border)",
+              borderRadius: "0.625rem",
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(clamp(7.5rem, 28%, 12rem), 1fr))",
               gap: "0.75rem",
               textAlign: "center"
             }}
@@ -634,18 +757,25 @@ export function PartyPaymentModal({
 
             <div>
               <span className="muted small" style={{ display: "block" }}>Total Applied</span>
-              <strong style={{ fontSize: "1.05rem", color: "#10b981" }}>
+              <strong style={{ fontSize: "1.05rem", color: exceedsPaymentAmount ? "var(--danger)" : "#10b981" }}>
                 PKR {totalApplied.toLocaleString()}
               </strong>
             </div>
 
             <div>
-              <span className="muted small" style={{ display: "block" }}>Unapplied / Advance</span>
+              <span className="muted small" style={{ display: "block" }}>Unapplied Amount</span>
               <strong style={{ fontSize: "1.05rem", color: unappliedAmount > 0 ? "#f59e0b" : "var(--text-muted)" }}>
                 PKR {unappliedAmount.toLocaleString()}
               </strong>
             </div>
           </div>
+
+          {/* Live Validation Error when Total Applied exceeds Payment Amount */}
+          {exceedsPaymentAmount && (
+            <div className="alert danger" role="alert" style={{ padding: "0.55rem 0.85rem", fontSize: "0.84rem", margin: 0 }}>
+              ⚠️ Total Applied (PKR {totalApplied.toLocaleString()}) cannot exceed the Payment Amount (PKR {paymentAmountNum.toLocaleString()}).
+            </div>
+          )}
 
           {/* Section 5: Confirmation Banner in Plain Words */}
           {confirmationText && (
@@ -653,7 +783,7 @@ export function PartyPaymentModal({
               className="confirmation-summary-banner"
               style={{
                 padding: "0.6rem 0.85rem",
-                borderRadius: "8px",
+                borderRadius: "0.5rem",
                 background: "rgba(16, 185, 129, 0.08)",
                 border: "1px solid rgba(16, 185, 129, 0.3)",
                 fontSize: "0.85rem",
@@ -675,7 +805,8 @@ export function PartyPaymentModal({
             display: "flex",
             justifyContent: "flex-end",
             alignItems: "center",
-            gap: "0.75rem"
+            gap: "0.75rem",
+            flexWrap: "wrap"
           }}
         >
           <button type="button" className="ghost-btn" onClick={onClose} disabled={isSubmitting}>
@@ -685,17 +816,19 @@ export function PartyPaymentModal({
             type="button"
             className="primary-btn"
             onClick={handleSavePayment}
-            disabled={isSubmitting || paymentAmountNum <= 0 || totalApplied > paymentAmountNum}
+            disabled={saveBlocked}
             title={
-              totalApplied > paymentAmountNum
+              exceedsPaymentAmount
                 ? "Total applied exceeds payment amount"
+                : hasRowErrors || hasNegativeApply
+                ? "Fix allocation errors before saving"
                 : paymentAmountNum <= 0
                 ? "Enter payment amount"
                 : "Save payment and apply allocations"
             }
-            style={{ minWidth: "140px", fontWeight: 700 }}
+            style={{ minWidth: "8.75rem", fontWeight: 700 }}
           >
-            {isSubmitting ? "Saving..." : isCustomerPayment ? "💾 Save Receipt" : "💾 Save Payment"}
+            {isSubmitting ? "Saving..." : "💾 Save Payment"}
           </button>
         </div>
       </div>

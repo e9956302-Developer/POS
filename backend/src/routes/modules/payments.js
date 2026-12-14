@@ -1,16 +1,57 @@
 import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
-import { badRequest } from "../../utils/http.js";
+import { badRequest, todayString } from "../../utils/http.js";
 import { withTransaction, query } from "../../db/pool.js";
-import { assertBranchAccess, isBusinessAdmin, hasPermission } from "../../middleware/auth.js";
+import { assertBranchAccess, dateValue, isBusinessAdmin, hasPermission } from "../../middleware/auth.js";
 import { createAuditLog } from "../../services/audit.js";
 
 export const paymentsRouter = Router();
+
+function round2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function forbidden(message) {
+  const err = new Error(message);
+  err.status = 403;
+  return err;
+}
+
+async function generatePaymentNumber(connection, direction, paymentDate) {
+  const prefix = direction === "in" ? "REC" : "PAY";
+  const dateStr = String(paymentDate || todayString()).slice(0, 10);
+  const yymm = /^\d{4}-\d{2}/.test(dateStr)
+    ? `${dateStr.slice(2, 4)}${dateStr.slice(5, 7)}`
+    : `${String(new Date().getFullYear()).slice(-2)}${String(new Date().getMonth() + 1).padStart(2, "0")}`;
+
+  const [seqRow] = await connection.execute(
+    `SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(payment_number, '-', -1) AS UNSIGNED)), 0) AS maxSeq
+     FROM payments
+     WHERE payment_number LIKE ?
+     FOR UPDATE`,
+    [`${prefix}-${yymm}-%`]
+  );
+  const nextSeq = Number(seqRow[0]?.maxSeq || 0) + 1;
+  return `${prefix}-${yymm}-${String(nextSeq).padStart(4, "0")}`;
+}
 
 // GET open transactions for a party (FIFO order: oldest first, with Opening Balance first)
 paymentsRouter.get(
   "/party/:partyId/open-transactions",
   asyncHandler(async (req, res) => {
+    const canView =
+      isBusinessAdmin(req.user) ||
+      hasPermission(req.user, "parties", "view") ||
+      hasPermission(req.user, "parties", "create") ||
+      hasPermission(req.user, "invoices", "payment") ||
+      hasPermission(req.user, "cash_register", "create") ||
+      hasPermission(req.user, "sales", "create") ||
+      hasPermission(req.user, "purchases", "create");
+
+    if (!canView) {
+      throw forbidden("You do not have permission to view party open transactions");
+    }
+
     const { partyId } = req.params;
     const { direction } = req.query; // 'in' (customer receivable) or 'out' (vendor payable)
 
@@ -30,9 +71,9 @@ paymentsRouter.get(
     const openTransactions = [];
 
     // 1. Opening Balance due in this direction
-    const obTotal = Number(party.opening_balance || 0);
-    const obPaid = Number(party.opening_balance_paid || 0);
-    const obDue = Math.max(0, obTotal - obPaid);
+    const obTotal = round2(party.opening_balance || 0);
+    const obPaid = round2(party.opening_balance_paid || 0);
+    const obDue = round2(Math.max(0, obTotal - obPaid));
     const obType = party.opening_balance_type || (party.party_type === "vendor" ? "payable" : "receivable");
 
     const obDirection = obType === "payable" ? "out" : "in";
@@ -43,7 +84,7 @@ paymentsRouter.get(
         referenceType: "opening_balance",
         referenceId: null,
         transactionNumber: "Opening Balance",
-        date: party.opening_balance_date ? String(party.opening_balance_date).slice(0, 10) : String(party.created_at).slice(0, 10),
+        date: dateValue(party.opening_balance_date || party.created_at) || "",
         totalAmount: obTotal,
         alreadyPaid: obPaid,
         balanceDue: obDue
@@ -57,6 +98,7 @@ paymentsRouter.get(
         `SELECT so.id, so.invoice_number, so.sale_date, so.total_amount, so.paid_amount, so.balance_amount, so.branch_id
          FROM sale_orders so
          WHERE so.customer_id = :partyId
+           AND COALESCE(so.is_deleted, 0) = 0
            AND so.balance_amount > 0
          ORDER BY so.sale_date ASC, so.invoice_number ASC, so.id ASC`,
         { partyId }
@@ -69,10 +111,10 @@ paymentsRouter.get(
           referenceType: "sale",
           referenceId: s.id,
           transactionNumber: s.invoice_number || `Sale #${s.id}`,
-          date: s.sale_date ? String(s.sale_date).slice(0, 10) : "",
-          totalAmount: Number(s.total_amount || 0),
-          alreadyPaid: Number(s.paid_amount || 0),
-          balanceDue: Number(s.balance_amount || 0)
+          date: dateValue(s.sale_date) || "",
+          totalAmount: round2(s.total_amount || 0),
+          alreadyPaid: round2(s.paid_amount || 0),
+          balanceDue: round2(s.balance_amount || 0)
         });
       }
     } else {
@@ -81,6 +123,7 @@ paymentsRouter.get(
         `SELECT po.id, po.invoice_number, po.purchase_date, po.total_amount, po.paid_amount, po.balance_amount, po.branch_id
          FROM purchase_orders po
          WHERE po.vendor_id = :partyId
+           AND COALESCE(po.is_deleted, 0) = 0
            AND po.balance_amount > 0
          ORDER BY po.purchase_date ASC, po.invoice_number ASC, po.id ASC`,
         { partyId }
@@ -93,10 +136,10 @@ paymentsRouter.get(
           referenceType: "purchase",
           referenceId: p.id,
           transactionNumber: p.invoice_number || `Purchase #${p.id}`,
-          date: p.purchase_date ? String(p.purchase_date).slice(0, 10) : "",
-          totalAmount: Number(p.total_amount || 0),
-          alreadyPaid: Number(p.paid_amount || 0),
-          balanceDue: Number(p.balance_amount || 0)
+          date: dateValue(p.purchase_date) || "",
+          totalAmount: round2(p.total_amount || 0),
+          alreadyPaid: round2(p.paid_amount || 0),
+          balanceDue: round2(p.balance_amount || 0)
         });
       }
     }
@@ -112,7 +155,7 @@ paymentsRouter.get(
         openingBalance: obTotal,
         openingBalancePaid: obPaid,
         openingBalanceDue: obDue,
-        advanceBalance: Number(party.advance_balance || 0)
+        advanceBalance: round2(party.advance_balance || 0)
       },
       direction: dir,
       openTransactions
@@ -141,16 +184,17 @@ paymentsRouter.post(
 
     const idempotencyKey = (req.headers["idempotency-key"] || req.body.idempotencyKey || "").toString().trim() || null;
 
-    // Check user permission (parties, sales, purchases, or cash_register create)
+    // Check user permission (invoices:payment, parties, sales, purchases, or cash_register create)
     const canRecord =
       isBusinessAdmin(req.user) ||
+      hasPermission(req.user, "invoices", "payment") ||
       hasPermission(req.user, "parties", "create") ||
       hasPermission(req.user, "sales", "create") ||
       hasPermission(req.user, "purchases", "create") ||
       hasPermission(req.user, "cash_register", "create");
 
     if (!canRecord) {
-      throw badRequest("Permission denied: You do not have permission to record payments");
+      throw forbidden("Permission denied: You do not have permission to record payments");
     }
 
     // --- CASE A: Party Payment with Allocations ---
@@ -158,7 +202,7 @@ paymentsRouter.post(
       if (!partyId) {
         throw badRequest("Party is required for payment");
       }
-      const paymentAmount = Number(amount);
+      const paymentAmount = round2(amount);
       if (isNaN(paymentAmount) || paymentAmount <= 0) {
         throw badRequest("Payment amount must be greater than zero");
       }
@@ -177,21 +221,35 @@ paymentsRouter.post(
         throw badRequest("Party not found");
       }
 
-      const effectiveBranchId = branchId || party.branch_id || req.user.branch_id;
-      if (effectiveBranchId) {
-        await assertBranchAccess(req.user, effectiveBranchId);
+      let effectiveBranchId = branchId || party.branch_id || req.user.branch_id;
+      if (!effectiveBranchId) {
+        const [firstBranch] = await query(
+          `SELECT id FROM branches WHERE business_id = ? ORDER BY id ASC LIMIT 1`,
+          [req.user.business_id]
+        );
+        effectiveBranchId = firstBranch?.id || 1;
       }
+      await assertBranchAccess(req.user, effectiveBranchId);
 
       const allocList = Array.isArray(allocations) ? allocations : [];
       let totalApplied = 0;
+      const seenTargets = new Set();
 
       // Pre-validation of allocations
       for (const item of allocList) {
-        const itemApplied = Number(item.appliedAmount ?? item.amount ?? 0);
-        if (itemApplied < 0) {
+        const rawApplied = Number(item.appliedAmount ?? item.amount ?? 0);
+        if (isNaN(rawApplied) || rawApplied < 0) {
           throw badRequest("Negative applied amounts are not allowed");
         }
-        totalApplied += itemApplied;
+        const itemApplied = round2(rawApplied);
+        if (itemApplied > 0) {
+          const targetKey = `${item.referenceType}:${item.referenceType === "opening_balance" ? "ob" : Number(item.referenceId)}`;
+          if (seenTargets.has(targetKey)) {
+            throw badRequest(`Duplicate allocation line for ${item.referenceNumber || targetKey}`);
+          }
+          seenTargets.add(targetKey);
+        }
+        totalApplied = round2(totalApplied + itemApplied);
       }
 
       if (totalApplied > paymentAmount) {
@@ -200,7 +258,7 @@ paymentsRouter.post(
         );
       }
 
-      const advanceAmount = Math.max(0, paymentAmount - totalApplied);
+      const advanceAmount = round2(Math.max(0, paymentAmount - totalApplied));
 
       const result = await withTransaction(async (connection) => {
         // Idempotency check if key provided
@@ -219,16 +277,7 @@ paymentsRouter.post(
         }
 
         // Generate sequential payment number: REC-YYMM-XXXX or PAY-YYMM-XXXX
-        const prefix = direction === "in" ? "REC" : "PAY";
-        const dateObj = new Date(paymentDate);
-        const yymm = `${String(dateObj.getFullYear()).slice(-2)}${String(dateObj.getMonth() + 1).padStart(2, "0")}`;
-        
-        const [seqRow] = await connection.execute(
-          `SELECT COUNT(*) AS count FROM payments WHERE payment_number LIKE ?`,
-          [`${prefix}-${yymm}-%`]
-        );
-        const nextSeq = Number(seqRow[0]?.count || 0) + 1;
-        const paymentNumber = `${prefix}-${yymm}-${String(nextSeq).padStart(4, "0")}`;
+        const paymentNumber = await generatePaymentNumber(connection, direction, paymentDate);
 
         // 1. Insert payment record (full payment amount recorded once)
         const [payResult] = await connection.execute(
@@ -241,7 +290,7 @@ paymentsRouter.post(
             paymentNumber,
             partyId,
             direction,
-            effectiveBranchId || req.user.branch_id || 1,
+            effectiveBranchId,
             partyId,
             paymentMethod,
             account || paymentMethod,
@@ -260,7 +309,7 @@ paymentsRouter.post(
 
         // 2. Process each allocation line
         for (const item of allocList) {
-          const appliedVal = Number(item.appliedAmount ?? item.amount ?? 0);
+          const appliedVal = round2(item.appliedAmount ?? item.amount ?? 0);
           if (appliedVal <= 0) continue;
 
           const refType = item.referenceType;
@@ -269,42 +318,51 @@ paymentsRouter.post(
 
           if (refType === "opening_balance") {
             const [pRow] = await connection.execute(
-              `SELECT opening_balance, opening_balance_paid FROM parties WHERE id = ? FOR UPDATE`,
-              [partyId]
+              `SELECT opening_balance, opening_balance_paid, opening_balance_type, party_type
+               FROM parties WHERE id = ? AND business_id = ? FOR UPDATE`,
+              [partyId, req.user.business_id]
             );
             if (!pRow.length) throw badRequest("Party not found for opening balance allocation");
-            const obTotal = Number(pRow[0].opening_balance || 0);
-            const obPaid = Number(pRow[0].opening_balance_paid || 0);
-            const obDue = Math.max(0, obTotal - obPaid);
+            const obTotal = round2(pRow[0].opening_balance || 0);
+            const obPaid = round2(pRow[0].opening_balance_paid || 0);
+            const obDue = round2(Math.max(0, obTotal - obPaid));
 
             if (appliedVal > obDue) {
               throw badRequest(`Opening Balance — applied amount (${appliedVal}) cannot be more than its balance of ${obDue}`);
             }
 
-            const nextObPaid = obPaid + appliedVal;
+            const nextObPaid = round2(obPaid + appliedVal);
             await connection.execute(
               `UPDATE parties SET opening_balance_paid = ? WHERE id = ?`,
               [nextObPaid, partyId]
             );
             refNumber = "Opening Balance";
           } else if (refType === "sale") {
+            if (direction !== "in") {
+              throw badRequest("Sales can only be allocated in a customer receipt (direction 'in')");
+            }
             const [soRow] = await connection.execute(
-              `SELECT id, invoice_number, total_amount, paid_amount, balance_amount
-               FROM sale_orders
-               WHERE id = ? FOR UPDATE`,
-              [refId]
+              `SELECT so.id, so.customer_id, so.invoice_number, so.total_amount, so.paid_amount, so.balance_amount
+               FROM sale_orders so
+               JOIN branches b ON b.id = so.branch_id
+               WHERE so.id = ? AND b.business_id = ? AND COALESCE(so.is_deleted, 0) = 0
+               FOR UPDATE`,
+              [refId, req.user.business_id]
             );
-            if (!soRow.length) throw badRequest(`Sale #${refId} not found`);
+            if (!soRow.length) throw badRequest(`Sale #${refId} not found or is voided`);
             const sale = soRow[0];
-            const curBal = Number(sale.balance_amount || 0);
+            if (Number(sale.customer_id) !== Number(partyId)) {
+              throw badRequest(`Sale ${sale.invoice_number || `#${refId}`} does not belong to this customer`);
+            }
+            const curBal = round2(sale.balance_amount || 0);
             refNumber = sale.invoice_number || `Sale #${refId}`;
 
             if (appliedVal > curBal) {
               throw badRequest(`${refNumber} — applied amount (${appliedVal}) cannot be more than its balance of ${curBal}`);
             }
 
-            const nextPaid = Number(sale.paid_amount || 0) + appliedVal;
-            const nextBal = Math.max(0, Number(sale.total_amount || 0) - nextPaid);
+            const nextPaid = round2(Number(sale.paid_amount || 0) + appliedVal);
+            const nextBal = round2(Math.max(0, Number(sale.total_amount || 0) - nextPaid));
             const newStatus = nextBal <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
 
             await connection.execute(
@@ -317,23 +375,31 @@ paymentsRouter.post(
               [nextPaid, nextBal, newStatus, refId]
             );
           } else if (refType === "purchase") {
+            if (direction !== "out") {
+              throw badRequest("Purchases can only be allocated in a supplier payment (direction 'out')");
+            }
             const [poRow] = await connection.execute(
-              `SELECT id, invoice_number, total_amount, paid_amount, balance_amount
-               FROM purchase_orders
-               WHERE id = ? FOR UPDATE`,
-              [refId]
+              `SELECT po.id, po.vendor_id, po.invoice_number, po.total_amount, po.paid_amount, po.balance_amount
+               FROM purchase_orders po
+               JOIN branches b ON b.id = po.branch_id
+               WHERE po.id = ? AND b.business_id = ? AND COALESCE(po.is_deleted, 0) = 0
+               FOR UPDATE`,
+              [refId, req.user.business_id]
             );
-            if (!poRow.length) throw badRequest(`Purchase #${refId} not found`);
+            if (!poRow.length) throw badRequest(`Purchase #${refId} not found or is voided`);
             const po = poRow[0];
-            const curBal = Number(po.balance_amount || 0);
+            if (Number(po.vendor_id) !== Number(partyId)) {
+              throw badRequest(`Purchase ${po.invoice_number || `#${refId}`} does not belong to this supplier`);
+            }
+            const curBal = round2(po.balance_amount || 0);
             refNumber = po.invoice_number || `Purchase #${refId}`;
 
             if (appliedVal > curBal) {
               throw badRequest(`${refNumber} — applied amount (${appliedVal}) cannot be more than its balance of ${curBal}`);
             }
 
-            const nextPaid = Number(po.paid_amount || 0) + appliedVal;
-            const nextBal = Math.max(0, Number(po.total_amount || 0) - nextPaid);
+            const nextPaid = round2(Number(po.paid_amount || 0) + appliedVal);
+            const nextBal = round2(Math.max(0, Number(po.total_amount || 0) - nextPaid));
             const newStatus = nextBal <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
 
             await connection.execute(
@@ -465,15 +531,7 @@ paymentsRouter.post(
       }
       const status = nextBalance <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
 
-      const prefix = dir === "in" ? "REC" : "PAY";
-      const dateObj = new Date(paymentDate);
-      const yymm = `${String(dateObj.getFullYear()).slice(-2)}${String(dateObj.getMonth() + 1).padStart(2, "0")}`;
-      const [seqRow] = await connection.execute(
-        `SELECT COUNT(*) AS count FROM payments WHERE payment_number LIKE ?`,
-        [`${prefix}-${yymm}-%`]
-      );
-      const nextSeq = Number(seqRow[0]?.count || 0) + 1;
-      const paymentNumber = `${prefix}-${yymm}-${String(nextSeq).padStart(4, "0")}`;
+      const paymentNumber = await generatePaymentNumber(connection, dir, paymentDate);
 
       const [pRes] = await connection.execute(
         `INSERT INTO payments
@@ -549,19 +607,24 @@ paymentsRouter.delete(
     // Check user permission
     const canDelete =
       isBusinessAdmin(req.user) ||
+      hasPermission(req.user, "invoices", "delete") ||
       hasPermission(req.user, "parties", "delete") ||
       hasPermission(req.user, "sales", "delete") ||
       hasPermission(req.user, "purchases", "delete") ||
       hasPermission(req.user, "cash_register", "delete");
 
     if (!canDelete) {
-      throw badRequest("Permission denied: You do not have permission to delete payment records");
+      throw forbidden("Permission denied: You do not have permission to delete payment records");
     }
 
     const result = await withTransaction(async (connection) => {
       const [payRows] = await connection.execute(
-        `SELECT * FROM payments WHERE id = ? FOR UPDATE`,
-        [paymentId]
+        `SELECT p.*
+         FROM payments p
+         LEFT JOIN branches b ON b.id = p.branch_id
+         WHERE p.id = ? AND (p.branch_id IS NULL OR b.business_id = ?)
+         FOR UPDATE`,
+        [paymentId, req.user.business_id]
       );
       if (!payRows.length) {
         throw badRequest("Payment record not found");
@@ -581,14 +644,14 @@ paymentsRouter.delete(
       if (allocations.length > 0) {
         // Reverse each allocation
         for (const alloc of allocations) {
-          const appliedVal = Number(alloc.applied_amount || 0);
+          const appliedVal = round2(alloc.applied_amount || 0);
           if (appliedVal <= 0) continue;
 
           if (alloc.reference_type === "opening_balance") {
             if (payment.party_id) {
               await connection.execute(
                 `UPDATE parties
-                 SET opening_balance_paid = GREATEST(0, COALESCE(opening_balance_paid, 0) - ?)
+                 SET opening_balance_paid = GREATEST(0, ROUND(COALESCE(opening_balance_paid, 0) - ?, 2))
                  WHERE id = ?`,
                 [appliedVal, payment.party_id]
               );
@@ -601,8 +664,8 @@ paymentsRouter.delete(
             );
             if (soRow.length) {
               const so = soRow[0];
-              const nextPaid = Math.max(0, Number(so.paid_amount || 0) - appliedVal);
-              const nextBal = Math.min(Number(so.total_amount || 0), Number(so.balance_amount || 0) + appliedVal);
+              const nextPaid = round2(Math.max(0, Number(so.paid_amount || 0) - appliedVal));
+              const nextBal = round2(Math.min(Number(so.total_amount || 0), Number(so.balance_amount || 0) + appliedVal));
               const status = nextBal <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
 
               await connection.execute(
@@ -622,8 +685,8 @@ paymentsRouter.delete(
             );
             if (poRow.length) {
               const po = poRow[0];
-              const nextPaid = Math.max(0, Number(po.paid_amount || 0) - appliedVal);
-              const nextBal = Math.min(Number(po.total_amount || 0), Number(po.balance_amount || 0) + appliedVal);
+              const nextPaid = round2(Math.max(0, Number(po.paid_amount || 0) - appliedVal));
+              const nextBal = round2(Math.min(Number(po.total_amount || 0), Number(po.balance_amount || 0) + appliedVal));
               const status = nextBal <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
 
               await connection.execute(
@@ -639,11 +702,11 @@ paymentsRouter.delete(
         }
 
         // Reverse advance amount on party
-        const advanceVal = Number(payment.advance_amount || 0);
+        const advanceVal = round2(payment.advance_amount || 0);
         if (advanceVal > 0 && payment.party_id) {
           await connection.execute(
             `UPDATE parties
-             SET advance_balance = GREATEST(0, COALESCE(advance_balance, 0) - ?)
+             SET advance_balance = GREATEST(0, ROUND(COALESCE(advance_balance, 0) - ?, 2))
              WHERE id = ?`,
             [advanceVal, payment.party_id]
           );
@@ -655,10 +718,20 @@ paymentsRouter.delete(
           [paymentId]
         );
       } else {
-        // Legacy single payment reversal
+        // Legacy single payment or pure advance party payment reversal
+        const advanceVal = round2(payment.advance_amount || 0);
+        if (payment.reference_type === "party" && advanceVal > 0 && payment.party_id) {
+          await connection.execute(
+            `UPDATE parties
+             SET advance_balance = GREATEST(0, ROUND(COALESCE(advance_balance, 0) - ?, 2))
+             WHERE id = ?`,
+            [advanceVal, payment.party_id]
+          );
+        }
+
         const refType = payment.reference_type;
         const refId = payment.reference_id;
-        const pAmount = Number(payment.amount || 0);
+        const pAmount = round2(payment.amount || 0);
 
         if (refType === "sale" && refId) {
           const [soRow] = await connection.execute(
@@ -667,8 +740,8 @@ paymentsRouter.delete(
           );
           if (soRow.length) {
             const so = soRow[0];
-            const nextPaid = Math.max(0, Number(so.paid_amount || 0) - pAmount);
-            const nextBal = Math.min(Number(so.total_amount || 0), Number(so.balance_amount || 0) + pAmount);
+            const nextPaid = round2(Math.max(0, Number(so.paid_amount || 0) - pAmount));
+            const nextBal = round2(Math.min(Number(so.total_amount || 0), Number(so.balance_amount || 0) + pAmount));
             const status = nextBal <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
 
             await connection.execute(`UPDATE sale_orders SET paid_amount = ?, balance_amount = ? WHERE id = ?`, [nextPaid, nextBal, refId]);
@@ -681,8 +754,8 @@ paymentsRouter.delete(
           );
           if (poRow.length) {
             const po = poRow[0];
-            const nextPaid = Math.max(0, Number(po.paid_amount || 0) - pAmount);
-            const nextBal = Math.min(Number(po.total_amount || 0), Number(po.balance_amount || 0) + pAmount);
+            const nextPaid = round2(Math.max(0, Number(po.paid_amount || 0) - pAmount));
+            const nextBal = round2(Math.min(Number(po.total_amount || 0), Number(po.balance_amount || 0) + pAmount));
             const status = nextBal <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
 
             await connection.execute(`UPDATE purchase_orders SET paid_amount = ?, balance_amount = ? WHERE id = ?`, [nextPaid, nextBal, refId]);

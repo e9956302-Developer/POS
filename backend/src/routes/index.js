@@ -35,7 +35,23 @@ router.use("/inventory", requirePermission("inventory"), inventoryRouter);
 router.use("/models", requirePermission("models"), modelsRouter);
 router.use("/notifications", requirePermission("notifications"), notificationsRouter);
 router.use("/parties", requirePermission("parties"), partiesRouter);
-router.use("/payments", requirePermission("invoices", "payment"), paymentsRouter);
+router.use("/payments", (req, res, next) => {
+  if (
+    hasPermission(req.user, "invoices", "payment") ||
+    hasPermission(req.user, "parties", "create") ||
+    hasPermission(req.user, "parties", "view") ||
+    hasPermission(req.user, "cash_register", "create") ||
+    hasPermission(req.user, "sales", "create") ||
+    hasPermission(req.user, "purchases", "create") ||
+    hasPermission(req.user, "parties", "delete") ||
+    hasPermission(req.user, "invoices", "delete") ||
+    hasPermission(req.user, "sales", "delete") ||
+    hasPermission(req.user, "purchases", "delete")
+  ) {
+    return next();
+  }
+  return requirePermission("invoices", "payment")(req, res, next);
+}, paymentsRouter);
 router.use("/purchases", requirePermission("purchases"), purchasesRouter);
 router.use("/reports", requirePermission("reports"), reportsRouter);
 router.use("/sales", requirePermission("sales"), salesRouter);
