@@ -11,6 +11,7 @@ import { smoothScrollTo } from "../utils/scroll.js";
 import { AdaptiveTable } from "../components/AdaptiveTable.jsx";
 import { ReceiptModal } from "../components/ReceiptModal.jsx";
 import { PartyPaymentModal } from "../components/PartyPaymentModal.jsx";
+import { PaymentDetailModal } from "../components/PaymentDetailModal.jsx";
 import { TableActionButton } from "../components/TableActionColumn.jsx";
 import { useLanguage } from "../context/LanguageContext.jsx";
 
@@ -62,6 +63,7 @@ export function InvoicesPage({ context }) {
     direction: "in",
     initialTransaction: null
   });
+  const [detailPaymentId, setDetailPaymentId] = useState(null);
 
   async function handleOpenInvoiceReceipt(ord, targetType = type, mode = "thermal") {
     try {
@@ -1187,9 +1189,15 @@ export function InvoicesPage({ context }) {
                           }}
                         >
                           <div>
-                            <div style={{ fontWeight: 600, fontSize: "0.88rem" }}>
+                            <button
+                              type="button"
+                              className="ghost-btn btn-sm"
+                              onClick={() => setDetailPaymentId(alloc.payment_id)}
+                              title="Open payment detail & print receipt"
+                              style={{ padding: 0, fontWeight: 700, fontSize: "0.88rem", color: "var(--primary)", textDecoration: "underline" }}
+                            >
                               {alloc.payment_number || `Payment #${alloc.payment_id}`}
-                            </div>
+                            </button>
                             <div className="muted small">
                               {String(alloc.payment_date || alloc.created_at || "").slice(0, 10)} •{" "}
                               {alloc.account || alloc.payment_method || "cash"}
@@ -1716,6 +1724,8 @@ export function InvoicesPage({ context }) {
           onClose={() => setPartyPaymentState({ isOpen: false, partyId: null, direction: "in", initialTransaction: null })}
           parties={context?.parties || []}
           branches={context?.branches || []}
+          defaultBranchId={invoice?.branch_id || context?.session?.branch_id || context?.session?.branchId}
+          currentUserName={context?.session?.full_name || ""}
           preselectedPartyId={partyPaymentState.partyId}
           initialDirection={partyPaymentState.direction}
           initialTransaction={partyPaymentState.initialTransaction}
@@ -1730,6 +1740,18 @@ export function InvoicesPage({ context }) {
           }}
         />
       )}
+
+      <PaymentDetailModal
+        isOpen={Boolean(detailPaymentId)}
+        paymentId={detailPaymentId}
+        onClose={() => setDetailPaymentId(null)}
+        canDeletePayment={canDelete}
+        onPaymentDeleted={async () => {
+          fetchInvoiceDirectory();
+          if (invoice?.id) await loadInvoiceById(invoice.id);
+          context?.refreshAll?.();
+        }}
+      />
     </div>
   );
 }

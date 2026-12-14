@@ -65,6 +65,11 @@ export async function migratePartyPayments() {
       await query("ALTER TABLE payments ADD COLUMN advance_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER applied_amount");
       console.log("✔ Added advance_amount to payments");
     }
+
+    if (!(await columnExists("payments", "reference_number"))) {
+      await query("ALTER TABLE payments ADD COLUMN reference_number VARCHAR(120) NULL AFTER account");
+      console.log("✔ Added reference_number to payments");
+    }
   }
 
   // 2. Create payment_allocations table

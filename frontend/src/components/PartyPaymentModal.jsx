@@ -26,6 +26,8 @@ export function PartyPaymentModal({
   onClose,
   parties = [],
   branches = [],
+  defaultBranchId = null,
+  currentUserName = "",
   preselectedPartyId = null,
   initialDirection = null, // "in" (customer receipt) | "out" (supplier payment)
   initialTransaction = null, // { referenceType: "sale"|"purchase", referenceId, transactionNumber, balanceDue }
@@ -33,9 +35,13 @@ export function PartyPaymentModal({
 }) {
   const { language } = useLanguage();
   const isUrdu = language === "ur";
+  const todayStr = new Date().toISOString().slice(0, 10);
 
   // Form State
   const [selectedPartyId, setSelectedPartyId] = useState(preselectedPartyId ? String(preselectedPartyId) : "");
+  const [selectedBranchId, setSelectedBranchId] = useState(
+    defaultBranchId ? String(defaultBranchId) : branches[0]?.id ? String(branches[0].id) : ""
+  );
   const [direction, setDirection] = useState(initialDirection || "in");
   const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [amountInput, setAmountInput] = useState(() =>
@@ -43,6 +49,7 @@ export function PartyPaymentModal({
   );
   const [account, setAccount] = useState("cash");
   const [paymentMethod, setPaymentMethod] = useState("cash");
+  const [referenceNumber, setReferenceNumber] = useState("");
   const [notes, setNotes] = useState("");
 
   // Open transactions & allocation state
@@ -61,6 +68,7 @@ export function PartyPaymentModal({
     if (!isOpen) {
       initialTxAppliedRef.current = false;
       setAmountInput("");
+      setReferenceNumber("");
       setNotes("");
       setAccount("cash");
       setPaymentMethod("cash");
@@ -72,6 +80,7 @@ export function PartyPaymentModal({
       return;
     }
     setSelectedPartyId(preselectedPartyId ? String(preselectedPartyId) : "");
+    setSelectedBranchId(defaultBranchId ? String(defaultBranchId) : branches[0]?.id ? String(branches[0].id) : "");
     setDirection(initialDirection || "in");
     if (initialTransaction && initialTransaction.balanceDue) {
       setAmountInput(String(initialTransaction.balanceDue));
@@ -109,8 +118,8 @@ export function PartyPaymentModal({
     });
   }, []);
 
-  // Fetch open transactions when party or direction changes
-  const fetchOpenTransactions = useCallback(async (pId, dir, seedAmount, targetTx) => {
+  // Fetch open transactions when party, direction, or branch changes
+  const fetchOpenTransactions = useCallback(async (pId, dir, bId, seedAmount, targetTx) => {
     if (!pId) {
       setOpenTransactions([]);
       setPartyInfo(null);
@@ -120,7 +129,9 @@ export function PartyPaymentModal({
     setSubmitError("");
     setRowErrors({});
     try {
-      const res = await api.partyOpenTransactions(pId, `?direction=${dir}`);
+      const qs = new URLSearchParams({ direction: dir });
+      if (bId) qs.set("branchId", String(bId));
+      const res = await api.partyOpenTransactions(pId, `?${qs.toString()}`);
       setPartyInfo(res.party || null);
 
       const rawRows = (res.openTransactions || []).map((tx) => ({
@@ -166,9 +177,9 @@ export function PartyPaymentModal({
   useEffect(() => {
     if (isOpen && selectedPartyId) {
       const seedAmt = amountInput || (initialTransaction?.balanceDue ? String(initialTransaction.balanceDue) : "");
-      fetchOpenTransactions(selectedPartyId, direction, seedAmt, initialTransaction);
+      fetchOpenTransactions(selectedPartyId, direction, selectedBranchId, seedAmt, initialTransaction);
     }
-  }, [isOpen, selectedPartyId, direction, fetchOpenTransactions]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOpen, selectedPartyId, direction, selectedBranchId, fetchOpenTransactions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // When Amount field changes, validate and re-run FIFO on untouched rows
   const handleAmountChange = (e) => {
@@ -262,11 +273,16 @@ export function PartyPaymentModal({
   const rawPaymentNum = Number(amountInput);
   const paymentAmountNum = !isNaN(rawPaymentNum) && rawPaymentNum > 0 ? round2(rawPaymentNum) : 0;
 
+  const totalOutstandingBefore = useMemo(() => {
+    return round2(openTransactions.reduce((sum, r) => sum + Number(r.balanceDue || 0), 0));
+  }, [openTransactions]);
+
   const totalApplied = useMemo(() => {
     return round2(openTransactions.reduce((sum, r) => sum + Number(r.appliedAmount || 0), 0));
   }, [openTransactions]);
 
   const unappliedAmount = round2(Math.max(0, paymentAmountNum - totalApplied));
+  const totalOutstandingAfter = round2(Math.max(0, totalOutstandingBefore - totalApplied));
   const exceedsPaymentAmount = paymentAmountNum > 0 && totalApplied > paymentAmountNum;
   const hasNegativeApply = openTransactions.some((r) => Number(r.appliedAmount || 0) < 0);
   const hasRowErrors = Object.keys(rowErrors).length > 0;
@@ -314,6 +330,10 @@ export function PartyPaymentModal({
       setSubmitError("Payment Date is required.");
       return;
     }
+    if (paymentDate > todayStr) {
+      setSubmitError("Payment Date cannot be in the future.");
+      return;
+    }
     if (hasNegativeApply) {
       setSubmitError("Negative applied amounts are not allowed.");
       return;
@@ -359,8 +379,9 @@ export function PartyPaymentModal({
         paymentDate,
         account,
         paymentMethod,
+        referenceNumber: referenceNumber.trim() || undefined,
         notes: notes.trim(),
-        branchId: partyInfo?.branchId || undefined,
+        branchId: selectedBranchId ? Number(selectedBranchId) : partyInfo?.branchId || undefined,
         allocations: allocationsPayload
       };
 
@@ -448,10 +469,24 @@ export function PartyPaymentModal({
               border: "1px solid var(--border)"
             }}
           >
+            {/* 0. Payment Number (generated on save) */}
+            <div style={{ minWidth: 0 }}>
+              <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
+                Payment Number
+              </label>
+              <input
+                type="text"
+                readOnly
+                disabled
+                value="(Auto-generated on save)"
+                style={{ width: "100%", padding: "0.4rem 0.6rem", fontSize: "0.84rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box", opacity: 0.75 }}
+              />
+            </div>
+
             {/* 1. Party */}
             <div style={{ minWidth: 0 }}>
               <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
-                {isCustomerPayment ? "Party (Customer)" : "Party (Supplier)"} *
+                {isCustomerPayment ? "Customer" : "Supplier"} *
               </label>
               <SearchableSelect
                 name="partyId"
@@ -473,14 +508,15 @@ export function PartyPaymentModal({
               />
             </div>
 
-            {/* 2. Date */}
+            {/* 2. Payment Date */}
             <div style={{ minWidth: 0 }}>
               <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
-                Date *
+                Payment Date *
               </label>
               <input
                 type="date"
                 name="paymentDate"
+                max={todayStr}
                 required
                 value={paymentDate}
                 onChange={(e) => setPaymentDate(e.target.value)}
@@ -488,10 +524,33 @@ export function PartyPaymentModal({
               />
             </div>
 
-            {/* 3. Amount */}
+            {/* 3. Branch */}
             <div style={{ minWidth: 0 }}>
               <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
-                Amount (PKR) *
+                Branch
+              </label>
+              <select
+                name="branchId"
+                value={selectedBranchId}
+                onChange={(e) => {
+                  setSelectedBranchId(e.target.value);
+                  initialTxAppliedRef.current = false;
+                }}
+                style={{ width: "100%", padding: "0.45rem 0.6rem", fontSize: "0.88rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
+              >
+                {branches.length === 0 && <option value="">Current Branch</option>}
+                {branches.map((b) => (
+                  <option key={b.id} value={String(b.id)}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* 4. Amount Received / Paid */}
+            <div style={{ minWidth: 0 }}>
+              <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
+                {isCustomerPayment ? "Amount Received (PKR) *" : "Amount Paid (PKR) *"}
               </label>
               <input
                 type="number"
@@ -561,7 +620,38 @@ export function PartyPaymentModal({
               </select>
             </div>
 
-            {/* 6. Notes */}
+            {/* 6. Reference Number (Optional) */}
+            <div style={{ minWidth: 0 }}>
+              <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
+                Reference Number (Optional)
+              </label>
+              <input
+                type="text"
+                name="referenceNumber"
+                placeholder="Cheque #, IBFT / Trx ID..."
+                value={referenceNumber}
+                onChange={(e) => setReferenceNumber(e.target.value)}
+                style={{ width: "100%", padding: "0.4rem 0.6rem", fontSize: "0.85rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
+              />
+            </div>
+
+            {/* 7. Received By / Paid By (Read-only) */}
+            {currentUserName && (
+              <div style={{ minWidth: 0 }}>
+                <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
+                  {isCustomerPayment ? "Received By" : "Paid By"}
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  disabled
+                  value={currentUserName}
+                  style={{ width: "100%", padding: "0.4rem 0.6rem", fontSize: "0.85rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box", opacity: 0.8 }}
+                />
+              </div>
+            )}
+
+            {/* 8. Notes */}
             <div style={{ gridColumn: "1 / -1", minWidth: 0 }}>
               <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
                 Notes (Optional)
@@ -624,12 +714,14 @@ export function PartyPaymentModal({
               <table className="data-table payment-allocations-table">
                 <thead>
                   <tr style={{ background: "var(--surface)", position: "sticky", top: 0, zIndex: 2 }}>
-                    <th className="col-tx" style={{ textAlign: "left" }}>Transaction</th>
+                    <th className="col-tx" style={{ textAlign: "left" }}>{isCustomerPayment ? "Sale #" : "Purchase #"}</th>
                     <th className="col-date" style={{ textAlign: "center" }}>Date</th>
-                    <th className="col-total" style={{ textAlign: "right" }}>Total Amount</th>
-                    <th className="col-paid" style={{ textAlign: "right" }}>Already Paid</th>
-                    <th className="col-due" style={{ textAlign: "right" }}>Balance Due</th>
-                    <th className="col-apply" style={{ textAlign: "right" }}>Apply</th>
+                    <th className="col-total" style={{ textAlign: "right" }}>Total</th>
+                    <th className="col-paid" style={{ textAlign: "right" }}>Prev. Paid</th>
+                    <th className="col-due" style={{ textAlign: "right" }}>Bal. Before</th>
+                    <th className="col-apply" style={{ textAlign: "right" }}>Apply Now</th>
+                    <th className="col-after" style={{ textAlign: "right" }}>Bal. After</th>
+                    <th className="col-status" style={{ textAlign: "center" }}>Status After</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -726,6 +818,43 @@ export function PartyPaymentModal({
                             }}
                           />
                         </td>
+
+                        {/* Balance After This Payment */}
+                        {(() => {
+                          const balAfter = round2(Math.max(0, Number(row.balanceDue || 0) - Number(row.appliedAmount || 0)));
+                          const totalPaidAfter = round2(Number(row.alreadyPaid || 0) + Number(row.appliedAmount || 0));
+                          const statusAfter =
+                            balAfter <= 0 ? "Paid" : totalPaidAfter > 0 ? "Partially Paid" : "Unpaid";
+                          return (
+                            <>
+                              <td className="col-after" style={{ textAlign: "right", fontWeight: 600 }}>
+                                PKR {balAfter.toLocaleString()}
+                              </td>
+                              <td className="col-status" style={{ textAlign: "center" }}>
+                                <span
+                                  className="badge"
+                                  style={{
+                                    fontSize: "0.68rem",
+                                    background:
+                                      statusAfter === "Paid"
+                                        ? "rgba(16, 185, 129, 0.14)"
+                                        : statusAfter === "Partially Paid"
+                                        ? "rgba(245, 158, 11, 0.14)"
+                                        : "rgba(239, 68, 68, 0.12)",
+                                    color:
+                                      statusAfter === "Paid"
+                                        ? "#10b981"
+                                        : statusAfter === "Partially Paid"
+                                        ? "#f59e0b"
+                                        : "#ef4444"
+                                  }}
+                                >
+                                  {statusAfter}
+                                </span>
+                              </td>
+                            </>
+                          );
+                        })()}
                       </tr>
                     );
                   })}
@@ -734,7 +863,7 @@ export function PartyPaymentModal({
             )}
           </div>
 
-          {/* Section 4: Totals Area */}
+          {/* Section 4: 5 Live Totals */}
           <div
             className="payment-totals-card"
             style={{
@@ -743,29 +872,45 @@ export function PartyPaymentModal({
               border: exceedsPaymentAmount ? "1px solid var(--danger)" : "1px solid var(--border)",
               borderRadius: "0.625rem",
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(clamp(7.5rem, 28%, 12rem), 1fr))",
-              gap: "0.75rem",
+              gridTemplateColumns: "repeat(auto-fit, minmax(clamp(7rem, 18%, 11rem), 1fr))",
+              gap: "0.65rem",
               textAlign: "center"
             }}
           >
             <div>
-              <span className="muted small" style={{ display: "block" }}>Payment Amount</span>
-              <strong style={{ fontSize: "1.05rem", color: "var(--primary)" }}>
+              <span className="muted small" style={{ display: "block" }}>Outstanding Before</span>
+              <strong style={{ fontSize: "0.98rem" }}>
+                PKR {totalOutstandingBefore.toLocaleString()}
+              </strong>
+            </div>
+
+            <div>
+              <span className="muted small" style={{ display: "block" }}>
+                {isCustomerPayment ? "Amount Received" : "Amount Paid"}
+              </span>
+              <strong style={{ fontSize: "0.98rem", color: "var(--primary)" }}>
                 PKR {paymentAmountNum.toLocaleString()}
               </strong>
             </div>
 
             <div>
               <span className="muted small" style={{ display: "block" }}>Total Applied</span>
-              <strong style={{ fontSize: "1.05rem", color: exceedsPaymentAmount ? "var(--danger)" : "#10b981" }}>
+              <strong style={{ fontSize: "0.98rem", color: exceedsPaymentAmount ? "var(--danger)" : "#10b981" }}>
                 PKR {totalApplied.toLocaleString()}
               </strong>
             </div>
 
             <div>
               <span className="muted small" style={{ display: "block" }}>Unapplied Amount</span>
-              <strong style={{ fontSize: "1.05rem", color: unappliedAmount > 0 ? "#f59e0b" : "var(--text-muted)" }}>
+              <strong style={{ fontSize: "0.98rem", color: unappliedAmount > 0 ? "#f59e0b" : "var(--text-muted)" }}>
                 PKR {unappliedAmount.toLocaleString()}
+              </strong>
+            </div>
+
+            <div>
+              <span className="muted small" style={{ display: "block" }}>Outstanding After</span>
+              <strong style={{ fontSize: "0.98rem", color: totalOutstandingAfter > 0 ? "#f59e0b" : "#10b981" }}>
+                PKR {totalOutstandingAfter.toLocaleString()}
               </strong>
             </div>
           </div>

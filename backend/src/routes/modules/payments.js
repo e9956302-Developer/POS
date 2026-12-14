@@ -53,7 +53,7 @@ paymentsRouter.get(
     }
 
     const { partyId } = req.params;
-    const { direction } = req.query; // 'in' (customer receivable) or 'out' (vendor payable)
+    const { direction, branchId } = req.query; // 'in' (customer receivable) or 'out' (vendor payable)
 
     const [party] = await query(
       `SELECT * FROM parties WHERE id = :partyId AND business_id = :businessId`,
@@ -100,8 +100,9 @@ paymentsRouter.get(
          WHERE so.customer_id = :partyId
            AND COALESCE(so.is_deleted, 0) = 0
            AND so.balance_amount > 0
+           ${branchId ? "AND so.branch_id = :branchId" : ""}
          ORDER BY so.sale_date ASC, so.invoice_number ASC, so.id ASC`,
-        { partyId }
+        { partyId, ...(branchId ? { branchId: Number(branchId) } : {}) }
       );
 
       for (const s of sales) {
@@ -125,8 +126,9 @@ paymentsRouter.get(
          WHERE po.vendor_id = :partyId
            AND COALESCE(po.is_deleted, 0) = 0
            AND po.balance_amount > 0
+           ${branchId ? "AND po.branch_id = :branchId" : ""}
          ORDER BY po.purchase_date ASC, po.invoice_number ASC, po.id ASC`,
-        { partyId }
+        { partyId, ...(branchId ? { branchId: Number(branchId) } : {}) }
       );
 
       for (const p of purchases) {
@@ -174,6 +176,7 @@ paymentsRouter.post(
       paymentDate,
       paymentMethod = "cash",
       account,
+      referenceNumber,
       notes,
       branchId,
       allocations,
@@ -208,6 +211,9 @@ paymentsRouter.post(
       }
       if (!paymentDate) {
         throw badRequest("Payment date is required");
+      }
+      if (String(paymentDate).slice(0, 10) > todayString()) {
+        throw badRequest("Payment date cannot be in the future");
       }
       if (!direction || !["in", "out"].includes(direction)) {
         throw badRequest("Payment direction must be 'in' (customer receipt) or 'out' (vendor payment)");
@@ -283,9 +289,9 @@ paymentsRouter.post(
         const [payResult] = await connection.execute(
           `INSERT INTO payments
            (payment_number, reference_type, reference_id, direction, branch_id, party_id,
-            payment_method, account, amount, applied_amount, advance_amount, payment_date,
+            payment_method, account, reference_number, amount, applied_amount, advance_amount, payment_date,
             idempotency_key, notes, created_by)
-           VALUES (?, 'party', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, 'party', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             paymentNumber,
             partyId,
@@ -294,6 +300,7 @@ paymentsRouter.post(
             partyId,
             paymentMethod,
             account || paymentMethod,
+            referenceNumber ? String(referenceNumber).trim() : null,
             paymentAmount,
             totalApplied,
             advanceAmount,
@@ -598,11 +605,127 @@ paymentsRouter.post(
   })
 );
 
+// GET: Single payment detail view with full header & allocation breakdown
+paymentsRouter.get(
+  "/:id",
+  asyncHandler(async (req, res) => {
+    const paymentId = req.params.id;
+    const [payment] = await query(
+      `SELECT p.*,
+              pt.name AS party_name, pt.party_type, pt.phone AS party_phone,
+              b.name AS branch_name,
+              u.full_name AS created_by_name
+       FROM payments p
+       LEFT JOIN parties pt ON pt.id = p.party_id
+       LEFT JOIN branches b ON b.id = p.branch_id
+       LEFT JOIN users u ON u.id = p.created_by
+       WHERE p.id = :id AND (p.branch_id IS NULL OR b.business_id = :businessId)
+       LIMIT 1`,
+      { id: paymentId, businessId: req.user.business_id }
+    );
+    if (!payment) {
+      throw badRequest("Payment record not found");
+    }
+    if (payment.branch_id) {
+      await assertBranchAccess(req.user, payment.branch_id);
+    }
+
+    const rawAllocs = await query(
+      `SELECT pa.*
+       FROM payment_allocations pa
+       WHERE pa.payment_id = :id
+       ORDER BY pa.id ASC`,
+      { id: paymentId }
+    );
+
+    const allocations = [];
+    for (const a of rawAllocs) {
+      let currentTotal = 0;
+      let currentPaid = 0;
+      let currentBalance = 0;
+      let txDate = "";
+
+      if (a.reference_type === "sale" && a.reference_id) {
+        const [so] = await query(
+          `SELECT total_amount, paid_amount, balance_amount, sale_date FROM sale_orders WHERE id = ?`,
+          [a.reference_id]
+        );
+        if (so) {
+          currentTotal = round2(so.total_amount);
+          currentPaid = round2(so.paid_amount);
+          currentBalance = round2(so.balance_amount);
+          txDate = dateValue(so.sale_date) || "";
+        }
+      } else if (a.reference_type === "purchase" && a.reference_id) {
+        const [po] = await query(
+          `SELECT total_amount, paid_amount, balance_amount, purchase_date FROM purchase_orders WHERE id = ?`,
+          [a.reference_id]
+        );
+        if (po) {
+          currentTotal = round2(po.total_amount);
+          currentPaid = round2(po.paid_amount);
+          currentBalance = round2(po.balance_amount);
+          txDate = dateValue(po.purchase_date) || "";
+        }
+      } else if (a.reference_type === "opening_balance" && payment.party_id) {
+        const [pt] = await query(
+          `SELECT opening_balance, opening_balance_paid, opening_balance_date FROM parties WHERE id = ?`,
+          [payment.party_id]
+        );
+        if (pt) {
+          currentTotal = round2(pt.opening_balance);
+          currentPaid = round2(pt.opening_balance_paid);
+          currentBalance = round2(Math.max(0, currentTotal - currentPaid));
+          txDate = dateValue(pt.opening_balance_date) || "";
+        }
+      }
+
+      const appliedAmt = round2(a.applied_amount);
+      allocations.push({
+        id: a.id,
+        referenceType: a.reference_type,
+        referenceId: a.reference_id,
+        referenceNumber: a.reference_number || (a.reference_type === "opening_balance" ? "Opening Balance" : `#${a.reference_id}`),
+        transactionDate: txDate,
+        totalAmount: currentTotal,
+        appliedAmount: appliedAmt,
+        balanceBefore: round2(currentBalance + appliedAmt),
+        balanceAfter: currentBalance,
+        statusAfter: currentBalance <= 0 ? "Paid" : currentPaid > 0 ? "Partially Paid" : "Unpaid"
+      });
+    }
+
+    res.json({
+      id: payment.id,
+      paymentNumber: payment.payment_number || `PAY-${payment.id}`,
+      direction: payment.direction,
+      partyId: payment.party_id,
+      partyName: payment.party_name || "N/A",
+      partyType: payment.party_type || "customer",
+      partyPhone: payment.party_phone || "",
+      branchId: payment.branch_id,
+      branchName: payment.branch_name || "Main Branch",
+      paymentDate: dateValue(payment.payment_date) || "",
+      amount: round2(payment.amount),
+      appliedAmount: round2(payment.applied_amount || payment.amount),
+      advanceAmount: round2(payment.advance_amount || 0),
+      account: payment.account || payment.payment_method || "cash",
+      paymentMethod: payment.payment_method || "cash",
+      referenceNumber: payment.reference_number || "",
+      notes: payment.notes || "",
+      createdByName: payment.created_by_name || "System",
+      createdAt: payment.created_at,
+      allocations
+    });
+  })
+);
+
 // DELETE: Delete a payment and reverse all allocations atomically
 paymentsRouter.delete(
   "/:id",
   asyncHandler(async (req, res) => {
     const paymentId = req.params.id;
+    const reason = req.body?.reason ? String(req.body.reason).trim() : null;
 
     // Check user permission
     const canDelete =
@@ -777,7 +900,8 @@ paymentsRouter.delete(
           paymentNumber: payment.payment_number,
           amount: payment.amount,
           partyId: payment.party_id,
-          direction: payment.direction
+          direction: payment.direction,
+          ...(reason ? { reason } : {})
         }
       });
 

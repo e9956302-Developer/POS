@@ -15720,37 +15720,36 @@ body.lang-ur,
 }
 
 /* Lower-priority columns shrink first on compact / zoomed viewports */
-.party-payment-modal .payment-allocations-table .col-tx { width: 25%; }
-.party-payment-modal .payment-allocations-table .col-date { width: 13%; }
-.party-payment-modal .payment-allocations-table .col-total { width: 14%; }
-.party-payment-modal .payment-allocations-table .col-paid { width: 14%; }
-.party-payment-modal .payment-allocations-table .col-due { width: 15%; }
-.party-payment-modal .payment-allocations-table .col-apply { width: 19%; }
+.party-payment-modal .payment-allocations-table .col-tx { width: 17%; }
+.party-payment-modal .payment-allocations-table .col-date { width: 10%; }
+.party-payment-modal .payment-allocations-table .col-total { width: 11%; }
+.party-payment-modal .payment-allocations-table .col-paid { width: 11%; }
+.party-payment-modal .payment-allocations-table .col-due { width: 12%; }
+.party-payment-modal .payment-allocations-table .col-apply { width: 15%; }
+.party-payment-modal .payment-allocations-table .col-after { width: 12%; }
+.party-payment-modal .payment-allocations-table .col-status { width: 12%; }
 
-@media (max-width: 44rem) {
+@media (max-width: 48rem) {
   .party-payment-modal .payment-allocations-table .col-total,
-  .party-payment-modal .payment-allocations-table .col-paid {
-    width: 11%;
-    font-size: 0.68rem !important;
-  }
+  .party-payment-modal .payment-allocations-table .col-paid,
   .party-payment-modal .payment-allocations-table .col-date {
-    width: 12%;
-    font-size: 0.68rem !important;
+    display: none;
   }
-  .party-payment-modal .payment-allocations-table .col-tx { width: 26%; }
-  .party-payment-modal .payment-allocations-table .col-due { width: 17%; }
-  .party-payment-modal .payment-allocations-table .col-apply { width: 23%; }
+  .party-payment-modal .payment-allocations-table .col-tx { width: 24%; }
+  .party-payment-modal .payment-allocations-table .col-due { width: 18%; }
+  .party-payment-modal .payment-allocations-table .col-apply { width: 22%; }
+  .party-payment-modal .payment-allocations-table .col-after { width: 18%; }
+  .party-payment-modal .payment-allocations-table .col-status { width: 18%; }
 }
 
 @media (max-width: 30rem) {
-  .party-payment-modal .payment-allocations-table .col-paid,
-  .party-payment-modal .payment-allocations-table .col-total {
+  .party-payment-modal .payment-allocations-table .col-status {
     display: none;
   }
-  .party-payment-modal .payment-allocations-table .col-tx { width: 34%; }
-  .party-payment-modal .payment-allocations-table .col-date { width: 18%; }
+  .party-payment-modal .payment-allocations-table .col-tx { width: 30%; }
   .party-payment-modal .payment-allocations-table .col-due { width: 22%; }
   .party-payment-modal .payment-allocations-table .col-apply { width: 26%; }
+  .party-payment-modal .payment-allocations-table .col-after { width: 22%; }
 }
 
 

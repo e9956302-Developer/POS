@@ -3028,6 +3028,8 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
           onClose={() => setPartyPaymentState({ isOpen: false, partyId: null, direction: "out", initialTransaction: null })}
           parties={context.parties || []}
           branches={context.branches || []}
+          defaultBranchId={context.session?.branch_id || context.session?.branchId}
+          currentUserName={context.session?.full_name || ""}
           preselectedPartyId={partyPaymentState.partyId}
           initialDirection={partyPaymentState.direction}
           initialTransaction={partyPaymentState.initialTransaction}

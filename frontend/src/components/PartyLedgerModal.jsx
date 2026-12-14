@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { api } from "../api.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
+import { PaymentDetailModal } from "./PaymentDetailModal.jsx";
 
 export function PartyLedgerModal({
   isOpen,
@@ -19,6 +20,7 @@ export function PartyLedgerModal({
   const [expandedPaymentIds, setExpandedPaymentIds] = useState(new Set());
   const [deletingPaymentId, setDeletingPaymentId] = useState(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
+  const [detailPaymentId, setDetailPaymentId] = useState(null);
 
   const fetchLedger = useCallback(async () => {
     if (!party?.id) return;
@@ -359,9 +361,21 @@ export function PartyLedgerModal({
 
                           {/* Reference */}
                           <td>
-                            <strong style={{ fontFamily: "var(--font-mono, monospace)" }}>
-                              {row.referenceNumber}
-                            </strong>
+                            {isPayment && row.paymentId ? (
+                              <button
+                                type="button"
+                                className="ghost-btn btn-sm"
+                                onClick={() => setDetailPaymentId(row.paymentId)}
+                                title="View payment details & print receipt"
+                                style={{ padding: 0, fontFamily: "var(--font-mono, monospace)", fontWeight: 700, color: "var(--primary)", textDecoration: "underline" }}
+                              >
+                                {row.referenceNumber}
+                              </button>
+                            ) : (
+                              <strong style={{ fontFamily: "var(--font-mono, monospace)" }}>
+                                {row.referenceNumber}
+                              </strong>
+                            )}
                             {isPayment && (
                               <span style={{ display: "block", fontSize: "0.72rem", color: "var(--text-muted)" }}>
                                 {row.account} ({row.paymentMethod})
@@ -515,6 +529,17 @@ export function PartyLedgerModal({
           </button>
         </div>
       </div>
+
+      <PaymentDetailModal
+        isOpen={Boolean(detailPaymentId)}
+        paymentId={detailPaymentId}
+        onClose={() => setDetailPaymentId(null)}
+        canDeletePayment={canDeletePayment}
+        onPaymentDeleted={async () => {
+          await fetchLedger();
+          if (onPaymentDeleted) onPaymentDeleted();
+        }}
+      />
     </div>
   );
 }

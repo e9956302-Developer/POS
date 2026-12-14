@@ -1363,6 +1363,8 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
           onClose={() => setPaymentModalState({ isOpen: false, partyId: null, direction: "in" })}
           parties={list}
           branches={context.branches || []}
+          defaultBranchId={context.session?.branch_id || context.session?.branchId}
+          currentUserName={context.session?.full_name || ""}
           preselectedPartyId={paymentModalState.partyId}
           initialDirection={paymentModalState.direction}
           onPaymentSuccess={() => {
