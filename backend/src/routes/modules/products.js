@@ -300,7 +300,7 @@ productsRouter.put(
   requirePermission("inventory", "edit"),
   asyncHandler(async (req, res) => {
     const [existing] = await query(
-      "SELECT id, branch_id FROM products WHERE id = ? AND business_id = ?",
+      "SELECT id, branch_id, has_imei, opening_stock_quantity FROM products WHERE id = ? AND business_id = ?",
       [req.params.id, req.user.business_id]
     );
     if (!existing) {
@@ -372,9 +372,37 @@ productsRouter.put(
       params.isActive = isActive ? 1 : 0;
     }
 
-    if (updates.length) {
-      await query(`UPDATE products SET ${updates.join(", ")} WHERE id = :id AND business_id = :businessId`, params);
-    }
+    const nextOpeningQty =
+      req.body.openingStockQuantity !== undefined ? Math.max(0, Number(req.body.openingStockQuantity || 0)) : null;
+
+    await withTransaction(async (connection) => {
+      if (updates.length) {
+        await connection.execute(
+          `UPDATE products SET ${updates.join(", ")} WHERE id = :id AND business_id = :businessId`,
+          params
+        );
+      }
+
+      if (nextOpeningQty !== null && !existing.has_imei) {
+        const oldOpeningQty = Number(existing.opening_stock_quantity || 0);
+        const delta = nextOpeningQty - oldOpeningQty;
+        if (delta !== 0) {
+          const [stockRows] = await connection.execute(
+            "SELECT id, quantity FROM product_stocks WHERE branch_id = ? AND product_id = ? FOR UPDATE",
+            [existing.branch_id, req.params.id]
+          );
+          if (stockRows.length) {
+            const nextQty = Math.max(0, Number(stockRows[0].quantity || 0) + delta);
+            await connection.execute("UPDATE product_stocks SET quantity = ? WHERE id = ?", [nextQty, stockRows[0].id]);
+          } else if (delta > 0) {
+            await connection.execute(
+              "INSERT INTO product_stocks (business_id, branch_id, product_id, quantity) VALUES (?, ?, ?, ?)",
+              [req.user.business_id, existing.branch_id, req.params.id, delta]
+            );
+          }
+        }
+      }
+    });
 
     const [updated] = await query(
       `SELECT p.*, c.name AS category_name, b.name AS branch_name
