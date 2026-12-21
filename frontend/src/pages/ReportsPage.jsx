@@ -360,21 +360,37 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     setIsDisbursing(true);
     setError("");
     try {
-      const payload = {
-        periodLabel: dividendData?.period?.label || "Current Period",
-        paymentMethod: disburseForm.paymentMethod,
-        referenceDetails: disburseForm.referenceDetails.trim() || undefined,
-        notes: disburseForm.notes.trim() || undefined
-      };
-      if (disbursingTarget && !disbursingTarget.all && disbursingTarget.partnerId) {
-        payload.partnerId = disbursingTarget.partnerId;
+      const allEligible = (dividendData?.dividends?.partnerDistributions || []).filter(
+        (p) => !p.isDisbursed && Number(p.dividendAmount || 0) > 0
+      );
+      const selected =
+        disbursingTarget && !disbursingTarget.all && disbursingTarget.partnerId
+          ? allEligible.filter((p) => Number(p.partnerId) === Number(disbursingTarget.partnerId))
+          : allEligible;
+
+      if (selected.length === 0) {
+        setError("No eligible dividend distributions found for this period.");
+        setIsDisbursing(false);
+        return;
       }
 
+      const payload = {
+        periodLabel: dividendData?.period?.label || "Current Period",
+        distributions: selected.map((p) => ({
+          partnerId: p.partnerId,
+          amount: Number(p.dividendAmount),
+          paymentMethod: disburseForm.paymentMethod,
+          referenceDetails: disburseForm.referenceDetails.trim() || undefined,
+          notes: disburseForm.notes.trim() || undefined
+        }))
+      };
+
       const result = await api.disburseBranchDividends(branchId, payload);
+      const voucherNums = (result.vouchers || []).map((v) => v.voucherNumber || v);
       setDisburseSuccessMsg(
-        result.transactions?.length > 1
-          ? `Successfully disbursed dividends to ${result.transactions.length} partners (${result.vouchers?.join(", ")})`
-          : `Successfully disbursed dividend (${result.vouchers?.[0] || result.transactions?.[0]?.voucher_number || "Voucher Generated"})`
+        voucherNums.length > 1
+          ? `Successfully disbursed dividends to ${voucherNums.length} partners (${voucherNums.join(", ")})`
+          : `Successfully disbursed dividend (${voucherNums[0] || "Voucher Generated"})`
       );
       setDisbursingTarget(null);
       setDisburseForm({ paymentMethod: "cash", referenceDetails: "", notes: "" });
