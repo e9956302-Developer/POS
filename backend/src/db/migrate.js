@@ -117,7 +117,8 @@ export async function runMigrations() {
     const { migratePartnersEquity } = await import("./migratePartnersEquity.js");
     await migratePartnersEquity();
   } catch (err) {
-    console.warn("Partners equity migration notice:", err.message);
+    console.error("Partners equity migration failed:", err);
+    throw err;
   }
 
   // 3. Scan migrations directory

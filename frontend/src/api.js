@@ -256,16 +256,17 @@ export const api = {
   createPartner: (payload) => request("/partners", { method: "POST", body: JSON.stringify(payload) }),
   updatePartner: (id, payload) => request(`/partners/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   partnerTransactions: (partnerId, query = "") => request(`/partners/${partnerId}/transactions${query}`),
+  partnerTransactionDetail: (transactionId) => request(`/partners/transactions/${transactionId}`),
   createPartnerTransaction: (partnerId, payload) =>
     request(`/partners/${partnerId}/transactions`, { method: "POST", body: JSON.stringify(payload) }),
   reversePartnerTransaction: (txId, reason) =>
     request(`/partners/transactions/${txId}/reverse`, { method: "POST", body: JSON.stringify({ reason }) }),
   partnerCapitalSummary: (partnerId) => request(`/partners/${partnerId}/capital-summary`),
+  partnerAccountBalance: (branchId, account = "cash") =>
+    request(`/partners/account-balance?${new URLSearchParams({ branchId: String(branchId), account }).toString()}`),
   branchPartnerShares: (branchId) => request(`/partners/branches/${branchId}/shares`),
   updateBranchPartnerShares: (branchId, payload) =>
     request(`/partners/branches/${branchId}/shares`, { method: "PUT", body: JSON.stringify(payload) }),
-  disburseBranchDividends: (branchId, payload) =>
-    request(`/partners/branches/${branchId}/disburse-dividends`, { method: "POST", body: JSON.stringify(payload) }),
   branchEquityOverview: () => request("/partners/branch-equity-overview"),
   dividendDeclarations: (query = "") => request(`/partners/declarations${query}`),
   dividendDeclarationDetail: (id) => request(`/partners/declarations/${id}`),

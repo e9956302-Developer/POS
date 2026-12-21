@@ -5,7 +5,7 @@ import { BarChart, DonutChart } from "../components/Charts.jsx";
 import { exportToCSV } from "../utils/export.js";
 import { openWhatsAppReminder } from "../utils/whatsapp.js";
 import { SalaryVoucherModal } from "../components/SalaryVoucherModal.jsx";
-import { PartnerVoucherModal } from "../components/PartnerVoucherModal.jsx";
+import { PartnerDividendsPanel } from "../components/PartnerDividendsPanel.jsx";
 import { ReportLetterhead, AccountingSummaryRibbon, ReportSignatures } from "../components/ReportTemplate.jsx";
 
 export const REPORT_TABS = [
@@ -59,6 +59,13 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
 
+  useEffect(() => {
+    if (activeTab === "dividends" && reportBranchId === "all" && context?.branches?.length) {
+      const preferredBranch = context?.session?.branch_id || context.branches[0].id;
+      setReportBranchId(String(preferredBranch));
+    }
+  }, [activeTab, reportBranchId, context?.branches, context?.session?.branch_id]);
+
   // Data States
   const [pnlData, setPnlData] = useState(null);
   const [profitData, setProfitData] = useState(null);
@@ -77,13 +84,6 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
   const [salaryTimeScope, setSalaryTimeScope] = useState("month"); // "month" | "all"
   const [salarySearch, setSalarySearch] = useState("");
   const [viewingSalaryVoucher, setViewingSalaryVoucher] = useState(null);
-
-  // Partner Dividends & Voucher States
-  const [viewingPartnerVoucher, setViewingPartnerVoucher] = useState(null);
-  const [disbursingTarget, setDisbursingTarget] = useState(null);
-  const [disburseForm, setDisburseForm] = useState({ paymentMethod: "cash", referenceDetails: "", notes: "" });
-  const [isDisbursing, setIsDisbursing] = useState(false);
-  const [disburseSuccessMsg, setDisburseSuccessMsg] = useState("");
 
   const [search, setSearch] = useState("");
 
@@ -141,15 +141,18 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     loadActiveReport();
   }, [activeTab, reportBranchId, reportPeriod, salaryMonthFilter, salaryTimeScope]);
 
-  async function loadActiveReport() {
+  async function loadActiveReport(rangeOverride = null) {
     setLoading(true);
     setError("");
     try {
       const q = new URLSearchParams();
       if (reportBranchId && reportBranchId !== "all") q.append("branchId", String(reportBranchId));
-      if (reportPeriod) q.append("period", reportPeriod);
-      if (reportPeriod === "custom" && customStart) q.append("startDate", customStart);
-      if (reportPeriod === "custom" && customEnd) q.append("endDate", customEnd);
+      const resolvedPeriod = rangeOverride ? "custom" : reportPeriod;
+      if (resolvedPeriod) q.append("period", resolvedPeriod);
+      const startDate = rangeOverride?.startDate || customStart;
+      const endDate = rangeOverride?.endDate || customEnd;
+      if (resolvedPeriod === "custom" && startDate) q.append("startDate", startDate);
+      if (resolvedPeriod === "custom" && endDate) q.append("endDate", endDate);
 
       if (activeTab === "pnl") {
         const data = await api.reportPnL(`?${q.toString()}`);
@@ -350,63 +353,6 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     exportToCSV("Branch_Dividend_Payout_Report", exportRows, [], exportMeta);
   }
 
-  async function handleDisburseSubmit(e) {
-    e.preventDefault();
-    const branchId = dividendData?.branch?.id || reportBranchId;
-    if (!branchId || branchId === "all") {
-      setError("Please select a specific store branch before disbursing dividends.");
-      return;
-    }
-    setIsDisbursing(true);
-    setError("");
-    try {
-      const allEligible = (dividendData?.dividends?.partnerDistributions || []).filter(
-        (p) => !p.isDisbursed && Number(p.dividendAmount || 0) > 0
-      );
-      const selected =
-        disbursingTarget && !disbursingTarget.all && disbursingTarget.partnerId
-          ? allEligible.filter((p) => Number(p.partnerId) === Number(disbursingTarget.partnerId))
-          : allEligible;
-
-      if (selected.length === 0) {
-        setError("No eligible dividend distributions found for this period.");
-        setIsDisbursing(false);
-        return;
-      }
-
-      const payload = {
-        periodLabel: dividendData?.period?.label || "Current Period",
-        distributions: selected.map((p) => ({
-          partnerId: p.partnerId,
-          amount: Number(p.dividendAmount),
-          paymentMethod: disburseForm.paymentMethod,
-          referenceDetails: disburseForm.referenceDetails.trim() || undefined,
-          notes: disburseForm.notes.trim() || undefined
-        }))
-      };
-
-      const result = await api.disburseBranchDividends(branchId, payload);
-      const voucherNums = (result.vouchers || []).map((v) => v.voucherNumber || v);
-      setDisburseSuccessMsg(
-        voucherNums.length > 1
-          ? `Successfully disbursed dividends to ${voucherNums.length} partners (${voucherNums.join(", ")})`
-          : `Successfully disbursed dividend (${voucherNums[0] || "Voucher Generated"})`
-      );
-      setDisbursingTarget(null);
-      setDisburseForm({ paymentMethod: "cash", referenceDetails: "", notes: "" });
-      // Reload active report
-      loadActiveReport();
-      // If single transaction, show voucher immediately
-      if (result.transactions?.length === 1) {
-        setViewingPartnerVoucher(result.transactions[0]);
-      }
-    } catch (err) {
-      setError(err.message || "Failed to disburse dividends.");
-    } finally {
-      setIsDisbursing(false);
-    }
-  }
-
   // --- OPERATING EXPENSES FILTERED LEDGER ---
   const filteredExpenses = useMemo(() => {
     return expenseList.filter((exp) => {
@@ -530,7 +476,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
               onChange={(e) => setReportBranchId(e.target.value)}
               className="accounting-filter-select"
             >
-              <option value="all">🌐 All Store Outlets</option>
+              {activeTab !== "dividends" && <option value="all">🌐 All Store Outlets</option>}
               {context.branches?.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name} ({b.code})
@@ -1400,202 +1346,20 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
       {/* TAB 3: BRANCH DIVIDEND PAYOUT & PROFIT DISTRIBUTION */}
       {/* ======================================================== */}
       {activeTab === "dividends" && (
-        <>
-          {/* Executive Dividend Distribution Financial Metrics */}
-          <AccountingSummaryRibbon
-            title="Equity & Dividend Distribution Summary"
-            items={[
-              {
-                label: "Net Distributable Income",
-                value: `Rs. ${Math.round(dividendData?.financials?.netProfit || 0).toLocaleString()}`,
-                subtitle: `Net Margin: ${dividendData?.financials?.netMarginPct || "0.00"}%`,
-                tone: (dividendData?.financials?.netProfit || 0) >= 0 ? "success" : "danger",
-                badge: (dividendData?.financials?.netProfit || 0) >= 0 ? "NET PROFIT" : "NET LOSS"
-              },
-              {
-                label: "Net Trading Revenue",
-                value: `Rs. ${Math.round(dividendData?.financials?.adjustedRevenue || 0).toLocaleString()}`,
-                subtitle: `${dividendData?.financials?.totalOrders || 0} orders billed`,
-                tone: "info"
-              },
-              {
-                label: "Configured Equity",
-                value: `${dividendData?.dividends?.totalConfiguredShare?.toFixed(2) || "0.00"}%`,
-                subtitle: `${dividendData?.dividends?.partnerDistributions?.length || 0} partners configured`,
-                tone: dividendData?.dividends?.totalConfiguredShare === 100 ? "success" : "warning"
-              },
-              {
-                label: "Total Dividend Disbursed",
-                value: `Rs. ${Math.round(dividendData?.dividends?.totalDividendDisbursed || 0).toLocaleString()}`,
-                subtitle: (dividendData?.dividends?.totalDividendPayable || 0) > (dividendData?.dividends?.totalDividendDisbursed || 0)
-                  ? `Rs. ${Math.round((dividendData?.dividends?.totalDividendPayable || 0) - (dividendData?.dividends?.totalDividendDisbursed || 0)).toLocaleString()} pending`
-                  : "All settled",
-                tone: "success"
-              }
-            ]}
-          />
-
-          {disburseSuccessMsg && (
-            <div className="alert success no-print" style={{ marginBottom: "1rem" }}>
-              ✓ {disburseSuccessMsg}
-            </div>
-          )}
-
-          {/* Partner Dividend Allocation Table */}
-          <SectionCard
-            title={`Partner Dividend Shares — ${dividendData?.branch?.name || activeBranchName}`}
-            subtitle={`Profit distribution calculated from certified equity share percentages for ${dividendData?.period?.label || "Period"}.`}
-            action={
-              <div style={{ display: "flex", gap: "8px" }} className="no-print">
-                {dividendData?.financials?.netProfit > 0 &&
-                  (dividendData?.dividends?.partnerDistributions || []).some((p) => !p.isDisbursed && p.dividendAmount > 0) && (
-                    <button
-                      type="button"
-                      className="primary-btn btn-sm"
-                      onClick={() => {
-                        setDisbursingTarget({ all: true });
-                        setDisburseSuccessMsg("");
-                      }}
-                      title="Disburse dividends for all eligible partners in this branch period"
-                    >
-                      💰 Disburse All
-                    </button>
-                  )}
-                <button className="secondary-btn btn-sm" onClick={triggerPrint} title="Print report">
-                  🖨️ Print
-                </button>
-                <button className="secondary-btn btn-sm" onClick={handleExportDividendCSV}>
-                  📥 Export CSV
-                </button>
-              </div>
-            }
-          >
-            <div className="table-responsive" style={{ overflowX: "auto", width: "100%" }}>
-              <table className="accounting-data-table" style={{ minWidth: "860px", width: "100%" }}>
-                <thead>
-                  <tr>
-                    <th style={{ minWidth: "150px", whiteSpace: "nowrap" }}>Partner Name</th>
-                    <th style={{ minWidth: "130px", whiteSpace: "nowrap" }}>CNIC / Phone</th>
-                    <th style={{ minWidth: "110px", textAlign: "right", whiteSpace: "nowrap" }}>Equity Share (%)</th>
-                    <th style={{ minWidth: "140px", textAlign: "right", whiteSpace: "nowrap" }}>Profit / Loss Share (PKR)</th>
-                    <th style={{ minWidth: "140px", textAlign: "right", whiteSpace: "nowrap" }}>Dividend Payout (PKR)</th>
-                    <th style={{ minWidth: "90px", textAlign: "center", whiteSpace: "nowrap" }}>Status</th>
-                    <th className="no-print" style={{ minWidth: "90px", textAlign: "center", whiteSpace: "nowrap" }}>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(dividendData?.dividends?.partnerDistributions || []).length === 0 ? (
-                    <tr>
-                      <td colSpan={7} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
-                        No equity partners configured for this branch. Go to <strong>Admin ➔ Partners & Equity</strong> to assign branch equity shares.
-                      </td>
-                    </tr>
-                  ) : (
-                    dividendData.dividends.partnerDistributions.map((partner) => (
-                      <tr key={partner.partnerId}>
-                        <td style={{ fontWeight: "700" }}>
-                          {partner.partnerName}
-                        </td>
-                        <td style={{ fontFamily: "var(--font-mono, monospace)", fontSize: "0.85rem" }}>
-                          <div>{partner.phone || "—"}</div>
-                          {partner.cnic && <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{partner.cnic}</div>}
-                        </td>
-                        <td className="num-cell" style={{ fontWeight: "700" }}>
-                          {partner.sharePercentage.toFixed(2)}%
-                        </td>
-                        <td
-                          className={`num-cell ${(dividendData?.financials?.netProfit || 0) >= 0 ? "positive-amount" : "negative-amount"}`}
-                        >
-                          {(dividendData?.financials?.netProfit || 0) >= 0
-                            ? `+Rs. ${Math.round(partner.dividendAmount).toLocaleString()}`
-                            : `-Rs. ${Math.round(partner.lossShareAmount).toLocaleString()}`}
-                        </td>
-                        <td
-                          className="num-cell"
-                          style={{
-                            fontWeight: "800",
-                            color: partner.dividendAmount > 0 ? "var(--positive, #10b981)" : "var(--text-muted)"
-                          }}
-                        >
-                          Rs. {Math.round(partner.dividendAmount).toLocaleString()}
-                        </td>
-                        <td style={{ textAlign: "center" }}>
-                          {partner.isDisbursed ? (
-                            <span
-                              className="status-pill status-success"
-                              title={`Disbursed on ${partner.disbursementDate || "record"}`}
-                            >
-                              ✓ Disbursed
-                            </span>
-                          ) : partner.dividendAmount > 0 ? (
-                            <span className="status-pill status-warning">Payable</span>
-                          ) : (
-                            <span className="status-pill status-neutral">No Payout</span>
-                          )}
-                        </td>
-                        <td className="no-print" style={{ textAlign: "center" }}>
-                          {partner.isDisbursed ? (
-                            <button
-                              type="button"
-                              className="ghost-btn btn-sm"
-                              onClick={() =>
-                                setViewingPartnerVoucher({
-                                  voucher_number: partner.disbursementVoucher,
-                                  transaction_type: "dividend_payout",
-                                  amount: partner.dividendAmount,
-                                  partner_name: partner.partnerName,
-                                  branch_name: dividendData?.branch?.name || activeBranchName,
-                                  period_label: dividendData?.period?.label,
-                                  payment_method: partner.disbursementMethod || "cash",
-                                  transaction_date: partner.disbursementDate || new Date().toISOString().slice(0, 10)
-                                })
-                              }
-                              title="View & print official dividend payout voucher slip"
-                            >
-                              🧾 Slip
-                            </button>
-                          ) : partner.dividendAmount > 0 ? (
-                            <button
-                              type="button"
-                              className="primary-btn btn-sm"
-                              onClick={() => {
-                                setDisbursingTarget(partner);
-                                setDisburseSuccessMsg("");
-                              }}
-                              title="Disburse dividend to partner"
-                            >
-                              💸 Pay Out
-                            </button>
-                          ) : (
-                            <span style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>—</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-                <tfoot>
-                  <tr className="accounting-grand-total-row">
-                    <td colSpan={2} style={{ fontWeight: "800" }}>GRAND TOTAL BRANCH DISTRIBUTION</td>
-                    <td className="num-cell" style={{ fontWeight: "800" }}>
-                      {dividendData?.dividends?.totalConfiguredShare?.toFixed(2) || "0.00"}%
-                    </td>
-                    <td className={`num-cell ${(dividendData?.financials?.netProfit || 0) >= 0 ? "positive-amount" : "negative-amount"}`} style={{ fontWeight: "800" }}>
-                      Rs. {Math.round(dividendData?.financials?.netProfit || 0).toLocaleString()}
-                    </td>
-                    <td className="num-cell positive-amount" style={{ fontSize: "1.05rem", fontWeight: "900" }}>
-                      Rs. {Math.round(dividendData?.dividends?.totalDividendPayable || 0).toLocaleString()}
-                    </td>
-                    <td colSpan={2} className="no-print"></td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </SectionCard>
-
-          {/* Audit Verification & Authorization Signatures Block */}
-          <ReportSignatures docType="Partner Dividend Distribution & Equity Certification" />
-        </>
+        <PartnerDividendsPanel
+          data={dividendData}
+          branchId={reportBranchId}
+          branchName={activeBranchName}
+          companyName={companyName}
+          companyLogo={companyLogo}
+          onRefresh={loadActiveReport}
+          onApplyRange={(startDate, endDate) => {
+            setCustomStart(startDate);
+            setCustomEnd(endDate);
+            setReportPeriod("custom");
+            loadActiveReport({ startDate, endDate });
+          }}
+        />
       )}
 
       {/* ======================================================== */}
@@ -2452,129 +2216,6 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
         />
       )}
 
-      {/* MODAL: DISBURSE DIVIDEND */}
-      {disbursingTarget && (
-        <div className="modal-backdrop" onClick={() => !isDisbursing && setDisbursingTarget(null)} style={{ zIndex: 1100 }}>
-          <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
-            <form onSubmit={handleDisburseSubmit}>
-              <div className="modal-header">
-                <div>
-                  <h3 style={{ margin: 0 }}>
-                    💸 {disbursingTarget.all ? "Batch Disburse Branch Dividends" : `Disburse Dividend: ${disbursingTarget.partnerName}`}
-                  </h3>
-                  <p className="muted" style={{ margin: "2px 0 0", fontSize: "0.82rem" }}>
-                    Branch: <strong>{dividendData?.branch?.name || activeBranchName}</strong> | Period: <strong>{dividendData?.period?.label}</strong>
-                  </p>
-                </div>
-                <button type="button" className="close-btn" onClick={() => !isDisbursing && setDisbursingTarget(null)}>
-                  ✕
-                </button>
-              </div>
-
-              <div className="modal-body form-grid">
-                {error && <div className="alert error">{error}</div>}
-
-                <div
-                  style={{
-                    background: "var(--surface-strong)",
-                    padding: "12px 14px",
-                    borderRadius: "8px",
-                    border: "1px solid var(--border)",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center"
-                  }}
-                >
-                  <div>
-                    <span style={{ fontSize: "0.82rem", color: "var(--text-muted)", display: "block" }}>
-                      {disbursingTarget.all ? "Total Undisbursed Dividends Payable:" : `Payable to ${disbursingTarget.partnerName}:`}
-                    </span>
-                    <strong style={{ fontSize: "1.25rem", color: "var(--positive)", fontWeight: "800" }}>
-                      Rs. {Math.round(
-                        disbursingTarget.all
-                          ? (dividendData?.dividends?.partnerDistributions || [])
-                              .filter((p) => !p.isDisbursed && p.dividendAmount > 0)
-                              .reduce((s, p) => s + p.dividendAmount, 0)
-                          : disbursingTarget.dividendAmount
-                      ).toLocaleString()}
-                    </strong>
-                  </div>
-                  <span
-                    style={{
-                      background: "var(--positive-bg)",
-                      color: "var(--positive)",
-                      border: "1px solid var(--positive-border, transparent)",
-                      padding: "4px 8px",
-                      borderRadius: "6px",
-                      fontWeight: "700",
-                      fontSize: "0.78rem"
-                    }}
-                  >
-                    Certified Net Profit
-                  </span>
-                </div>
-
-                <label>
-                  <span style={{ fontWeight: "700", fontSize: "0.86rem" }}>Payment Channel:</span>
-                  <select
-                    value={disburseForm.paymentMethod}
-                    onChange={(e) => setDisburseForm({ ...disburseForm, paymentMethod: e.target.value })}
-                    className="input-select"
-                    style={{ width: "100%", padding: "8px 10px", marginTop: "4px" }}
-                  >
-                    <option value="cash">Cash In Hand / Till Drawer</option>
-                    <option value="bank_transfer">Online Bank Transfer / IBFT</option>
-                    <option value="cheque">Bank Cheque / Pay Order</option>
-                  </select>
-                </label>
-
-                <label>
-                  <span style={{ fontWeight: "700", fontSize: "0.86rem" }}>Reference / Cheque # (Optional):</span>
-                  <input
-                    type="text"
-                    placeholder="e.g. IBFT-98472 or Cheque # 40182"
-                    value={disburseForm.referenceDetails}
-                    onChange={(e) => setDisburseForm({ ...disburseForm, referenceDetails: e.target.value })}
-                    className="input-text"
-                    style={{ width: "100%", padding: "8px 10px", marginTop: "4px" }}
-                  />
-                </label>
-
-                <label>
-                  <span style={{ fontWeight: "700", fontSize: "0.86rem" }}>Remarks / Notes:</span>
-                  <textarea
-                    rows={2}
-                    placeholder="e.g. Approved monthly partner dividend payout"
-                    value={disburseForm.notes}
-                    onChange={(e) => setDisburseForm({ ...disburseForm, notes: e.target.value })}
-                    className="input-text"
-                    style={{ width: "100%", padding: "8px 10px", marginTop: "4px", resize: "vertical" }}
-                  />
-                </label>
-              </div>
-
-              <div className="modal-footer">
-                <button type="button" className="secondary-btn" onClick={() => setDisbursingTarget(null)} disabled={isDisbursing}>
-                  Cancel
-                </button>
-                <button type="submit" className="primary-btn" disabled={isDisbursing}>
-                  {isDisbursing ? "Disbursing..." : "Confirm & Generate Voucher"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Official Printable Partner Voucher Slip Modal */}
-      {viewingPartnerVoucher && (
-        <PartnerVoucherModal
-          voucher={viewingPartnerVoucher}
-          onClose={() => setViewingPartnerVoucher(null)}
-          shopName={companyName}
-          companyLogo={companyLogo}
-        />
-      )}
     </div>
   );
 }

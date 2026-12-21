@@ -175,7 +175,7 @@ test("partner capital deposit, drawings, ledger, and dividend disbursement workf
   assert.equal(summary.totals.totalDrawings, 40000);
   assert.equal(summary.totals.netBalance, 460000);
 
-  // 6. Test Disburse Dividends (Certified Profit Payout)
+  // 6. Legacy direct disbursement is retired in favor of declaration-backed payouts
   const disburseRes = await fetch(`${baseUrl}/api/partners/branches/${branchId}/disburse-dividends`, {
     method: "POST",
     headers: {
@@ -195,32 +195,11 @@ test("partner capital deposit, drawings, ledger, and dividend disbursement workf
       ]
     })
   });
-  assert.equal(disburseRes.status, 201);
-  const disburseData = await disburseRes.json();
-  assert.equal(disburseData.vouchers.length, 1);
-  assert.match(disburseData.vouchers[0].voucherNumber, /^DIV-\d{4}-\d{4}$/);
+  assert.equal(disburseRes.status, 410);
+  const retiredData = await disburseRes.json();
+  assert.match(retiredData.message, /Declare a dividend/);
 
-  // 7. Verify Duplicate Disbursement Rejection for the same period
-  const dupRes = await fetch(`${baseUrl}/api/partners/branches/${branchId}/disburse-dividends`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${adminToken}`
-    },
-    body: JSON.stringify({
-      periodLabel: "October 2026",
-      distributions: [
-        {
-          partnerId: partner.id,
-          amount: 75000,
-          paymentMethod: "bank_transfer"
-        }
-      ]
-    })
-  });
-  assert.equal(dupRes.status, 400); // Bad request: already disbursed!
-
-  // 8. Verify GET /api/partners contains live capital totals
+  // 7. Verify GET /api/partners contains live capital totals
   const allPartnersRes = await fetch(`${baseUrl}/api/partners`, {
     headers: { Authorization: `Bearer ${adminToken}` }
   });
@@ -230,6 +209,6 @@ test("partner capital deposit, drawings, ledger, and dividend disbursement workf
   assert.ok(currentPartner);
   assert.equal(currentPartner.totalCapitalInjected, 500000);
   assert.equal(currentPartner.totalDrawings, 40000);
-  assert.equal(currentPartner.totalDividendsPaid, 75000);
-  assert.equal(currentPartner.netCapitalBalance, 385000); // 500k - 40k - 75k = 385k
+  assert.equal(currentPartner.totalDividendsPaid, 0);
+  assert.equal(currentPartner.netCapitalBalance, 460000); // 500k - 40k; no payout was posted
 });

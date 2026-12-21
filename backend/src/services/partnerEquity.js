@@ -45,6 +45,37 @@ export function largestRemainderAllocate(totalRupees, items) {
   return withExact;
 }
 
+export function allocateWithCaps(totalRupees, items, capField) {
+  const allocations = new Map(items.map((item) => [item.partnerId, 0]));
+  let remaining = Math.round(Number(totalRupees) || 0);
+  let eligible = items.filter((item) => Number(item[capField] || 0) > 0);
+
+  while (remaining > 0 && eligible.length > 0) {
+    const weighted = largestRemainderAllocate(remaining, eligible);
+    const capped = weighted.filter((item) => item.allocated > Number(item[capField] || 0));
+    if (capped.length === 0) {
+      for (const item of weighted) {
+        allocations.set(item.partnerId, (allocations.get(item.partnerId) || 0) + item.allocated);
+      }
+      remaining = 0;
+      break;
+    }
+
+    for (const item of capped) {
+      const cap = Number(item[capField] || 0);
+      allocations.set(item.partnerId, (allocations.get(item.partnerId) || 0) + cap);
+      remaining -= cap;
+    }
+    const cappedIds = new Set(capped.map((item) => item.partnerId));
+    eligible = eligible.filter((item) => !cappedIds.has(item.partnerId));
+  }
+
+  return items.map((item) => ({
+    ...item,
+    allocated: allocations.get(item.partnerId) || 0
+  }));
+}
+
 export async function getAccountBalance(businessId, branchId, account = "cash", conn = null) {
   const exec = conn
     ? async (sql, params) => {

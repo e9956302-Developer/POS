@@ -1,21 +1,50 @@
+import { useEffect, useState } from "react";
+import { api } from "../api.js";
+
 /**
  * PartnerVoucherModal - Printable Official Partner Capital & Dividend Voucher Slip
  */
 export function PartnerVoucherModal({ voucher, onClose, shopName: propShopName = "", companyLogo: propCompanyLogo = null }) {
+  const [detail, setDetail] = useState(null);
+  const [detailError, setDetailError] = useState("");
+
+  useEffect(() => {
+    if (!voucher?.id || voucher.transaction_type !== "dividend_payout" || voucher.allocations) {
+      setDetail(null);
+      setDetailError("");
+      return;
+    }
+    let active = true;
+    setDetail(null);
+    setDetailError("");
+    api.partnerTransactionDetail(voucher.id)
+      .then((result) => {
+        if (active) setDetail(result);
+      })
+      .catch((err) => {
+        if (active) setDetailError(err.message || "Could not load payout allocation details");
+      });
+    return () => {
+      active = false;
+    };
+  }, [voucher?.id, voucher?.transaction_type, voucher?.allocations]);
+
   if (!voucher) return null;
 
-  const shopName = propShopName || voucher.shop_name || (typeof window !== "undefined" && window.__POS_COMPANY_NAME__) || "DigitalMarkaz360";
-  const companyLogo = propCompanyLogo || voucher.company_logo || voucher.business_logo || voucher.logo_url || (typeof window !== "undefined" && window.__POS_COMPANY_LOGO__) || null;
+  const voucherInfo = { ...voucher, ...(detail?.transaction || {}) };
+  const allocations = voucher.allocations || detail?.allocations || [];
 
-  const isDeposit = voucher.transaction_type === "capital_injection";
-  const isDividend = voucher.transaction_type === "dividend_payout";
-  const isDrawing = voucher.transaction_type === "drawing";
-  const isWithdrawal = voucher.transaction_type === "capital_withdrawal";
+  const shopName = propShopName || voucherInfo.shop_name || (typeof window !== "undefined" && window.__POS_COMPANY_NAME__) || "DigitalMarkaz360";
+  const companyLogo = propCompanyLogo || voucherInfo.company_logo || voucherInfo.business_logo || voucherInfo.logo_url || (typeof window !== "undefined" && window.__POS_COMPANY_LOGO__) || null;
+
+  const isDeposit = voucherInfo.transaction_type === "capital_injection";
+  const isDividend = voucherInfo.transaction_type === "dividend_payout";
+  const isDrawing = voucherInfo.transaction_type === "drawing";
 
   const voucherTitle = isDeposit
     ? "PARTNER CAPITAL DEPOSIT RECEIPT"
     : isDividend
-    ? "PARTNER DIVIDEND PAYMENT VOUCHER"
+    ? "PARTNER DIVIDEND PAYMENT VOUCHER (DIV)"
     : isDrawing
     ? "PARTNER DRAWING ADVANCE VOUCHER"
     : "CAPITAL REDUCTION / WITHDRAWAL VOUCHER";
@@ -38,6 +67,7 @@ export function PartnerVoucherModal({ voucher, onClose, shopName: propShopName =
         </div>
 
         <div className="modal-body" style={{ padding: "1.5rem", display: "flex", flexDirection: "column", gap: "16px" }}>
+          {detailError && <div className="alert error no-print" role="alert">{detailError}</div>}
           {/* Slip Document Sheet */}
           <div
             id="printable-partner-voucher"
@@ -70,7 +100,7 @@ export function PartnerVoucherModal({ voucher, onClose, shopName: propShopName =
                 )}
               </div>
               <div style={{ fontSize: "0.85rem", fontWeight: "700", color: "#4b5563" }}>
-                Branch: {voucher.branch_name || "Main Branch"} {voucher.branch_code ? `(${voucher.branch_code})` : ""}
+                Branch: {voucherInfo.branch_name || "Main Branch"} {voucherInfo.branch_code ? `(${voucherInfo.branch_code})` : ""}
               </div>
               <div
                 style={{
@@ -94,32 +124,44 @@ export function PartnerVoucherModal({ voucher, onClose, shopName: propShopName =
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", fontSize: "0.88rem", marginBottom: "16px" }}>
               <div>
                 <span style={{ color: "#6b7280" }}>Voucher #: </span>
-                <strong style={{ fontFamily: "var(--font-mono, monospace)", fontSize: "1rem" }}>{voucher.voucher_number || `VCH-${voucher.id}`}</strong>
+                <strong style={{ fontFamily: "var(--font-mono, monospace)", fontSize: "1rem" }}>{voucherInfo.voucher_number || `VCH-${voucherInfo.id}`}</strong>
               </div>
               <div style={{ textAlign: "right" }}>
                 <span style={{ color: "#6b7280" }}>Transaction Date: </span>
-                <strong>{voucher.transaction_date || "—"}</strong>
+                <strong>{voucherInfo.transaction_date || "—"}</strong>
               </div>
               <div>
                 <span style={{ color: "#6b7280" }}>Partner Name: </span>
-                <strong style={{ fontSize: "1rem" }}>{voucher.partner_name || "Partner"}</strong>
+                <strong style={{ fontSize: "1rem" }}>{voucherInfo.partner_name || "Partner"}</strong>
               </div>
               <div style={{ textAlign: "right" }}>
                 <span style={{ color: "#6b7280" }}>CNIC / Tax ID: </span>
-                <strong style={{ fontFamily: "var(--font-mono, monospace)" }}>{voucher.partner_cnic || "—"}</strong>
+                <strong style={{ fontFamily: "var(--font-mono, monospace)" }}>{voucherInfo.partner_cnic || "—"}</strong>
               </div>
               <div>
                 <span style={{ color: "#6b7280" }}>Payment Method: </span>
-                <strong style={{ textTransform: "uppercase" }}>{voucher.payment_method || "cash"}</strong>
+                <strong style={{ textTransform: "uppercase" }}>{voucherInfo.payment_method || "cash"}</strong>
               </div>
               <div style={{ textAlign: "right" }}>
                 <span style={{ color: "#6b7280" }}>Account Cycle: </span>
-                <strong style={{ color: "#1d4ed8" }}>{voucher.period_label || "Spot Settlement"}</strong>
+                <strong style={{ color: "#1d4ed8" }}>{voucherInfo.period_label || "Spot Settlement"}</strong>
               </div>
-              {voucher.reference_details && (
+              {voucherInfo.account && (
+                <div>
+                  <span style={{ color: "#6b7280" }}>Paid From: </span>
+                  <strong>{voucherInfo.account}</strong>
+                </div>
+              )}
+              {voucherInfo.created_by_name && (
+                <div style={{ textAlign: "right" }}>
+                  <span style={{ color: "#6b7280" }}>Recorded By: </span>
+                  <strong>{voucherInfo.created_by_name}</strong>
+                </div>
+              )}
+              {voucherInfo.reference_details && (
                 <div style={{ gridColumn: "1 / -1", background: "#f9fafb", padding: "6px 10px", borderRadius: "6px", fontSize: "0.84rem" }}>
                   <span style={{ color: "#6b7280" }}>Bank / Ref Details: </span>
-                  <strong>{voucher.reference_details}</strong>
+                  <strong>{voucherInfo.reference_details}</strong>
                 </div>
               )}
             </div>
@@ -139,17 +181,52 @@ export function PartnerVoucherModal({ voucher, onClose, shopName: propShopName =
                 {isDeposit ? "Total Capital Deposited / Credited" : "Net Payout Disbursed"}
               </div>
               <div style={{ fontSize: "1.8rem", fontWeight: "900", color: isDeposit ? "#059669" : "#1d4ed8", margin: "6px 0" }}>
-                Rs. {Math.round(Number(voucher.amount || 0)).toLocaleString()}
+                Rs. {Math.round(Number(voucherInfo.amount || 0)).toLocaleString()}
               </div>
               <div style={{ fontSize: "0.8rem", color: "#6b7280" }}>
                 Currency: PKR (Pakistani Rupee) — Double-Entry Equity Ledger Verified
               </div>
             </div>
 
+            {voucherInfo.component_balance_before !== null && voucherInfo.component_balance_before !== undefined && (
+              <div style={{ marginBottom: "1rem", fontSize: "0.84rem" }}>
+                <strong>{voucherInfo.affected_component || "Equity"} balance:</strong>{" "}
+                {Number(voucherInfo.component_balance_before).toLocaleString()} before → {Number(voucherInfo.component_balance_after).toLocaleString()} after
+              </div>
+            )}
+
+            {isDividend && allocations.length > 0 && (
+              <div style={{ marginBottom: "1rem" }}>
+                <strong>Declaration allocation and remaining balance</strong>
+                <table className="accounting-data-table" style={{ width: "100%", marginTop: "0.5rem" }}>
+                  <thead>
+                    <tr>
+                      <th>Declaration / Period</th>
+                      <th style={{ textAlign: "right" }}>Declared</th>
+                      <th style={{ textAlign: "right" }}>Taken before</th>
+                      <th style={{ textAlign: "right" }}>This payout</th>
+                      <th style={{ textAlign: "right" }}>Remaining</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {allocations.map((allocation, index) => (
+                      <tr key={`${allocation.declaration_number}-${index}`}>
+                        <td>{allocation.declaration_number} ({String(allocation.period_start || "").slice(0, 10)} to {String(allocation.period_end || "").slice(0, 10)})</td>
+                        <td className="num-cell">PKR {Number(allocation.declared_amount || 0).toLocaleString()}</td>
+                        <td className="num-cell">PKR {Number(allocation.payoutEvent?.paid_before || 0).toLocaleString()}</td>
+                        <td className="num-cell">PKR {Number(allocation.allocated_amount || 0).toLocaleString()}</td>
+                        <td className="num-cell">PKR {Number(allocation.payoutEvent?.remaining_after ?? allocation.remaining_payable ?? 0).toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             {/* Purpose Notes */}
-            {voucher.notes && (
+            {voucherInfo.notes && (
               <div style={{ fontSize: "0.82rem", color: "#4b5563", marginBottom: "16px", fontStyle: "italic", background: "#f8fafc", padding: "8px 12px", borderRadius: "6px" }}>
-                <strong>Remarks / Notes:</strong> {voucher.notes}
+                <strong>Remarks / Notes:</strong> {voucherInfo.notes}
               </div>
             )}
 

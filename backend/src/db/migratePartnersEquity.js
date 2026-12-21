@@ -208,6 +208,12 @@ export async function migratePartnersEquity() {
     if (!(await columnExists("partner_transactions", "affected_component"))) {
       await query("ALTER TABLE partner_transactions ADD COLUMN affected_component VARCHAR(30) NULL AFTER account");
     }
+    if (!(await columnExists("partner_transactions", "component_balance_before"))) {
+      await query("ALTER TABLE partner_transactions ADD COLUMN component_balance_before DECIMAL(14,2) NULL AFTER affected_component");
+    }
+    if (!(await columnExists("partner_transactions", "component_balance_after"))) {
+      await query("ALTER TABLE partner_transactions ADD COLUMN component_balance_after DECIMAL(14,2) NULL AFTER component_balance_before");
+    }
     if (!(await columnExists("partner_transactions", "is_reversed"))) {
       await query("ALTER TABLE partner_transactions ADD COLUMN is_reversed TINYINT(1) NOT NULL DEFAULT 0 AFTER notes");
     }

@@ -22,6 +22,10 @@ export function PartnerDividendPayoutModal({
 
   const [loading, setLoading] = useState(false);
   const [openLines, setOpenLines] = useState([]);
+  const [allDeclarationLines, setAllDeclarationLines] = useState([]);
+  const [historyEvents, setHistoryEvents] = useState([]);
+  const [selectedBranchId, setSelectedBranchId] = useState(branchId && branchId !== "all" ? String(branchId) : "");
+  const [accountBalance, setAccountBalance] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -38,6 +42,8 @@ export function PartnerDividendPayoutModal({
   useEffect(() => {
     if (!isOpen || !partner?.id) {
       setOpenLines([]);
+      setAllDeclarationLines([]);
+      setHistoryEvents([]);
       setAmountInput("");
       setError("");
       return;
@@ -47,14 +53,48 @@ export function PartnerDividendPayoutModal({
     api
       .partnerDividendHistory(partner.id)
       .then((res) => {
-        const lines = (res?.openBreakup || [])
-          .filter((l) => !branchId || branchId === "all" || Number(l.branch_id) === Number(branchId))
-          .map((l) => ({ ...l, appliedAmount: 0, isManual: false }));
+        const allLines = (res?.allLines || []).map((l) => ({ ...l, appliedAmount: 0, isManual: false }));
+        const branchIds = [...new Set(allLines.map((l) => String(l.branch_id)))];
+        const activeBranchId = branchId && branchId !== "all"
+          ? String(branchId)
+          : branchIds.length === 1
+          ? branchIds[0]
+          : "";
+        setSelectedBranchId(activeBranchId);
+        setAllDeclarationLines(allLines);
+        const lines = allLines.filter((l) => !activeBranchId || String(l.branch_id) === activeBranchId);
         setOpenLines(lines);
+        setHistoryEvents(res?.events || []);
       })
       .catch((err) => setError(err.message || "Failed to load open dividend balances"))
       .finally(() => setLoading(false));
   }, [isOpen, partner?.id, branchId]);
+
+  useEffect(() => {
+    if (!isOpen || !selectedBranchId || !account) {
+      setAccountBalance(null);
+      return;
+    }
+    let active = true;
+    api.partnerAccountBalance(selectedBranchId, account)
+      .then((res) => {
+        if (active) setAccountBalance(Number(res.balance));
+      })
+      .catch((err) => {
+        if (active) {
+          setAccountBalance(null);
+          setError(err.message || "Failed to load account balance");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, selectedBranchId, account]);
+
+  const branchOptions = useMemo(
+    () => [...new Map(allDeclarationLines.map((line) => [String(line.branch_id), { id: String(line.branch_id), name: line.branch_name }])).values()],
+    [allDeclarationLines]
+  );
 
   const totalRemaining = useMemo(
     () => round2(openLines.reduce((s, l) => s + Number(l.remaining_payable || 0), 0)),
@@ -105,8 +145,16 @@ export function PartnerDividendPayoutModal({
       setError("Payout amount must be greater than zero.");
       return;
     }
+    if (!selectedBranchId) {
+      setError("Select a branch before paying dividends.");
+      return;
+    }
     if (numAmt > totalRemaining) {
       setError(`Payout amount (PKR ${numAmt.toLocaleString()}) exceeds ${partner.name}'s remaining Dividend Payable (PKR ${totalRemaining.toLocaleString()}).`);
+      return;
+    }
+    if (accountBalance !== null && numAmt > accountBalance) {
+      setError(`Insufficient balance in account "${account}": available PKR ${accountBalance.toLocaleString()}, required PKR ${numAmt.toLocaleString()}.`);
       return;
     }
     if (Math.abs(totalAllocated - numAmt) > 0.01) {
@@ -117,7 +165,7 @@ export function PartnerDividendPayoutModal({
     setSubmitting(true);
     try {
       const res = await api.payPartnerDividend(partner.id, {
-        branchId: branchId && branchId !== "all" ? Number(branchId) : undefined,
+        branchId: Number(selectedBranchId),
         payoutDate,
         amount: numAmt,
         account,
@@ -128,7 +176,7 @@ export function PartnerDividendPayoutModal({
           .filter((l) => Number(l.appliedAmount || 0) > 0)
           .map((l) => ({ declarationLineId: l.id, allocatedAmount: round2(l.appliedAmount) }))
       });
-      if (onSuccess) onSuccess(res);
+      if (onSuccess) await onSuccess(res);
       onClose();
     } catch (err) {
       setError(err.message || "Failed to record dividend payout");
@@ -162,6 +210,28 @@ export function PartnerDividendPayoutModal({
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(clamp(10rem, 28%, 14rem), 1fr))", gap: "0.75rem" }}>
               <label>
+                <span>Branch *</span>
+                <select
+                  value={selectedBranchId}
+                  onChange={(e) => {
+                    const nextBranchId = e.target.value;
+                    setSelectedBranchId(nextBranchId);
+                    setAmountInput("");
+                    setOpenLines(
+                      allDeclarationLines
+                        .filter((line) => !nextBranchId || String(line.branch_id) === nextBranchId)
+                        .map((line) => ({ ...line, appliedAmount: 0, isManual: false }))
+                    );
+                  }}
+                  required
+                >
+                  <option value="">Select a branch</option>
+                  {branchOptions.map((branch) => (
+                    <option key={branch.id} value={branch.id}>{branch.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
                 <span>Payout Date *</span>
                 <input type="date" max={todayStr} value={payoutDate} onChange={(e) => setPayoutDate(e.target.value)} required />
               </label>
@@ -170,7 +240,7 @@ export function PartnerDividendPayoutModal({
                 <input type="number" min="1" step="any" placeholder="0" value={amountInput} onChange={handleAmountChange} required />
               </label>
               <label>
-                <span>Paid From (Account) *</span>
+                <span>Paid From (Account) *{accountBalance !== null ? ` — Balance PKR ${accountBalance.toLocaleString()}` : ""}</span>
                 <select value={account} onChange={(e) => { setAccount(e.target.value); setPaymentMethod(e.target.value); }}>
                   <option value="cash">💵 Cash Drawer</option>
                   <option value="bank_transfer">🏦 Bank Account</option>
@@ -201,6 +271,15 @@ export function PartnerDividendPayoutModal({
               <strong style={{ fontSize: "0.9rem" }}>Declaration-Wise Allocation (Oldest First / FIFO)</strong>
               <button type="button" className="secondary-btn btn-sm" onClick={handleResetFIFO}>🔄 Reset to FIFO</button>
             </div>
+            <div className="muted small">
+              After this payout: Dividend Payable PKR {Math.max(0, totalRemaining - totalAllocated).toLocaleString()} ·
+              Account balance PKR {accountBalance === null ? "—" : Math.max(0, accountBalance - Number(amountInput || 0)).toLocaleString()}
+            </div>
+            {accountBalance !== null && Number(amountInput || 0) > accountBalance && (
+              <div className="alert error" role="alert">
+                Account balance is insufficient for this payout.
+              </div>
+            )}
 
             <div className="table-wrap" style={{ border: "1px solid var(--border)", borderRadius: "0.5rem" }}>
               {loading ? (
@@ -214,7 +293,9 @@ export function PartnerDividendPayoutModal({
                       <th style={{ textAlign: "left" }}>Declaration #</th>
                       <th style={{ textAlign: "left" }}>Branch</th>
                       <th style={{ textAlign: "right" }}>Declared</th>
+                      <th style={{ textAlign: "right" }}>Taken Out</th>
                       <th style={{ textAlign: "right" }}>Remaining</th>
+                      <th>Status</th>
                       <th style={{ textAlign: "right" }}>Pay Now</th>
                     </tr>
                   </thead>
@@ -224,9 +305,11 @@ export function PartnerDividendPayoutModal({
                         <td><strong>{l.declaration_number}</strong></td>
                         <td>{l.branch_name}</td>
                         <td style={{ textAlign: "right" }}>PKR {Number(l.declared_amount).toLocaleString()}</td>
+                        <td style={{ textAlign: "right" }}>PKR {Number(l.paid_amount).toLocaleString()}</td>
                         <td style={{ textAlign: "right", color: "#f59e0b", fontWeight: 700 }}>
                           PKR {Number(l.remaining_payable).toLocaleString()}
                         </td>
+                        <td>{String(l.status || "").replaceAll("_", " ")}</td>
                         <td style={{ textAlign: "right" }}>
                           <input
                             type="number"
@@ -235,6 +318,7 @@ export function PartnerDividendPayoutModal({
                             step="any"
                             value={l.appliedAmount}
                             onChange={(e) => handleLineChange(l.id, e.target.value)}
+                            disabled={Number(l.remaining_payable) <= 0}
                             style={{ width: "7rem", textAlign: "right" }}
                           />
                         </td>
@@ -244,13 +328,27 @@ export function PartnerDividendPayoutModal({
                 </table>
               )}
             </div>
+            <div>
+              <strong>Recent payout history</strong>
+              {historyEvents.filter((event) => String(event.event_type || "").startsWith("dividend_paid")).slice(-5).reverse().length === 0 ? (
+                <p className="muted small">No dividend payouts recorded yet.</p>
+              ) : (
+                <ul className="small">
+                  {historyEvents.filter((event) => String(event.event_type || "").startsWith("dividend_paid")).slice(-5).reverse().map((event) => (
+                    <li key={event.id}>
+                      {event.created_at} — {event.voucher_number || "No voucher"} — PKR {Number(event.amount || 0).toLocaleString()}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
 
           <div className="modal-footer" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span className="small muted">Allocated: <strong>PKR {totalAllocated.toLocaleString()}</strong></span>
             <div style={{ display: "flex", gap: "0.5rem" }}>
               <button type="button" className="ghost-btn" onClick={onClose} disabled={submitting}>Cancel</button>
-              <button type="submit" className="primary-btn" disabled={submitting || openLines.length === 0}>
+              <button type="submit" className="primary-btn" disabled={submitting || totalRemaining <= 0 || !selectedBranchId || (accountBalance !== null && Number(amountInput || 0) > accountBalance)}>
                 {submitting ? "Paying..." : "💾 Confirm Payout"}
               </button>
             </div>

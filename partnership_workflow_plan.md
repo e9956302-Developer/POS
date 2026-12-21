@@ -106,13 +106,23 @@ $$\text{Closing Equity Balance} = \text{Opening Capital} + \text{Capital Injecte
 ## User Review Required
 
 > [!IMPORTANT]
-> **Current System Status vs. New Capability**:
-> - **Currently**: The POS system records partner share percentages and computes the *theoretical dividend* in the Dividend Report (`/api/reports/dividends`). However, it has **no transaction table** to record when money is actually deposited or withdrawn!
-> - **Proposed Upgrade**: We will implement a full **Partner Transaction Ledger (`partner_transactions`)** allowing the business to record:
->   1. Capital Deposits (Money IN) with payment channel and notes.
->   2. Dividend Payouts (Money OUT) with 1-click disbursement from the Dividend Report.
->   3. Interim Drawings (Money OUT) to prevent unrecorded cash leakage.
->   4. Official Printable Payment Vouchers for audit and partner signatures.
+> **Current System Status**:
+> - Partner transactions and opening balances are recorded in the partner ledger.
+> - Reports → **Partner Dividends** previews a selected branch and date range. An admin must create a dated dividend declaration (or loss allocation) before a payout can be recorded.
+> - Generated dividend payout vouchers are available from the Reports dividend history and from Admin → Partners & Equity → the partner ledger → voucher/slip.
+> - The old direct-disbursement endpoint (`POST /api/partners/branches/:branchId/disburse-dividends`) is retired and returns HTTP 410. Use declaration-backed payouts instead.
+> - The partner equity migration has not been run as part of this implementation. Back up data and validate migration/reconciliation on a copy before rollout.
+> - Payouts check the selected branch/account balance and serialize other partner payouts for that branch. This does not guarantee serialization against every other POS cash/payment writer.
+
+### Implemented Declaration-Based Workflow
+
+1. Select one branch and an explicit start/end date in Reports → Partner Dividends, then recalculate the preview.
+2. Resolve any legacy payout marked **Needs Review** and any overlapping declaration before proceeding.
+3. Declare the available profit or allocate the period loss. Declaration lines preserve partner shares, allocated/declared amounts, paid amounts, and remaining payable.
+4. Open a partner's payable amount to record a partial or full payout. Payouts allocate oldest declarations first unless specific declaration lines are selected.
+5. Open the generated voucher from payout history or the partner ledger. Reversals require a reason and are retained in the audit history.
+
+The report preview subtracts recorded customer return refunds from sales revenue. The accounting treatment for returned-item COGS (particularly damaged returns) still requires confirmation before treating the calculation as a certified financial statement.
 
 ---
 

@@ -1,0 +1,662 @@
+import { useEffect, useState } from "react";
+import { api } from "../api.js";
+import { exportToCSV } from "../utils/export.js";
+import { PartnerDividendPayoutModal } from "./PartnerDividendPayoutModal.jsx";
+import { PartnerVoucherModal } from "./PartnerVoucherModal.jsx";
+
+function money(value) {
+  return `PKR ${Math.round(Number(value || 0)).toLocaleString()}`;
+}
+
+function dateLabel(value) {
+  return value ? String(value).slice(0, 10) : "—";
+}
+
+export function PartnerDividendsPanel({
+  data,
+  branchId,
+  branchName,
+  companyName,
+  companyLogo,
+  onApplyRange,
+  onRefresh
+}) {
+  const [periodStart, setPeriodStart] = useState(data?.period?.startDate || "");
+  const [periodEnd, setPeriodEnd] = useState(data?.period?.endDate || "");
+  const [declaredTotal, setDeclaredTotal] = useState("");
+  const [declarations, setDeclarations] = useState([]);
+  const [partners, setPartners] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [historyPartnerId, setHistoryPartnerId] = useState("all");
+  const [historyDeclarationId, setHistoryDeclarationId] = useState("all");
+  const [historyEventType, setHistoryEventType] = useState("all");
+  const [historyStatus, setHistoryStatus] = useState("all");
+  const [historyFrom, setHistoryFrom] = useState("");
+  const [historyTo, setHistoryTo] = useState("");
+  const [declarationDetail, setDeclarationDetail] = useState(null);
+  const [eventDetail, setEventDetail] = useState(null);
+  const [partnerHistory, setPartnerHistory] = useState(null);
+  const [payoutPartner, setPayoutPartner] = useState(null);
+  const [voucher, setVoucher] = useState(null);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
+
+  useEffect(() => {
+    setPeriodStart(data?.period?.startDate || "");
+    setPeriodEnd(data?.period?.endDate || "");
+  }, [data?.period?.startDate, data?.period?.endDate]);
+
+  useEffect(() => {
+    let active = true;
+    const declarationQuery = new URLSearchParams();
+    const partnerQuery = new URLSearchParams();
+    const historyQuery = new URLSearchParams();
+    if (branchId && branchId !== "all") {
+      declarationQuery.set("branchId", String(branchId));
+      partnerQuery.set("branchId", String(branchId));
+      historyQuery.set("branchId", String(branchId));
+    }
+    if (historyPartnerId !== "all") historyQuery.set("partnerId", historyPartnerId);
+    if (historyDeclarationId !== "all") historyQuery.set("declarationId", historyDeclarationId);
+    if (historyEventType !== "all") historyQuery.set("eventType", historyEventType);
+    if (historyStatus !== "all") historyQuery.set("status", historyStatus);
+    if (historyFrom) historyQuery.set("from", historyFrom);
+    if (historyTo) historyQuery.set("to", historyTo);
+
+    Promise.all([
+      api.dividendDeclarations(declarationQuery.toString() ? `?${declarationQuery}` : ""),
+      api.partners(partnerQuery.toString() ? `?${partnerQuery}` : ""),
+      api.dividendHistory(historyQuery.toString() ? `?${historyQuery}` : "")
+    ])
+      .then(([declarationRows, partnerRows, historyRows]) => {
+        if (!active) return;
+        setDeclarations(Array.isArray(declarationRows) ? declarationRows : []);
+        setPartners(Array.isArray(partnerRows) ? partnerRows : []);
+        setHistory(Array.isArray(historyRows) ? historyRows : []);
+      })
+      .catch((err) => {
+        if (active) setError(err.message || "Failed to load partner dividend records");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [branchId, historyPartnerId, historyDeclarationId, historyEventType, historyStatus, historyFrom, historyTo, refreshToken]);
+
+  const canDeclare = Boolean(
+    data?.branch?.id &&
+    periodStart &&
+    periodEnd &&
+    periodStart === data?.period?.startDate &&
+    periodEnd === data?.period?.endDate &&
+    !data?.overlapConflict &&
+    !data?.legacyReviewBlocking
+  );
+
+  async function reloadData() {
+    setError("");
+    setRefreshToken((value) => value + 1);
+    await onRefresh?.();
+  }
+
+  async function createDeclaration(isLoss) {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const payload = {
+        branchId: Number(data.branch.id),
+        startDate: periodStart,
+        endDate: periodEnd,
+        periodLabel: data.period?.label || `${periodStart} to ${periodEnd}`
+      };
+      if (!isLoss) {
+        const total = Number(declaredTotal === "" ? data.dividends?.totalDistributable : declaredTotal);
+        if (!Number.isFinite(total) || total < 0) throw new Error("Enter a valid non-negative declared dividend total.");
+        payload.declaredTotal = total;
+      }
+      const result = await api.declareDividend(payload);
+      setMessage(`${result.declarationNumber} saved: ${result.message}.`);
+      setDeclaredTotal("");
+      await reloadData();
+      if (result.id) {
+        const detail = await api.dividendDeclarationDetail(result.id);
+        setDeclarationDetail(detail);
+      }
+    } catch (err) {
+      setError(err.message || "Failed to save dividend declaration");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openDeclaration(id) {
+    setError("");
+    try {
+      setDeclarationDetail(await api.dividendDeclarationDetail(id));
+    } catch (err) {
+      setError(err.message || "Failed to load declaration detail");
+    }
+  }
+
+  async function reverseDeclaration(declaration) {
+    const reason = window.prompt(`Reason for reversing ${declaration.declaration_number}:`);
+    if (!reason?.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api.reverseDividendDeclaration(declaration.id, reason.trim());
+      setMessage(`${declaration.declaration_number} reversed.`);
+      await reloadData();
+      if (declarationDetail?.declaration?.id === declaration.id) await openDeclaration(declaration.id);
+    } catch (err) {
+      setError(err.message || "Failed to reverse declaration");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openHistoryEvent(eventId) {
+    setError("");
+    try {
+      setEventDetail(await api.dividendHistoryEvent(eventId));
+    } catch (err) {
+      setError(err.message || "Failed to load dividend history event");
+    }
+  }
+
+  async function openPartnerHistory(partner) {
+    setError("");
+    try {
+      setPartnerHistory({
+        partner,
+        ...(await api.partnerDividendHistory(partner.id))
+      });
+    } catch (err) {
+      setError(err.message || "Failed to load partner dividend history");
+    }
+  }
+
+  async function handlePayoutSuccess(partner, result) {
+    await reloadData();
+    const details = await api.partnerTransactionDetail(result.id);
+    setVoucher({ ...details.transaction, allocations: details.allocations || [] });
+    setPayoutPartner(null);
+    setMessage(`Dividend payout ${result.voucherNumber} recorded for ${partner.name}.`);
+  }
+
+  function exportRows(filename, rows, title) {
+    exportToCSV(filename, rows, [], {
+      companyName: companyName || "DigitalMarkaz360",
+      branchName,
+      reportTitle: title
+    });
+  }
+
+  const financialRows = [
+    ["Gross Sales", data?.financials?.grossSales],
+    ["Sales Discounts", data?.financials?.totalDiscounts],
+    ["Sale Returns / Refunds", data?.financials?.saleRefunds],
+    ["Net Sales", data?.financials?.netSales],
+    ["Repair Revenue", data?.financials?.repairRevenue],
+    ["Cost of Goods Sold", data?.financials?.totalCogs],
+    ["Gross Profit", data?.financials?.grossProfit],
+    ["Operating Expenses", data?.financials?.totalExpenses],
+    ["Net Profit / (Loss)", data?.financials?.netProfit]
+  ];
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+      {error && <div className="alert error" role="alert">{error}</div>}
+      {message && <div className="alert success" role="status">{message}</div>}
+
+      <section className="section-card">
+        <div className="section-card-header">
+          <div>
+            <h3>Profit preview and period</h3>
+            <p className="muted small">Review the branch figures, then declare profit or allocate a loss for this exact date range.</p>
+          </div>
+          <div className="no-print" style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <button type="button" className="secondary-btn btn-sm" onClick={() => window.print()}>Print</button>
+            <button
+              type="button"
+              className="secondary-btn btn-sm"
+              onClick={() => exportRows(
+                "Dividend_Profit_Breakdown",
+                financialRows.map(([label, amount]) => ({ Item: label, Amount: Number(amount || 0) })),
+                "Dividend Profit Breakdown"
+              )}
+            >
+              Export CSV
+            </button>
+          </div>
+        </div>
+        <div className="form-grid">
+          <label>
+            <span>Period Start *</span>
+            <input type="date" value={periodStart} onChange={(event) => setPeriodStart(event.target.value)} />
+          </label>
+          <label>
+            <span>Period End *</span>
+            <input type="date" value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} />
+          </label>
+          <div style={{ alignSelf: "end" }}>
+            <button
+              type="button"
+              className="primary-btn btn-sm"
+              disabled={!periodStart || !periodEnd || periodStart > periodEnd}
+              onClick={() => onApplyRange?.(periodStart, periodEnd)}
+            >
+              Recalculate this period
+            </button>
+          </div>
+        </div>
+        <div className="table-responsive" style={{ marginTop: "0.75rem" }}>
+          <table className="accounting-data-table" style={{ width: "100%" }}>
+            <tbody>
+              {financialRows.map(([label, amount]) => (
+                <tr key={label}>
+                  <th style={{ textAlign: "left" }}>{label}</th>
+                  <td className="num-cell">{money(amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {Number(data?.financials?.unassignedExpenses || 0) > 0 && (
+          <div className="alert warning" style={{ marginTop: "0.75rem" }}>
+            Unassigned/shared expenses of {money(data.financials.unassignedExpenses)} are not included in this branch calculation.
+          </div>
+        )}
+        {data?.overlapConflict && (
+          <div className="alert warning" style={{ marginTop: "0.75rem" }}>
+            This period overlaps {data.overlapConflict.declarationNumber} ({dateLabel(data.overlapConflict.periodStart)} to {dateLabel(data.overlapConflict.periodEnd)}). Resolve the existing declaration before creating another.
+          </div>
+        )}
+        {data?.legacyReviewBlocking && (
+          <div className="alert warning" style={{ marginTop: "0.75rem" }}>
+            New declarations are blocked until legacy payout {data.legacyReviewBlocking} has its correct period dates reviewed.
+          </div>
+        )}
+        {periodStart !== data?.period?.startDate || periodEnd !== data?.period?.endDate ? (
+          <div className="alert warning" role="status">
+            Recalculate the edited period before declaring or allocating a loss.
+          </div>
+        ) : null}
+        <div className="no-print" style={{ display: "flex", gap: "0.75rem", alignItems: "end", flexWrap: "wrap", marginTop: "0.75rem" }}>
+          {Number(data?.financials?.netProfit || 0) > 0 ? (
+            <>
+              <label>
+                <span>Declare total (up to {money(data?.dividends?.totalDistributable)})</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={declaredTotal}
+                  placeholder={String(Math.round(data?.dividends?.totalDistributable || 0))}
+                  onChange={(event) => setDeclaredTotal(event.target.value)}
+                />
+              </label>
+              <button type="button" className="primary-btn" disabled={!canDeclare || busy} onClick={() => createDeclaration(false)}>
+                {busy ? "Saving..." : "Declare Dividend"}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="primary-btn" disabled={!canDeclare || busy} onClick={() => createDeclaration(true)}>
+              {busy ? "Saving..." : "Allocate Loss"}
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section className="section-card">
+        <div className="section-card-header">
+          <div>
+            <h3>Partner balances and period allocation</h3>
+            <p className="muted small">Declared balances are paid from declaration lines; un-declared preview profit is not payable yet.</p>
+          </div>
+        </div>
+        <div className="table-responsive">
+          <table className="accounting-data-table" style={{ width: "100%" }}>
+            <thead>
+              <tr>
+                <th>Partner</th>
+                <th className="num-cell">Share</th>
+                <th className="num-cell">Current / Profit Account</th>
+                <th className="num-cell">Period profit / loss</th>
+                <th className="num-cell">Dividend Payable</th>
+                <th>Status</th>
+                <th className="no-print">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(data?.dividends?.partnerDistributions || []).map((preview) => {
+                const current = partners.find((partner) => Number(partner.id) === Number(preview.partnerId));
+                const payable = Number(current?.dividendPayable || 0);
+                return (
+                  <tr key={preview.partnerId}>
+                    <td>{preview.partnerName}</td>
+                    <td className="num-cell">{Number(preview.sharePercentage || 0).toFixed(2)}%</td>
+                    <td className="num-cell">{money(current?.currentProfitAccount)}</td>
+                    <td className="num-cell">{money(preview.periodProfitOrLoss)}</td>
+                    <td className="num-cell">{money(payable)}</td>
+                    <td>{payable > 0 ? "Payable" : preview.status}</td>
+                    <td className="no-print">
+                      <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                        {payable > 0 && (
+                          <button
+                            type="button"
+                            className="primary-btn btn-sm"
+                            onClick={() => setPayoutPartner({ id: preview.partnerId, name: preview.partnerName })}
+                          >
+                            Pay Dividend
+                          </button>
+                        )}
+                        <button type="button" className="ghost-btn btn-sm" onClick={() => openPartnerHistory({ id: preview.partnerId, name: preview.partnerName })}>
+                          Partner History
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {!(data?.dividends?.partnerDistributions || []).length && (
+                <tr><td colSpan={7}>No active partners are configured for this branch.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted small" style={{ marginTop: "0.5rem" }}>
+          Status legend: <strong>Payable</strong> = declared and unpaid; <strong>Distributable</strong> = preview profit not yet declared; <strong>Loss Period</strong> = loss allocation available.
+        </p>
+      </section>
+
+      <section className="section-card">
+        <div className="section-card-header">
+          <div>
+            <h3>Dividend declarations</h3>
+            <p className="muted small">Open a declaration for its saved partner amounts, payout timeline, and any recalculation variance.</p>
+          </div>
+          <button
+            type="button"
+            className="secondary-btn btn-sm no-print"
+            onClick={() => exportRows(
+              "Dividend_Declarations",
+              declarations.map((item) => ({
+                Declaration: item.declaration_number,
+                Branch: item.branch_name,
+                Period: item.period_label,
+                Status: item.status,
+                Declared: Number(item.total_declared || 0),
+                Retained: Number(item.retained_amount || 0)
+              })),
+              "Dividend Declarations"
+            )}
+          >
+            Export declarations CSV
+          </button>
+        </div>
+        <div className="table-responsive">
+          <table className="accounting-data-table" style={{ width: "100%" }}>
+            <thead>
+              <tr><th>Declaration</th><th>Branch</th><th>Period</th><th>Status</th><th className="num-cell">Declared</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              {declarations.map((item) => (
+                <tr key={item.id}>
+                  <td>{item.declaration_number}</td>
+                  <td>{item.branch_name}</td>
+                  <td>{item.period_label || `${dateLabel(item.period_start)} to ${dateLabel(item.period_end)}`}</td>
+                  <td>{String(item.status || "").replaceAll("_", " ")}</td>
+                  <td className="num-cell">{money(item.total_declared)}</td>
+                  <td style={{ display: "flex", gap: "0.4rem" }}>
+                    <button type="button" className="ghost-btn btn-sm" onClick={() => openDeclaration(item.id)}>Details</button>
+                    {!item.is_reversed && (
+                      <button type="button" className="secondary-btn btn-sm" disabled={busy} onClick={() => reverseDeclaration(item)}>
+                        Reverse
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {!declarations.length && <tr><td colSpan={6}>No dividend declarations recorded.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        {declarationDetail && (
+          <div style={{ marginTop: "1rem", padding: "1rem", border: "1px solid var(--border)", borderRadius: "0.5rem" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem" }}>
+              <div>
+                <h4>{declarationDetail.declaration?.declaration_number} — {declarationDetail.declaration?.status}</h4>
+                <p className="muted small">
+                  {dateLabel(declarationDetail.declaration?.period_start)} to {dateLabel(declarationDetail.declaration?.period_end)} · Declared {money(declarationDetail.declaration?.total_declared)} · Retained {money(declarationDetail.declaration?.retained_amount)}
+                </p>
+              </div>
+              <div className="no-print" style={{ display: "flex", gap: "0.4rem", alignItems: "start" }}>
+                <button type="button" className="secondary-btn btn-sm" onClick={() => window.print()}>Print detail</button>
+                <button
+                  type="button"
+                  className="secondary-btn btn-sm"
+                  onClick={() => exportRows(
+                    `Dividend_${declarationDetail.declaration?.declaration_number}`,
+                    (declarationDetail.lines || []).map((line) => ({
+                      Partner: line.partner_name,
+                      Share: Number(line.share_percentage || 0),
+                      Allocated: Number(line.allocated_amount || 0),
+                      Declared: Number(line.declared_amount || 0),
+                      Paid: Number(line.paid_amount || 0),
+                      Remaining: Number(line.remaining_payable || 0),
+                      Status: line.status
+                    })),
+                    `Dividend Declaration ${declarationDetail.declaration?.declaration_number}`
+                  )}
+                >
+                  Export detail
+                </button>
+              </div>
+              <button type="button" className="ghost-btn btn-sm no-print" onClick={() => setDeclarationDetail(null)}>Close</button>
+            </div>
+            {declarationDetail.varianceWarning && (
+              <div className="alert warning">
+                Profit changed since declaration: saved {money(declarationDetail.varianceWarning.snapshotProfit)}, recalculated {money(declarationDetail.varianceWarning.recalculatedProfit)}, difference {money(declarationDetail.varianceWarning.difference)}. Saved declaration lines remain unchanged.
+              </div>
+            )}
+            <div className="table-responsive">
+              <table className="accounting-data-table" style={{ width: "100%" }}>
+                <thead><tr><th>Partner</th><th className="num-cell">Share</th><th className="num-cell">Allocated</th><th className="num-cell">Declared</th><th className="num-cell">Paid</th><th className="num-cell">Remaining</th><th>Status</th></tr></thead>
+                <tbody>
+                  {(declarationDetail.lines || []).map((line) => (
+                    <tr key={line.id}>
+                      <td>{line.partner_name}</td><td className="num-cell">{Number(line.share_percentage).toFixed(2)}%</td>
+                      <td className="num-cell">{money(line.allocated_amount)}</td><td className="num-cell">{money(line.declared_amount)}</td>
+                      <td className="num-cell">{money(line.paid_amount)}</td><td className="num-cell">{money(line.remaining_payable)}</td>
+                      <td>{String(line.status || "").replaceAll("_", " ")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <h4>Timeline</h4>
+            <ul>{(declarationDetail.timeline || []).map((event) => <li key={event.id}>{event.created_at} — {event.event_title}: {money(event.amount)} {event.voucher_number ? `(${event.voucher_number})` : ""}</li>)}</ul>
+          </div>
+        )}
+      </section>
+
+      <section className="section-card">
+        <div className="section-card-header">
+          <div>
+            <h3>Dividend history</h3>
+            <p className="muted small">History records are append-only and include saved balance snapshots.</p>
+          </div>
+          <div className="no-print" style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+            <button type="button" className="secondary-btn btn-sm" onClick={() => window.print()}>Print history</button>
+            <button
+              type="button"
+              className="secondary-btn btn-sm"
+              onClick={() => exportRows(
+                "Dividend_History",
+                history.map((event) => ({
+                  Date: event.created_at,
+                  Branch: event.branch_name,
+                  Declaration: event.declaration_number,
+                  Partner: event.partner_name,
+                  Event: event.event_title,
+                  Voucher: event.voucher_number,
+                  Amount: Number(event.amount || 0),
+                  Notes: event.notes
+                })),
+                "Dividend History"
+              )}
+            >
+              Export history CSV
+            </button>
+          </div>
+        </div>
+        <div className="form-grid no-print">
+          <label><span>Partner filter</span>
+            <select value={historyPartnerId} onChange={(event) => setHistoryPartnerId(event.target.value)}>
+              <option value="all">All partners</option>
+              {partners.map((partner) => <option key={partner.id} value={partner.id}>{partner.name}</option>)}
+            </select>
+          </label>
+          <label><span>Declaration</span>
+            <select value={historyDeclarationId} onChange={(event) => setHistoryDeclarationId(event.target.value)}>
+              <option value="all">All declarations</option>
+              {declarations.map((declaration) => <option key={declaration.id} value={declaration.id}>{declaration.declaration_number}</option>)}
+            </select>
+          </label>
+          <label><span>Event type</span>
+            <select value={historyEventType} onChange={(event) => setHistoryEventType(event.target.value)}>
+              <option value="all">All events</option>
+              {["dividend_declared", "loss_allocated", "dividend_paid_full", "dividend_paid_partial", "payout_reversed", "declaration_reversed"].map((type) => (
+                <option key={type} value={type}>{type.replaceAll("_", " ")}</option>
+              ))}
+            </select>
+          </label>
+          <label><span>Status</span>
+            <select value={historyStatus} onChange={(event) => setHistoryStatus(event.target.value)}>
+              <option value="all">All statuses</option>
+              {["unpaid", "partially_paid", "paid", "loss_allocated", "reversed"].map((status) => (
+                <option key={status} value={status}>{status.replaceAll("_", " ")}</option>
+              ))}
+            </select>
+          </label>
+          <label><span>From</span><input type="date" value={historyFrom} onChange={(event) => setHistoryFrom(event.target.value)} /></label>
+          <label><span>To</span><input type="date" value={historyTo} onChange={(event) => setHistoryTo(event.target.value)} /></label>
+        </div>
+        <div className="table-responsive">
+          <table className="accounting-data-table" style={{ width: "100%" }}>
+            <thead><tr><th>Date</th><th>Branch</th><th>Declaration</th><th>Partner</th><th>Event</th><th>Voucher</th><th className="num-cell">Amount</th><th>Details</th></tr></thead>
+            <tbody>
+              {history.map((event) => (
+                <tr key={event.id}>
+                  <td>{dateLabel(event.created_at)}</td><td>{event.branch_name}</td><td>{event.declaration_number || "—"}</td>
+                  <td>{event.partner_name || "All partners"}</td><td>{event.event_title}</td><td>{event.voucher_number || "—"}</td>
+                  <td className="num-cell">{money(event.amount)}</td>
+                  <td><button type="button" className="ghost-btn btn-sm" onClick={() => openHistoryEvent(event.id)}>Snapshot</button></td>
+                </tr>
+              ))}
+              {!history.length && <tr><td colSpan={8}>No matching history events.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {payoutPartner && (
+        <PartnerDividendPayoutModal
+          isOpen
+          partner={payoutPartner}
+          branchId={branchId}
+          onClose={() => setPayoutPartner(null)}
+          onSuccess={(result) => handlePayoutSuccess(payoutPartner, result)}
+        />
+      )}
+      {voucher && (
+        <PartnerVoucherModal
+          voucher={voucher}
+          onClose={() => setVoucher(null)}
+          shopName={companyName}
+          companyLogo={companyLogo}
+        />
+      )}
+      {eventDetail && (
+        <div className="modal-backdrop" onClick={() => setEventDetail(null)} style={{ zIndex: 1140 }}>
+          <div className="modal-dialog modal-large" onClick={(event) => event.stopPropagation()}>
+            <div className="modal-header">
+              <h3>{eventDetail.event?.event_title || "Dividend event snapshot"}</h3>
+              <button type="button" className="close-btn" onClick={() => setEventDetail(null)}>×</button>
+            </div>
+            <div className="modal-body table-responsive">
+              <p>{eventDetail.event?.created_at} · {eventDetail.event?.branch_name} · {eventDetail.event?.voucher_number || "No voucher"}</p>
+              <table className="accounting-data-table" style={{ width: "100%" }}>
+                <thead><tr><th>Partner</th><th>Share</th><th>Declared</th><th>Paid before</th><th>Paid in event</th><th>Paid after</th><th>Remaining before</th><th>Remaining after</th><th>Status</th></tr></thead>
+                <tbody>{(eventDetail.snapshots || []).map((snapshot) => (
+                  <tr key={snapshot.id}>
+                    <td>{snapshot.partner_name}</td><td>{Number(snapshot.share_percentage).toFixed(2)}%</td>
+                    <td>{money(snapshot.declared_amount)}</td><td>{money(snapshot.paid_before)}</td>
+                    <td>{money(snapshot.paid_in_event)}</td><td>{money(snapshot.paid_after)}</td>
+                    <td>{money(snapshot.remaining_before)}</td><td>{money(snapshot.remaining_after)}</td>
+                    <td>{String(snapshot.status_after || "").replaceAll("_", " ")}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+      {partnerHistory && (
+        <div className="modal-backdrop" onClick={() => setPartnerHistory(null)} style={{ zIndex: 1140 }}>
+          <div className="modal-dialog modal-large" onClick={(event) => event.stopPropagation()}>
+            <div className="modal-header">
+              <h3>{partnerHistory.partner.name} — Dividend History</h3>
+              <div className="no-print" style={{ display: "flex", gap: "0.4rem" }}>
+                <button type="button" className="secondary-btn btn-sm" onClick={() => window.print()}>Print history</button>
+                <button
+                  type="button"
+                  className="secondary-btn btn-sm"
+                  onClick={() => exportRows(
+                    `Partner_${partnerHistory.partner.name}_Dividend_History`,
+                    (partnerHistory.events || []).map((event) => ({
+                      Date: event.created_at,
+                      Event: event.event_title,
+                      Declaration: event.declaration_number,
+                      Voucher: event.voucher_number,
+                      Amount: Number(event.amount || 0),
+                      RemainingBefore: Number(event.remaining_before || 0),
+                      RemainingAfter: Number(event.remaining_after || 0),
+                      Notes: event.notes
+                    })),
+                    `${partnerHistory.partner.name} Dividend History`
+                  )}
+                >
+                  Export history
+                </button>
+              </div>
+              <button type="button" className="close-btn" onClick={() => setPartnerHistory(null)}>×</button>
+            </div>
+            <div className="modal-body">
+              <h4>Declaration balances</h4>
+              <div className="table-responsive">
+                <table className="accounting-data-table" style={{ width: "100%" }}>
+                  <thead><tr><th>Declaration</th><th>Branch</th><th>Period</th><th>Declared</th><th>Paid</th><th>Remaining</th><th>Status</th></tr></thead>
+                  <tbody>{(partnerHistory.allLines || []).map((line) => (
+                    <tr key={line.id}><td>{line.declaration_number}</td><td>{line.branch_name}</td>
+                      <td>{dateLabel(line.period_start)} to {dateLabel(line.period_end)}</td>
+                      <td>{money(line.declared_amount)}</td><td>{money(line.paid_amount)}</td>
+                      <td>{money(line.remaining_payable)}</td><td>{String(line.status || "").replaceAll("_", " ")}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>
+              <h4>Chronological events</h4>
+              <ul>{(partnerHistory.events || []).map((event) => (
+                <li key={event.id}>{event.created_at} — {event.event_title} — {event.voucher_number || "No voucher"} — {money(event.amount)}</li>
+              ))}</ul>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

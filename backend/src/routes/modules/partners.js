@@ -7,6 +7,7 @@ import { createAuditLog } from "../../services/audit.js";
 import {
   round2,
   largestRemainderAllocate,
+  allocateWithCaps,
   getAccountBalance,
   computePartnerEquity,
   getDayWeightedShares,
@@ -22,6 +23,24 @@ function assertAdminRole(req) {
     error.status = 403;
     throw error;
   }
+}
+
+function isIsoDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+async function getConsolidatedPayableByPartner(connection, businessId) {
+  const [rows] = await connection.execute(
+    `SELECT ddl.partner_id, COALESCE(SUM(ddl.remaining_payable), 0) AS payable
+     FROM dividend_declaration_lines ddl
+     JOIN dividend_declarations dd ON dd.id = ddl.declaration_id
+     WHERE ddl.business_id = ? AND COALESCE(dd.is_reversed, 0) = 0
+     GROUP BY ddl.partner_id`,
+    [businessId]
+  );
+  return new Map(rows.map((row) => [Number(row.partner_id), round2(row.payable)]));
 }
 
 partnersRouter.get(
@@ -175,6 +194,7 @@ partnersRouter.get(
   "/branches/:branchId/shares",
   asyncHandler(async (req, res) => {
     const { branchId } = req.params;
+    assertAdminRole(req);
     await assertBranchAccess(req.user, branchId);
 
     const shares = await query(
@@ -204,17 +224,51 @@ partnersRouter.put(
     }
 
     const { branchId } = req.params;
-    const { shares = [], effectiveFrom } = req.body;
+    const { shares, effectiveFrom } = req.body;
+    if (!Array.isArray(shares)) {
+      throw badRequest("Shares must be provided as an array");
+    }
     await assertBranchAccess(req.user, branchId);
     const effDate = effectiveFrom ? String(effectiveFrom).slice(0, 10) : todayString();
 
-    // Validate that the total sum of share percentages equals exactly 100% (or 0 if resetting)
-    const total = shares.reduce((sum, s) => sum + Number(s.sharePercentage || 0), 0);
-    if (shares.length > 0 && Math.abs(total - 100.0) > 0.01 && total !== 0) {
+    if (!isIsoDate(effDate)) {
+      throw badRequest("effectiveFrom must be a valid YYYY-MM-DD date");
+    }
+
+    const partnerIds = shares.map((share) => Number(share.partnerId));
+    if (partnerIds.some((id) => !Number.isInteger(id) || id <= 0) || new Set(partnerIds).size !== partnerIds.length) {
+      throw badRequest("Each share must reference a unique valid partner");
+    }
+    if (shares.some((share) => {
+      const percentage = Number(share.sharePercentage);
+      return !Number.isFinite(percentage) || percentage < 0 || percentage > 100;
+    })) {
+      throw badRequest("Partner share percentages must be between 0 and 100");
+    }
+
+    const total = shares.reduce((sum, s) => sum + Number(s.sharePercentage), 0);
+    if (shares.length > 0 && Math.abs(total - 100.0) > 0.0001 && Math.abs(total) > 0.0001) {
       throw badRequest(`Total branch dividend share percentage must equal 100% (currently ${total.toFixed(2)}%)`);
     }
 
     await withTransaction(async (connection) => {
+      await connection.execute(
+        "SELECT id FROM branches WHERE id = ? AND business_id = ? FOR UPDATE",
+        [branchId, req.user.business_id]
+      );
+      if (partnerIds.length) {
+        const placeholders = partnerIds.map(() => "?").join(",");
+        const [validPartners] = await connection.execute(
+          `SELECT id FROM partners
+           WHERE business_id = ? AND is_active = 1 AND id IN (${placeholders})
+           FOR UPDATE`,
+          [req.user.business_id, ...partnerIds]
+        );
+        if (validPartners.length !== partnerIds.length) {
+          throw badRequest("One or more selected partners are inactive or do not belong to this business");
+        }
+      }
+
       await connection.execute(
         "DELETE FROM partner_branch_shares WHERE business_id = ? AND branch_id = ?",
         [req.user.business_id, branchId]
@@ -271,6 +325,7 @@ partnersRouter.put(
 partnersRouter.get(
   "/branch-equity-overview",
   asyncHandler(async (req, res) => {
+    assertAdminRole(req);
     const branches = await query(
       "SELECT id, name, code, address FROM branches WHERE business_id = ? ORDER BY name ASC",
       [req.user.business_id]
@@ -300,6 +355,35 @@ partnersRouter.get(
   })
 );
 
+partnersRouter.get(
+  "/account-balance",
+  asyncHandler(async (req, res) => {
+    assertAdminRole(req);
+    const account = String(req.query.account || "cash");
+    const validAccounts = ["cash", "bank_transfer", "mobile_wallet", "cheque"];
+    if (!validAccounts.includes(account)) {
+      throw badRequest(`Unsupported account. Use one of: ${validAccounts.join(", ")}`);
+    }
+
+    const branchId = req.query.branchId && req.query.branchId !== "all" ? Number(req.query.branchId) : null;
+    if (branchId !== null) {
+      if (!Number.isInteger(branchId) || branchId <= 0) throw badRequest("Invalid branchId");
+      await assertBranchAccess(req.user, branchId);
+      const [branch] = await query(
+        "SELECT id FROM branches WHERE id = ? AND business_id = ?",
+        [branchId, req.user.business_id]
+      );
+      if (!branch) throw badRequest("Branch not found");
+    }
+
+    res.json({
+      account,
+      branchId,
+      balance: await getAccountBalance(req.user.business_id, branchId, account)
+    });
+  })
+);
+
 // --- Voucher Number Generator Helper ---
 async function generateVoucherNumber(connection, businessId, type) {
   const prefixMap = {
@@ -312,6 +396,7 @@ async function generateVoucherNumber(connection, businessId, type) {
   const year = new Date().getFullYear();
   const searchPattern = `${prefix}-${year}-%`;
 
+  await connection.execute("SELECT id FROM businesses WHERE id = ? FOR UPDATE", [businessId]);
   const [rows] = await connection.execute(
     `SELECT voucher_number 
      FROM partner_transactions 
@@ -336,6 +421,7 @@ async function generateVoucherNumber(connection, businessId, type) {
 partnersRouter.get(
   "/:id/transactions",
   asyncHandler(async (req, res) => {
+    assertAdminRole(req);
     const partnerId = req.params.id;
     const [partner] = await query(
       "SELECT * FROM partners WHERE id = ? AND business_id = ?",
@@ -387,16 +473,15 @@ partnersRouter.get(
 
     const transactions = rows.map((r) => {
       const amt = Number(r.amount || 0);
-      if (r.direction === "in") {
-        runningBalance += amt;
-      } else {
-        runningBalance -= amt;
-      }
+      if (!r.is_reversed) {
+        if (r.direction === "in") runningBalance += amt;
+        else runningBalance -= amt;
 
-      if (r.transaction_type === "capital_injection") totalInjected += amt;
-      else if (r.transaction_type === "dividend_payout") totalDividends += amt;
-      else if (r.transaction_type === "drawing") totalDrawings += amt;
-      else if (r.transaction_type === "capital_withdrawal") totalWithdrawn += amt;
+        if (r.transaction_type === "capital_injection") totalInjected += amt;
+        else if (r.transaction_type === "dividend_payout") totalDividends += amt;
+        else if (r.transaction_type === "drawing") totalDrawings += amt;
+        else if (r.transaction_type === "capital_withdrawal") totalWithdrawn += amt;
+      }
 
       return {
         ...r,
@@ -415,6 +500,57 @@ partnersRouter.get(
         totalWithdrawn,
         currentBalance: runningBalance
       }
+    });
+  })
+);
+
+partnersRouter.get(
+  "/transactions/:txId",
+  asyncHandler(async (req, res) => {
+    assertAdminRole(req);
+    const [transaction] = await query(
+      `SELECT pt.*, COALESCE(pt.account, pt.payment_method, 'cash') AS account,
+              b.name AS branch_name, b.code AS branch_code, p.name AS partner_name,
+              p.phone AS partner_phone, p.cnic AS partner_cnic, u.full_name AS created_by_name
+       FROM partner_transactions pt
+       JOIN branches b ON b.id = pt.branch_id
+       JOIN partners p ON p.id = pt.partner_id
+       LEFT JOIN users u ON u.id = pt.created_by
+       WHERE pt.id = ? AND pt.business_id = ?`,
+      [req.params.txId, req.user.business_id]
+    );
+    if (!transaction) throw badRequest("Partner transaction not found");
+
+    const allocations = await query(
+      `SELECT dpa.allocated_amount, dpa.is_reversed, dd.declaration_number, dd.period_start, dd.period_end,
+              ddl.share_percentage, ddl.declared_amount, ddl.paid_amount, ddl.remaining_payable
+       FROM dividend_payout_allocations dpa
+       JOIN dividend_declarations dd ON dd.id = dpa.declaration_id
+       JOIN dividend_declaration_lines ddl ON ddl.id = dpa.declaration_line_id
+       WHERE dpa.business_id = ? AND dpa.partner_transaction_id = ?
+       ORDER BY dd.period_start ASC, dd.id ASC`,
+      [req.user.business_id, transaction.id]
+    );
+    const events = await query(
+      `SELECT dhe.declaration_id, dhe.event_type, dhe.event_title, dhe.created_at,
+              dhe.amount AS event_amount, dhe.voucher_number,
+              dhs.paid_before, dhs.paid_after, dhs.remaining_before, dhs.remaining_after
+       FROM dividend_history_events dhe
+       LEFT JOIN dividend_history_snapshots dhs
+         ON dhs.history_event_id = dhe.id AND dhs.partner_id = ?
+       WHERE dhe.business_id = ? AND dhe.partner_transaction_id = ?
+         AND dhe.event_type IN ('dividend_paid_full', 'dividend_paid_partial')
+       ORDER BY dhe.id ASC`,
+      [transaction.partner_id, req.user.business_id, transaction.id]
+    );
+    const eventByDeclaration = new Map(events.map((event) => [event.declaration_id, event]));
+
+    res.json({
+      transaction,
+      allocations: allocations.map((allocation) => ({
+        ...allocation,
+        payoutEvent: eventByDeclaration.get(allocation.declaration_id) || null
+      }))
     });
   })
 );
@@ -471,10 +607,19 @@ partnersRouter.post(
     if (!account) {
       throw badRequest("Cash/Bank account is required");
     }
+    if (!["cash", "bank_transfer", "mobile_wallet", "cheque"].includes(String(account))) {
+      throw badRequest("Unsupported cash/bank account");
+    }
+    if (!["cash", "bank_transfer", "cheque", "online"].includes(String(paymentMethod))) {
+      throw badRequest("Unsupported payment method");
+    }
     await assertBranchAccess(req.user, branchId);
 
     const direction = transactionType === "capital_injection" ? "in" : "out";
     const date = transactionDate || todayString();
+    if (!isIsoDate(String(date).slice(0, 10))) {
+      throw badRequest("Transaction date must be a valid YYYY-MM-DD date");
+    }
     if (String(date).slice(0, 10) > todayString()) {
       throw badRequest("Transaction date cannot be in the future");
     }
@@ -484,6 +629,10 @@ partnersRouter.post(
       branchId: Number(branchId),
       partnerId: Number(partnerId)
     });
+    const componentBalanceBefore = round2(
+      affectedComponent === "capital" ? eqBefore?.capitalAccount || 0 : eqBefore?.currentProfitAccount || 0
+    );
+    const componentBalanceAfter = round2(componentBalanceBefore + (direction === "in" ? numAmount : -numAmount));
 
     if (transactionType === "capital_withdrawal" && numAmount > Number(eqBefore?.capitalAccount || 0)) {
       throw badRequest(
@@ -506,6 +655,10 @@ partnersRouter.post(
 
     await withTransaction(async (connection) => {
       if (direction === "out") {
+        await connection.execute(
+          "SELECT id FROM branches WHERE id = ? AND business_id = ? FOR UPDATE",
+          [branchId, req.user.business_id]
+        );
         const availBal = await getAccountBalance(req.user.business_id, Number(branchId), account, connection);
         if (availBal < numAmount) {
           throw badRequest(
@@ -519,9 +672,10 @@ partnersRouter.post(
       const [result] = await connection.execute(
         `INSERT INTO partner_transactions (
            business_id, branch_id, partner_id, transaction_type, direction,
-           amount, payment_method, account, affected_component, transaction_date, voucher_number,
+           amount, payment_method, account, affected_component, component_balance_before, component_balance_after,
+           transaction_date, voucher_number,
            period_label, reference_details, notes, created_by
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           req.user.business_id,
           branchId,
@@ -532,6 +686,8 @@ partnersRouter.post(
           paymentMethod,
           account,
           affectedComponent,
+          componentBalanceBefore,
+          componentBalanceAfter,
           date,
           voucherNumber,
           periodLabel || null,
@@ -629,86 +785,9 @@ partnersRouter.get(
 // --- 1-Click Dividend Disbursement for a Certified Period ---
 partnersRouter.post(
   "/branches/:branchId/disburse-dividends",
-  requirePermission("admin"),
-  asyncHandler(async (req, res) => {
-    if (!isBusinessAdmin(req.user)) {
-      const error = new Error("Only business admins can disburse dividends");
-      error.status = 403;
-      throw error;
-    }
-
-    const { branchId } = req.params;
-    await assertBranchAccess(req.user, branchId);
-
-    const { periodLabel, distributions = [], transactionDate } = req.body;
-    if (!periodLabel || !periodLabel.trim()) {
-      throw badRequest("Period label is required (e.g. 'October 2026')");
-    }
-
-    if (!Array.isArray(distributions) || distributions.length === 0) {
-      throw badRequest("At least one dividend distribution must be provided");
-    }
-
-    const date = transactionDate || new Date().toISOString().slice(0, 10);
-    const createdVouchers = [];
-
-    await withTransaction(async (connection) => {
-      for (const dist of distributions) {
-        const amt = Number(dist.amount || 0);
-        if (amt <= 0) continue;
-
-        // Check if already paid for this partner, branch, and period
-        const [existing] = await connection.execute(
-          `SELECT id, voucher_number 
-           FROM partner_transactions 
-           WHERE business_id = ? AND branch_id = ? AND partner_id = ? 
-             AND transaction_type = 'dividend_payout' AND period_label = ?`,
-          [req.user.business_id, branchId, dist.partnerId, periodLabel.trim()]
-        );
-
-        if (existing && existing.length > 0) {
-          throw badRequest(
-            `Dividend for partner ID ${dist.partnerId} for period '${periodLabel}' has already been disbursed (Voucher #${existing[0].voucher_number})`
-          );
-        }
-
-        const voucherNumber = await generateVoucherNumber(connection, req.user.business_id, "dividend_payout");
-
-        const [insertResult] = await connection.execute(
-          `INSERT INTO partner_transactions (
-             business_id, branch_id, partner_id, transaction_type, direction,
-             amount, payment_method, transaction_date, voucher_number,
-             period_label, reference_details, notes, created_by
-           ) VALUES (?, ?, ?, 'dividend_payout', 'out', ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            req.user.business_id,
-            branchId,
-            dist.partnerId,
-            amt,
-            dist.paymentMethod || "cash",
-            date,
-            voucherNumber,
-            periodLabel.trim(),
-            dist.referenceDetails || `Period ${periodLabel} Profit Payout`,
-            dist.notes || `Dividend disbursement for ${periodLabel}`,
-            req.user.id
-          ]
-        );
-
-        createdVouchers.push({
-          id: insertResult.insertId,
-          partnerId: dist.partnerId,
-          amount: amt,
-          voucherNumber,
-          periodLabel: periodLabel.trim(),
-          paymentMethod: dist.paymentMethod || "cash"
-        });
-      }
-    });
-
-    res.status(201).json({
-      message: `Successfully disbursed ${createdVouchers.length} dividend payment voucher(s)`,
-      vouchers: createdVouchers
+  asyncHandler(async (_req, res) => {
+    res.status(410).json({
+      message: "This payout endpoint is retired. Declare a dividend for an explicit period, then pay the partner from the declared balance."
     });
   })
 );
@@ -720,6 +799,7 @@ partnersRouter.post(
 async function generateDeclarationNumber(connection, businessId, type = "dividend") {
   const prefix = type === "loss_allocation" ? "LOSS" : "DEC";
   const year = new Date().getFullYear();
+  await connection.execute("SELECT id FROM businesses WHERE id = ? FOR UPDATE", [businessId]);
   const [rows] = await connection.execute(
     `SELECT declaration_number
      FROM dividend_declarations
@@ -745,6 +825,9 @@ partnersRouter.post(
     const { branchId, startDate, endDate, periodLabel, declaredTotal } = req.body;
     if (!branchId || !startDate || !endDate) {
       throw badRequest("branchId, startDate, and endDate are required");
+    }
+    if (!isIsoDate(String(startDate)) || !isIsoDate(String(endDate))) {
+      throw badRequest("startDate and endDate must be valid YYYY-MM-DD dates");
     }
     if (startDate > endDate) {
       throw badRequest("startDate cannot be after endDate");
@@ -784,7 +867,7 @@ partnersRouter.post(
     const weightedShares = await getDayWeightedShares(req.user.business_id, Number(branchId), startDate, endDate);
     const activeShareHolders = weightedShares.filter((s) => Number(s.sharePercentage) > 0);
     const totalSharePct = activeShareHolders.reduce((s, it) => s + Number(it.sharePercentage || 0), 0);
-    if (activeShareHolders.length === 0 || Math.abs(totalSharePct - 100) > 0.05) {
+    if (activeShareHolders.length === 0 || Math.abs(totalSharePct - 100) > 0.0001) {
       throw badRequest(
         `Branch shares are not configured to 100% for this period (currently ${totalSharePct.toFixed(2)}%). Configure branch shares first.`
       );
@@ -800,19 +883,50 @@ partnersRouter.post(
     // Allocate period profit or loss in whole rupees using largest-remainder
     const absProfit = Math.abs(netProfit);
     const allocatedItems = largestRemainderAllocate(absProfit, activeShareHolders);
+    const allocationsByPartner = new Map(allocatedItems.map((item) => [item.partnerId, item.allocated]));
 
     let resultDeclarationId;
     let declarationNumber;
 
     await withTransaction(async (connection) => {
+      await connection.execute(
+        "SELECT id FROM branches WHERE id = ? AND business_id = ? FOR UPDATE",
+        [branchId, req.user.business_id]
+      );
+      const [lockedLegacy] = await connection.execute(
+        `SELECT id, voucher_number FROM partner_transactions
+         WHERE business_id = ? AND branch_id = ? AND COALESCE(is_legacy_review, 0) = 1 AND COALESCE(is_reversed, 0) = 0
+         LIMIT 1 FOR UPDATE`,
+        [req.user.business_id, branchId]
+      );
+      if (lockedLegacy.length) {
+        throw badRequest(
+          `Cannot declare new dividends for this branch until legacy payout ${lockedLegacy[0].voucher_number} (Legacy — Needs Review) is assigned period dates.`
+        );
+      }
+      const [lockedOverlap] = await connection.execute(
+        `SELECT id, declaration_number, period_start, period_end
+         FROM dividend_declarations
+         WHERE business_id = ? AND branch_id = ? AND COALESCE(is_reversed, 0) = 0
+           AND period_start IS NOT NULL AND period_end IS NOT NULL
+           AND period_start <= ? AND period_end >= ?
+         LIMIT 1 FOR UPDATE`,
+        [req.user.business_id, branchId, endDate, startDate]
+      );
+      if (lockedOverlap.length) {
+        throw badRequest(
+          `Period ${startDate} to ${endDate} overlaps with existing ${lockedOverlap[0].declaration_number} (${dateValue(lockedOverlap[0].period_start)} to ${dateValue(lockedOverlap[0].period_end)}).`
+        );
+      }
       const declType = isLoss ? "loss_allocation" : "dividend";
       declarationNumber = await generateDeclarationNumber(connection, req.user.business_id, declType);
 
       // Compute each partner's positive distributable balance after profit allocation
-      const partnerCalcs = allocatedItems.map((item) => {
+      const partnerCalcs = weightedShares.map((item) => {
         const eq = equityList.find((e) => e.id === item.partnerId);
         const profitBefore = round2(eq?.currentProfitAccount || 0);
-        const allocatedSigned = isLoss ? -item.allocated : item.allocated;
+        const allocatedAmount = allocationsByPartner.get(item.partnerId) || 0;
+        const allocatedSigned = isLoss ? -allocatedAmount : allocatedAmount;
         const profitAfterAlloc = round2(profitBefore + allocatedSigned);
         const maxDistributable = isLoss ? 0 : Math.max(0, Math.floor(profitAfterAlloc));
         return {
@@ -829,7 +943,11 @@ partnersRouter.post(
       let targetDeclared = 0;
 
       if (!isLoss) {
-        targetDeclared = declaredTotal !== undefined && declaredTotal !== null ? Math.round(Number(declaredTotal)) : totalDistributable;
+        const declaredNumber = declaredTotal !== undefined && declaredTotal !== null ? Number(declaredTotal) : totalDistributable;
+        if (!Number.isFinite(declaredNumber)) {
+          throw badRequest("Declared dividend total must be a valid number");
+        }
+        targetDeclared = Math.round(declaredNumber);
         if (targetDeclared < 0) {
           throw badRequest("Declared dividend total cannot be negative");
         }
@@ -842,7 +960,7 @@ partnersRouter.post(
 
       // Split declared total across partners with positive distributable balance
       const eligibleForDiv = partnerCalcs.filter((p) => p.maxDistributable > 0);
-      const divSplits = largestRemainderAllocate(targetDeclared, eligibleForDiv);
+      const divSplits = allocateWithCaps(targetDeclared, eligibleForDiv, "maxDistributable");
 
       const finalLines = partnerCalcs.map((p) => {
         const split = divSplits.find((d) => d.partnerId === p.partnerId);
@@ -1076,6 +1194,7 @@ partnersRouter.post(
         `SELECT * FROM dividend_declaration_lines WHERE declaration_id = ? FOR UPDATE`,
         [decl.id]
       );
+      const consolidatedBefore = await getConsolidatedPayableByPartner(connection, req.user.business_id);
 
       await connection.execute(
         `UPDATE dividend_declarations
@@ -1090,6 +1209,9 @@ partnersRouter.post(
           `UPDATE dividend_declaration_lines SET status = 'reversed', remaining_payable = 0 WHERE id = ?`,
           [l.id]
         );
+      }
+      const consolidatedAfter = await getConsolidatedPayableByPartner(connection, req.user.business_id);
+      for (const l of lines) {
         snapshots.push({
           partnerId: l.partner_id,
           sharePercentage: l.share_percentage,
@@ -1100,8 +1222,8 @@ partnersRouter.post(
           remainingBefore: l.remaining_payable,
           remainingAfter: 0,
           statusAfter: "reversed",
-          consolidatedPayableBefore: l.remaining_payable,
-          consolidatedPayableAfter: 0
+          consolidatedPayableBefore: consolidatedBefore.get(Number(l.partner_id)) || 0,
+          consolidatedPayableAfter: consolidatedAfter.get(Number(l.partner_id)) || 0
         });
       }
 
@@ -1155,8 +1277,25 @@ partnersRouter.post(
       throw badRequest("Payout amount must be greater than zero");
     }
     const pDate = payoutDate || todayString();
+    if (!isIsoDate(String(pDate).slice(0, 10))) {
+      throw badRequest("Payout date must be a valid YYYY-MM-DD date");
+    }
     if (String(pDate).slice(0, 10) > todayString()) {
       throw badRequest("Payout date cannot be in the future");
+    }
+    if (!["cash", "bank_transfer", "mobile_wallet", "cheque"].includes(String(account))) {
+      throw badRequest("Unsupported Paid From account");
+    }
+    if (!["cash", "bank_transfer", "cheque", "online"].includes(String(paymentMethod))) {
+      throw badRequest("Unsupported payment method");
+    }
+
+    const requestedBranchId = branchId && branchId !== "all" ? Number(branchId) : null;
+    if (branchId && branchId !== "all" && (!Number.isInteger(requestedBranchId) || requestedBranchId <= 0)) {
+      throw badRequest("Invalid branchId");
+    }
+    if (requestedBranchId) {
+      await assertBranchAccess(req.user, requestedBranchId);
     }
 
     const [partner] = await query(
@@ -1170,9 +1309,9 @@ partnersRouter.post(
 
     await withTransaction(async (connection) => {
       // Fetch partner's open declaration lines oldest first
-      const branchCond = branchId && branchId !== "all" ? "AND ddl.branch_id = ?" : "";
-      const lineParams = branchId && branchId !== "all"
-        ? [req.user.business_id, partnerId, Number(branchId)]
+      const branchCond = requestedBranchId ? "AND ddl.branch_id = ?" : "";
+      const lineParams = requestedBranchId
+        ? [req.user.business_id, partnerId, requestedBranchId]
         : [req.user.business_id, partnerId];
 
       const [openLines] = await connection.execute(
@@ -1198,23 +1337,27 @@ partnersRouter.post(
       // Build allocations (either explicit or FIFO)
       let allocList = [];
       if (Array.isArray(allocations) && allocations.length > 0) {
-        let sumAlloc = 0;
+        const allocationAmounts = new Map();
         for (const a of allocations) {
           const val = round2(a.allocatedAmount ?? a.amount ?? 0);
           if (val < 0) throw badRequest("Negative allocation amounts are not allowed");
           if (val === 0) continue;
           const line = openLines.find((l) => l.id === Number(a.declarationLineId));
           if (!line) throw badRequest(`Declaration line #${a.declarationLineId} is not open for this partner`);
-          if (val > Number(line.remaining_payable)) {
+          const combined = round2((allocationAmounts.get(line.id) || 0) + val);
+          if (combined > Number(line.remaining_payable)) {
             throw badRequest(
-              `Allocation (PKR ${val.toLocaleString()}) exceeds remaining payable (PKR ${Number(line.remaining_payable).toLocaleString()}) on ${line.declaration_number}`
+              `Allocation (PKR ${combined.toLocaleString()}) exceeds remaining payable (PKR ${Number(line.remaining_payable).toLocaleString()}) on ${line.declaration_number}`
             );
           }
-          sumAlloc = round2(sumAlloc + val);
-          allocList.push({ line, amount: val });
+          allocationAmounts.set(line.id, combined);
         }
+        const sumAlloc = round2([...allocationAmounts.values()].reduce((sum, val) => sum + val, 0));
         if (Math.abs(sumAlloc - numAmount) > 0.01) {
           throw badRequest(`Total allocated (PKR ${sumAlloc.toLocaleString()}) must equal payout amount (PKR ${numAmount.toLocaleString()})`);
+        }
+        for (const [lineId, val] of allocationAmounts) {
+          allocList.push({ line: openLines.find((line) => line.id === lineId), amount: val });
         }
       } else {
         let rem = numAmount;
@@ -1228,7 +1371,22 @@ partnersRouter.post(
         }
       }
 
-      const effectiveBranchId = branchId && branchId !== "all" ? Number(branchId) : allocList[0].line.decl_branch_id;
+      const allocationBranches = [...new Set(allocList.map((item) => Number(item.line.decl_branch_id)))];
+      if (requestedBranchId && allocationBranches.some((id) => id !== requestedBranchId)) {
+        throw badRequest("A payout can only allocate declarations from the selected branch");
+      }
+      if (!requestedBranchId && allocationBranches.length > 1) {
+        throw badRequest("Select a branch before paying declarations from multiple branches");
+      }
+      const effectiveBranchId = requestedBranchId || allocationBranches[0];
+      if (!effectiveBranchId) {
+        throw badRequest("Select a branch with an outstanding declared dividend");
+      }
+      const [branchRows] = await connection.execute(
+        "SELECT id FROM branches WHERE id = ? AND business_id = ? FOR UPDATE",
+        [effectiveBranchId, req.user.business_id]
+      );
+      if (!branchRows.length) throw badRequest("Branch not found");
       const availBal = await getAccountBalance(req.user.business_id, effectiveBranchId, account, connection);
       if (availBal < numAmount) {
         throw badRequest(
@@ -1240,9 +1398,10 @@ partnersRouter.post(
       const [txRes] = await connection.execute(
         `INSERT INTO partner_transactions
          (business_id, branch_id, partner_id, transaction_type, direction, amount,
-          payment_method, account, affected_component, transaction_date, voucher_number,
+          payment_method, account, affected_component, component_balance_before, component_balance_after,
+          transaction_date, voucher_number,
           period_label, reference_details, notes, created_by)
-         VALUES (?, ?, ?, 'dividend_payout', 'out', ?, ?, ?, 'dividend_payable', ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, 'dividend_payout', 'out', ?, ?, ?, 'dividend_payable', ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           req.user.business_id,
           effectiveBranchId,
@@ -1250,6 +1409,8 @@ partnersRouter.post(
           numAmount,
           paymentMethod,
           account,
+          totalRemaining,
+          round2(totalRemaining - numAmount),
           pDate,
           voucherNumber,
           allocList.map((a) => a.line.declaration_number).join(", "),
@@ -1262,6 +1423,7 @@ partnersRouter.post(
 
       for (const item of allocList) {
         const l = item.line;
+        const consolidatedBefore = await getConsolidatedPayableByPartner(connection, req.user.business_id);
         const paidBefore = round2(l.paid_amount);
         const remBefore = round2(l.remaining_payable);
         const nextPaid = round2(paidBefore + item.amount);
@@ -1291,6 +1453,7 @@ partnersRouter.post(
         const allZeroRem = allDeclLines.every((dl) => Number(dl.remaining_payable) <= 0);
         const declStatus = allZeroRem ? "fully_disbursed" : anyPaid ? "partially_disbursed" : "open";
         await connection.execute(`UPDATE dividend_declarations SET status = ? WHERE id = ?`, [declStatus, l.declaration_id]);
+        const consolidatedAfter = await getConsolidatedPayableByPartner(connection, req.user.business_id);
 
         // Record immutable history event with ALL-partner snapshot for this declaration
         const snapshots = allDeclLines.map((dl) => {
@@ -1310,8 +1473,8 @@ partnersRouter.post(
             remainingBefore: dlRemBefore,
             remainingAfter: dlRemAfter,
             statusAfter: dl.status,
-            consolidatedPayableBefore: dlRemBefore,
-            consolidatedPayableAfter: dlRemAfter
+            consolidatedPayableBefore: consolidatedBefore.get(Number(dl.partner_id)) || 0,
+            consolidatedPayableAfter: consolidatedAfter.get(Number(dl.partner_id)) || 0
           };
         });
 
@@ -1387,6 +1550,7 @@ partnersRouter.post(
           [tx.id]
         );
         for (const a of allocs) {
+          const consolidatedBefore = await getConsolidatedPayableByPartner(connection, req.user.business_id);
           await connection.execute(`UPDATE dividend_payout_allocations SET is_reversed = 1 WHERE id = ?`, [a.id]);
           const [lineRows] = await connection.execute(
             `SELECT * FROM dividend_declaration_lines WHERE id = ? FOR UPDATE`,
@@ -1413,6 +1577,7 @@ partnersRouter.post(
             const allZeroRem = allDeclLines.every((dl) => Number(dl.remaining_payable) <= 0);
             const declStatus = allZeroRem ? "fully_disbursed" : anyPaid ? "partially_disbursed" : "open";
             await connection.execute(`UPDATE dividend_declarations SET status = ? WHERE id = ?`, [declStatus, l.declaration_id]);
+            const consolidatedAfter = await getConsolidatedPayableByPartner(connection, req.user.business_id);
 
             const snapshots = allDeclLines.map((dl) => {
               const isTarget = dl.partner_id === tx.partner_id;
@@ -1426,8 +1591,8 @@ partnersRouter.post(
                 remainingBefore: isTarget ? remBefore : round2(dl.remaining_payable),
                 remainingAfter: round2(dl.remaining_payable),
                 statusAfter: dl.status,
-                consolidatedPayableBefore: isTarget ? remBefore : round2(dl.remaining_payable),
-                consolidatedPayableAfter: round2(dl.remaining_payable)
+                consolidatedPayableBefore: consolidatedBefore.get(Number(dl.partner_id)) || 0,
+                consolidatedPayableAfter: consolidatedAfter.get(Number(dl.partner_id)) || 0
               };
             });
 
@@ -1469,7 +1634,7 @@ partnersRouter.get(
   "/dividend-history",
   asyncHandler(async (req, res) => {
     assertAdminRole(req);
-    const { branchId, partnerId, declarationId, eventType, from, to } = req.query;
+    const { branchId, partnerId, declarationId, eventType, status, from, to } = req.query;
     let sql = `
       SELECT dhe.*, b.name AS branch_name, dd.declaration_number, pt.name AS partner_name, u.full_name AS created_by_name
       FROM dividend_history_events dhe
@@ -1495,6 +1660,14 @@ partnersRouter.get(
     if (eventType && eventType !== "all") {
       sql += " AND dhe.event_type = :eventType";
       params.eventType = eventType;
+    }
+    if (status && status !== "all") {
+      sql += ` AND EXISTS (
+        SELECT 1 FROM dividend_history_snapshots status_snapshot
+        WHERE status_snapshot.history_event_id = dhe.id
+          AND status_snapshot.status_after = :status
+      )`;
+      params.status = status;
     }
     if (from) {
       sql += " AND DATE(dhe.created_at) >= :from";
@@ -1545,6 +1718,11 @@ partnersRouter.get(
   asyncHandler(async (req, res) => {
     assertAdminRole(req);
     const partnerId = Number(req.params.id);
+    const [partner] = await query(
+      "SELECT id FROM partners WHERE id = ? AND business_id = ?",
+      [partnerId, req.user.business_id]
+    );
+    if (!partner) throw badRequest("Partner not found");
 
     const openLines = await query(
       `SELECT ddl.*, dd.declaration_number, dd.period_start, dd.period_end, b.name AS branch_name
@@ -1633,6 +1811,17 @@ partnersRouter.post(
       throw badRequest("branchId, component ('capital' or 'current_profit'), amount, and reason are required");
     }
     await assertBranchAccess(req.user, branchId);
+    const [partner] = await query(
+      "SELECT id FROM partners WHERE id = ? AND business_id = ?",
+      [req.params.id, req.user.business_id]
+    );
+    if (!partner) throw badRequest("Partner not found");
+    const openingAmount = Number(amount);
+    if (!Number.isFinite(openingAmount)) throw badRequest("Opening balance amount must be a valid number");
+    const effectiveDate = balanceDate || todayString();
+    if (!isIsoDate(String(effectiveDate).slice(0, 10))) {
+      throw badRequest("balanceDate must be a valid YYYY-MM-DD date");
+    }
 
     const [ins] = await query(
       `INSERT INTO partner_opening_balances (business_id, branch_id, partner_id, component, amount, balance_date, reason, created_by)
@@ -1642,8 +1831,8 @@ partnersRouter.post(
         branchId,
         req.params.id,
         component,
-        round2(amount),
-        balanceDate || todayString(),
+        round2(openingAmount),
+        effectiveDate,
         String(reason).trim(),
         req.user.id
       ]

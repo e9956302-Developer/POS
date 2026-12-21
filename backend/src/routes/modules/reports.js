@@ -223,6 +223,12 @@ reportsRouter.get(
 reportsRouter.get(
   "/dividends",
   asyncHandler(async (req, res) => {
+    if (!isBusinessAdmin(req.user)) {
+      const error = new Error("Only business admins can access partner dividend reports");
+      error.status = 403;
+      throw error;
+    }
+
     let branchId = req.query.branchId;
     if (!branchId) {
       branchId = req.user.branch_id;

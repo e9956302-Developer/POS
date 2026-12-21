@@ -5,7 +5,7 @@ import jwt from "jsonwebtoken";
 import { app } from "../src/app.js";
 import { env } from "../src/config/env.js";
 import { pool, query } from "../src/db/pool.js";
-import { largestRemainderAllocate } from "../src/services/partnerEquity.js";
+import { allocateWithCaps, largestRemainderAllocate } from "../src/services/partnerEquity.js";
 
 let server;
 let baseUrl;
@@ -86,6 +86,17 @@ test("Largest-remainder whole-rupee rounding sums to exact total", () => {
   assert.ok(res.every((r) => Number.isInteger(r.allocated)));
 });
 
+test("Capped declaration allocation redistributes overflow without exceeding partner balance", () => {
+  const result = allocateWithCaps(100, [
+    { partnerId: 1, partnerName: "A", sharePercentage: 90, maxDistributable: 20 },
+    { partnerId: 2, partnerName: "B", sharePercentage: 10, maxDistributable: 100 }
+  ], "maxDistributable");
+
+  assert.deepEqual(result.map((item) => item.allocated), [20, 80]);
+  assert.equal(result.reduce((sum, item) => sum + item.allocated, 0), 100);
+  assert.ok(result.every((item) => item.allocated <= item.maxDistributable));
+});
+
 test("Capital correctness, overlap blocking, partial payouts, FIFO carry-forward, history snapshots, and reversals", async () => {
   // 1. Create Partners A (50%), B (30%), C (20%)
   const pA = (await apiReq("/partners", "POST", { name: "Partner A" })).data;
@@ -107,6 +118,18 @@ test("Capital correctness, overlap blocking, partial payouts, FIFO carry-forward
   });
   assert.equal(shareRes.status, 200);
 
+  const invalidShareTotal = await apiReq(`/partners/branches/${branchId}/shares`, "PUT", {
+    shares: [
+      { partnerId: pA.id, sharePercentage: 49 },
+      { partnerId: pB.id, sharePercentage: 50 }
+    ]
+  });
+  assert.equal(invalidShareTotal.status, 400);
+  const unknownSharePartner = await apiReq(`/partners/branches/${branchId}/shares`, "PUT", {
+    shares: [{ partnerId: 999999999, sharePercentage: 100 }]
+  });
+  assert.equal(unknownSharePartner.status, 400);
+
   // Deactivation guard: Partner A holds 50% share -> blocked
   const deactBlocked = await apiReq(`/partners/${pA.id}`, "PUT", { isActive: false });
   assert.equal(deactBlocked.status, 400);
@@ -122,6 +145,8 @@ test("Capital correctness, overlap blocking, partial payouts, FIFO carry-forward
     transactionDate: "2026-01-02"
   });
   assert.equal(injRes.status, 201);
+  assert.equal(Number(injRes.data.component_balance_before), 0);
+  assert.equal(Number(injRes.data.component_balance_after), 1000000);
 
   // Create a sale of Rs. 300,000 in Jan 2026 (cost 0 -> Net Profit 300,000)
   const saleRes = await apiReq("/sales", "POST", {
@@ -172,6 +197,13 @@ test("Capital correctness, overlap blocking, partial payouts, FIFO carry-forward
     paymentMethod: "cash"
   });
   assert.equal(payA.status, 201);
+  const payoutDetail = await apiReq(`/partners/transactions/${payA.data.id}`);
+  assert.equal(payoutDetail.status, 200);
+  assert.equal(Number(payoutDetail.data.transaction.component_balance_before), 150000);
+  assert.equal(Number(payoutDetail.data.transaction.component_balance_after), 0);
+  assert.equal(payoutDetail.data.allocations.length, 1);
+  assert.equal(Number(payoutDetail.data.allocations[0].payoutEvent.paid_before), 0);
+  assert.equal(Number(payoutDetail.data.allocations[0].payoutEvent.remaining_after), 0);
 
   // Verify A is Paid (Capital 1,000,000, Profit 0, Payable 0, Net Equity 1,000,000), B & C untouched
   const list2 = (await apiReq("/partners")).data;
@@ -184,10 +216,27 @@ test("Capital correctness, overlap blocking, partial payouts, FIFO carry-forward
   assert.equal(eqB2.dividendPayable, 90000);
   assert.equal(eqC2.dividendPayable, 60000);
 
+  const secondSale = await apiReq("/sales", "POST", {
+    branchId,
+    saleDate: "2026-02-15",
+    paymentMethod: "cash",
+    paidAmount: 100000,
+    items: [{ itemType: "product", productId, name: "Eq Item", quantity: 1, unitPrice: 100000 }]
+  }, managerToken);
+  assert.equal(secondSale.status, 201);
+
+  const decl2 = await apiReq("/partners/declarations", "POST", {
+    branchId,
+    startDate: "2026-02-01",
+    endDate: "2026-02-28",
+    periodLabel: "Feb 2026"
+  });
+  assert.equal(decl2.status, 201);
+
   // Partial payout to Partner B: Rs. 40,000 -> remaining 50,000
   const payB = await apiReq(`/partners/${pB.id}/dividend-payout`, "POST", {
     branchId,
-    payoutDate: "2026-02-02",
+    payoutDate: "2026-03-02",
     amount: 40000,
     account: "cash",
     paymentMethod: "cash"
@@ -195,16 +244,26 @@ test("Capital correctness, overlap blocking, partial payouts, FIFO carry-forward
   assert.equal(payB.status, 201);
 
   const eqB3 = (await apiReq("/partners")).data.find((p) => p.id === pB.id);
-  assert.equal(eqB3.dividendPayable, 50000);
+  assert.equal(eqB3.dividendPayable, 80000);
 
   // Over-balance payout blocked
   const overPayB = await apiReq(`/partners/${pB.id}/dividend-payout`, "POST", {
     branchId,
-    payoutDate: "2026-02-03",
-    amount: 60000,
+    payoutDate: "2026-03-03",
+    amount: 90000,
     account: "cash"
   });
   assert.equal(overPayB.status, 400);
+
+  const payoutHistory = await apiReq(
+    `/partners/dividend-history?partnerId=${pB.id}&eventType=dividend_paid_partial`
+  );
+  const payoutEvent = payoutHistory.data.find((event) => event.voucher_number === payB.data.voucherNumber);
+  assert.ok(payoutEvent);
+  const payoutSnapshot = (await apiReq(`/partners/dividend-history/${payoutEvent.id}`)).data;
+  const bPayoutSnapshot = payoutSnapshot.snapshots.find((snapshot) => snapshot.partner_id === pB.id);
+  assert.equal(Number(bPayoutSnapshot.consolidated_payable_before), 120000);
+  assert.equal(Number(bPayoutSnapshot.consolidated_payable_after), 80000);
 
   // Declaration reversal blocked while payouts exist
   const revDeclBlocked = await apiReq(`/partners/declarations/${decl1.data.id}/reverse`, "POST", { reason: "Test" });
@@ -214,11 +273,14 @@ test("Capital correctness, overlap blocking, partial payouts, FIFO carry-forward
   const revPayB = await apiReq(`/partners/transactions/${payB.data.id}/reverse`, "POST", { reason: "Wrong amount" });
   assert.equal(revPayB.status, 200);
   const eqB4 = (await apiReq("/partners")).data.find((p) => p.id === pB.id);
-  assert.equal(eqB4.dividendPayable, 90000);
+  assert.equal(eqB4.dividendPayable, 120000);
 
   // History event exists with all-partner snapshots
   const hist = (await apiReq("/partners/dividend-history")).data;
-  assert.ok(hist.length >= 3);
+  assert.ok(hist.length >= 5);
   const evDetail = (await apiReq(`/partners/dividend-history/${hist[0].id}`)).data;
   assert.equal(evDetail.snapshots.length, 3);
+  const bReverseSnapshot = evDetail.snapshots.find((snapshot) => snapshot.partner_id === pB.id);
+  assert.equal(Number(bReverseSnapshot.consolidated_payable_before), 80000);
+  assert.equal(Number(bReverseSnapshot.consolidated_payable_after), 120000);
 });
