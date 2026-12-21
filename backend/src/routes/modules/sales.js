@@ -581,6 +581,9 @@ salesRouter.post(
         );
       }
 
+      // Remove any pending receivables for this voided sale
+      await connection.execute(`DELETE FROM receivables WHERE sale_order_id = ?`, [sale.id]);
+
       await createAuditLog(connection, {
         userId: req.user.id,
         actionType: "create",
@@ -1020,6 +1023,9 @@ salesRouter.put(
         );
       }
 
+      // Remove any pending receivables for this voided sale
+      await connection.execute(`DELETE FROM receivables WHERE sale_order_id = ?`, [sale.id]);
+
       await createAuditLog(connection, {
         userId: req.user.id,
         actionType: "edit",
@@ -1104,6 +1110,9 @@ salesRouter.delete(
           [pItem.quantity, sale.branch_id, pItem.product_id]
         );
       }
+
+      // Remove any pending receivables for this voided sale
+      await connection.execute(`DELETE FROM receivables WHERE sale_order_id = ?`, [sale.id]);
 
       await createAuditLog(connection, {
         userId: req.user.id,

@@ -101,12 +101,14 @@ dashboardRouter.get(
         params
       ),
       query(
-        `SELECT COALESCE(SUM(balance_amount), 0) AS pendingReceivables,
-                COALESCE(SUM(CASE WHEN due_date >= :dateFrom AND due_date <= :dateTo THEN balance_amount ELSE 0 END), 0) AS dueToday,
-                COALESCE(SUM(CASE WHEN due_date < :dateFrom THEN balance_amount ELSE 0 END), 0) AS overdue
+        `SELECT COALESCE(SUM(r.balance_amount), 0) AS pendingReceivables,
+                COALESCE(SUM(CASE WHEN r.due_date >= :dateFrom AND r.due_date <= :dateTo THEN r.balance_amount ELSE 0 END), 0) AS dueToday,
+                COALESCE(SUM(CASE WHEN r.due_date < :dateFrom THEN r.balance_amount ELSE 0 END), 0) AS overdue
          FROM receivables r
+         JOIN sale_orders so ON so.id = r.sale_order_id
          JOIN branches b ON b.id = r.branch_id
          WHERE r.balance_amount > 0
+           AND COALESCE(so.is_deleted, 0) = 0
            AND ${businessScopeCondition(req.user, "b")}${branchFilter}`,
         params
       ),
