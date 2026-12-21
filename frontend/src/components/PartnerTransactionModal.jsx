@@ -8,10 +8,12 @@ export function PartnerDepositModal({ partner, branches = [], onClose, onSuccess
   const [branchId, setBranchId] = useState(branches[0]?.id ? String(branches[0].id) : "");
   const [transactionType, setTransactionType] = useState("capital_injection");
   const [amount, setAmount] = useState("");
+  const [account, setAccount] = useState("cash");
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [transactionDate, setTransactionDate] = useState(new Date().toISOString().slice(0, 10));
   const [referenceDetails, setReferenceDetails] = useState("");
   const [notes, setNotes] = useState("");
+  const [confirmNegative, setConfirmNegative] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -36,10 +38,13 @@ export function PartnerDepositModal({ partner, branches = [], onClose, onSuccess
         branchId,
         transactionType,
         amount: numAmount,
+        account,
         paymentMethod,
         transactionDate,
         referenceDetails: referenceDetails.trim() || undefined,
-        notes: notes.trim() || undefined
+        notes: notes.trim() || undefined,
+        confirmNegative,
+        reason: notes.trim() || undefined
       });
       if (onSuccess) {
         onSuccess(created);
@@ -126,6 +131,22 @@ export function PartnerDepositModal({ partner, branches = [], onClose, onSuccess
             </label>
 
             <label>
+              <span>{isDeposit ? "Received In (Account) *" : "Paid From (Account) *"}</span>
+              <select
+                value={account}
+                onChange={(e) => {
+                  setAccount(e.target.value);
+                  setPaymentMethod(e.target.value);
+                }}
+              >
+                <option value="cash">💵 Cash Drawer / Cash in Hand</option>
+                <option value="bank_transfer">🏦 Bank Account</option>
+                <option value="mobile_wallet">📱 Mobile Wallet</option>
+                <option value="cheque">📑 Cheque Clearing</option>
+              </select>
+            </label>
+
+            <label>
               <span>Payment Channel *</span>
               <select
                 value={paymentMethod}
@@ -157,6 +178,16 @@ export function PartnerDepositModal({ partner, branches = [], onClose, onSuccess
                 onChange={(e) => setNotes(e.target.value)}
               />
             </label>
+            {transactionType === "drawing" && (
+              <label className="full-span" style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.84rem" }}>
+                <input
+                  type="checkbox"
+                  checked={confirmNegative}
+                  onChange={(e) => setConfirmNegative(e.target.checked)}
+                />
+                <span>Confirm if this drawing makes Current / Profit Account or Net Partner Equity negative (requires reason in Notes)</span>
+              </label>
+            )}
           </div>
 
           <div className="modal-footer">

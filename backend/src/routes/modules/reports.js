@@ -1,8 +1,15 @@
 import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { query } from "../../db/pool.js";
-import { assertBranchAccess, businessScopeCondition, businessScopeParams, isBusinessAdmin } from "../../middleware/auth.js";
+import { assertBranchAccess, businessScopeCondition, businessScopeParams, dateValue, isBusinessAdmin } from "../../middleware/auth.js";
 import { badRequest } from "../../utils/http.js";
+import {
+  round2,
+  largestRemainderAllocate,
+  computePartnerEquity,
+  getDayWeightedShares,
+  computeBranchProfitBreakdown
+} from "../../services/partnerEquity.js";
 
 export const reportsRouter = Router();
 
@@ -353,111 +360,106 @@ reportsRouter.get(
     const grossMarginPct = adjustedRevenue > 0 ? ((grossProfit / adjustedRevenue) * 100).toFixed(2) : "0.00";
     const netMarginPct = adjustedRevenue > 0 ? ((netProfit / adjustedRevenue) * 100).toFixed(2) : "0.00";
 
-    // 8. Fetch Partner Equity & Dividend Shares for this Branch
-    const partnerShares = await query(
-      `SELECT 
-         p.id AS partner_id,
-         p.name AS partner_name,
-         p.phone,
-         p.cnic,
-         COALESCE(pbs.share_percentage, 0) AS share_percentage
-       FROM partners p
-       LEFT JOIN partner_branch_shares pbs 
-         ON pbs.partner_id = p.id AND pbs.branch_id = :branchId
-       WHERE p.business_id = :businessId 
-         AND p.is_active = 1
-       ORDER BY pbs.share_percentage DESC, p.name ASC`,
-      { businessId: req.user.business_id, branchId }
+    // 8. Fetch Partner Equity, Day-Weighted Shares, & Overlap/Legacy Status
+    const weightedShares = await getDayWeightedShares(
+      req.user.business_id,
+      Number(branchId),
+      resolvedPeriod.startDate,
+      resolvedPeriod.endDate
+    );
+    const equityList = await computePartnerEquity(req.user.business_id, { branchId: Number(branchId) });
+    const profitBreakdown = await computeBranchProfitBreakdown(
+      req.user.business_id,
+      Number(branchId),
+      resolvedPeriod.startDate,
+      resolvedPeriod.endDate
     );
 
-    const resolvedPeriodLabel = resolvedPeriod?.label || (period === "this_month" ? "This Month" : period);
-
-    // Fetch already disbursed dividends for this branch and period
-    const paidDividends = await query(
-      `SELECT pt.partner_id, pt.voucher_number, pt.amount, pt.payment_method, pt.transaction_date, pt.created_at
-       FROM partner_transactions pt
-       WHERE pt.business_id = :businessId 
-         AND pt.branch_id = :branchId 
-         AND pt.transaction_type = 'dividend_payout'
-         AND pt.period_label = :periodLabel`,
-      { businessId: req.user.business_id, branchId, periodLabel: resolvedPeriodLabel }
+    const [overlapDecl] = await query(
+      `SELECT id, declaration_number, period_start, period_end, status
+       FROM dividend_declarations
+       WHERE business_id = ? AND branch_id = ? AND COALESCE(is_reversed, 0) = 0
+         AND period_start IS NOT NULL AND period_end IS NOT NULL
+         AND period_start <= ? AND period_end >= ?
+       LIMIT 1`,
+      [req.user.business_id, branchId, resolvedPeriod.endDate, resolvedPeriod.startDate]
     );
 
-    const isProfitable = netProfit > 0;
-    let totalConfiguredShare = 0;
-    let totalDividendPayable = 0;
+    const [legacyPending] = await query(
+      `SELECT id, voucher_number FROM partner_transactions
+       WHERE business_id = ? AND branch_id = ? AND COALESCE(is_legacy_review, 0) = 1 AND COALESCE(is_reversed, 0) = 0
+       LIMIT 1`,
+      [req.user.business_id, branchId]
+    );
 
-    const partnerDistributions = partnerShares.map((p) => {
-      const sharePct = Number(p.share_percentage || 0);
-      totalConfiguredShare += sharePct;
+    const isProfitable = profitBreakdown.netProfit > 0;
+    const absNetProfit = Math.abs(Math.round(profitBreakdown.netProfit));
+    const activeShareHolders = weightedShares.filter((s) => Number(s.sharePercentage) > 0);
+    const totalConfiguredShare = activeShareHolders.reduce((s, p) => s + Number(p.sharePercentage || 0), 0);
+    const allocSplits = largestRemainderAllocate(absNetProfit, activeShareHolders);
 
-      const dividendAmount = isProfitable ? Number(((netProfit * sharePct) / 100).toFixed(2)) : 0;
-      const lossShareAmount = !isProfitable ? Number(((Math.abs(netProfit) * sharePct) / 100).toFixed(2)) : 0;
-
-      if (isProfitable) {
-        totalDividendPayable += dividendAmount;
-      }
-
-      const paid = paidDividends.find((pd) => pd.partner_id === p.partner_id);
-      const isPaid = !!paid;
+    let totalDistributable = 0;
+    const partnerDistributions = weightedShares.map((p) => {
+      const sharePct = Number(p.sharePercentage || 0);
+      const eq = equityList.find((e) => e.id === p.partnerId);
+      const split = allocSplits.find((a) => a.partnerId === p.partnerId);
+      const periodShare = split ? (isProfitable ? split.allocated : -split.allocated) : 0;
+      const profitBefore = round2(eq?.currentProfitAccount || 0);
+      const profitAfter = round2(profitBefore + periodShare);
+      const availableForDividend = isProfitable ? Math.max(0, Math.floor(profitAfter)) : 0;
+      totalDistributable += availableForDividend;
 
       return {
-        partnerId: p.partner_id,
-        partnerName: p.partner_name,
+        partnerId: p.partnerId,
+        partnerName: p.partnerName,
         phone: p.phone,
         cnic: p.cnic,
-        sharePercentage: sharePct,
-        dividendAmount,
-        lossShareAmount,
-        status: !isProfitable 
-          ? "Loss Allocated" 
-          : isPaid 
-          ? "Disbursed" 
-          : dividendAmount > 0 
-          ? "Payable" 
-          : "No Equity",
-        isDisbursed: isPaid,
-        disbursementVoucher: paid ? paid.voucher_number : null,
-        disbursementDate: paid ? paid.transaction_date : null,
-        disbursementMethod: paid ? paid.payment_method : null
+        sharePercentage: Number(sharePct.toFixed(2)),
+        rawSharePercentage: sharePct,
+        periodProfitOrLoss: periodShare,
+        dividendAmount: availableForDividend,
+        lossShareAmount: !isProfitable ? Math.abs(periodShare) : 0,
+        currentProfitAccountBefore: profitBefore,
+        currentProfitAccountAfter: profitAfter,
+        availableForDividend,
+        existingDividendPayable: round2(eq?.dividendPayable || 0),
+        status: !isProfitable
+          ? "Loss Period"
+          : sharePct <= 0
+          ? "No Equity"
+          : availableForDividend > 0
+          ? "Distributable"
+          : "Absorbed by Prior Loss/Drawing"
       };
     });
-
-    const totalDividendDisbursed = Number(
-      partnerDistributions
-        .filter((p) => p.isDisbursed)
-        .reduce((s, p) => s + p.dividendAmount, 0)
-        .toFixed(2)
-    );
-
-    const retainedEarnings = isProfitable ? Math.max(0, Number((netProfit - totalDividendPayable).toFixed(2))) : 0;
 
     res.json({
       branch,
       period: resolvedPeriod,
+      overlapConflict: overlapDecl
+        ? {
+            id: overlapDecl.id,
+            declarationNumber: overlapDecl.declaration_number,
+            periodStart: dateValue(overlapDecl.period_start),
+            periodEnd: dateValue(overlapDecl.period_end),
+            status: overlapDecl.status
+          }
+        : null,
+      legacyReviewBlocking: legacyPending ? legacyPending.voucher_number : null,
       financials: {
-        grossSales,
-        netSales,
-        totalTax,
-        totalOrders,
-        saleRefunds,
-        repairRevenue,
-        adjustedRevenue,
-        totalCogs,
-        grossProfit,
+        ...profitBreakdown,
+        adjustedRevenue: profitBreakdown.netSales + profitBreakdown.repairRevenue,
         grossMarginPct,
-        totalExpenses,
-        expenseBreakdown,
-        netProfit,
         netMarginPct,
         isProfitable
       },
       dividends: {
         partnerDistributions,
         totalConfiguredShare: Number(totalConfiguredShare.toFixed(2)),
-        totalDividendPayable: Number(totalDividendPayable.toFixed(2)),
-        totalDividendDisbursed,
-        retainedEarnings
+        totalDistributable: Math.round(totalDistributable),
+        totalDividendPayable: Math.round(totalDistributable),
+        totalDividendDisbursed: 0,
+        retainedEarnings: 0
       }
     });
   })

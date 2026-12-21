@@ -252,12 +252,14 @@ export const api = {
   updateProduct: (id, payload) => request(`/products/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   deleteProduct: (id) => request(`/products/${id}`, { method: "DELETE" }),
   adjustProductStock: (payload) => request("/products/stocks/adjust", { method: "POST", body: JSON.stringify(payload) }),
-  partners: () => request("/partners"),
+  partners: (query = "") => request(`/partners${query}`),
   createPartner: (payload) => request("/partners", { method: "POST", body: JSON.stringify(payload) }),
   updatePartner: (id, payload) => request(`/partners/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   partnerTransactions: (partnerId, query = "") => request(`/partners/${partnerId}/transactions${query}`),
   createPartnerTransaction: (partnerId, payload) =>
     request(`/partners/${partnerId}/transactions`, { method: "POST", body: JSON.stringify(payload) }),
+  reversePartnerTransaction: (txId, reason) =>
+    request(`/partners/transactions/${txId}/reverse`, { method: "POST", body: JSON.stringify({ reason }) }),
   partnerCapitalSummary: (partnerId) => request(`/partners/${partnerId}/capital-summary`),
   branchPartnerShares: (branchId) => request(`/partners/branches/${branchId}/shares`),
   updateBranchPartnerShares: (branchId, payload) =>
@@ -265,6 +267,19 @@ export const api = {
   disburseBranchDividends: (branchId, payload) =>
     request(`/partners/branches/${branchId}/disburse-dividends`, { method: "POST", body: JSON.stringify(payload) }),
   branchEquityOverview: () => request("/partners/branch-equity-overview"),
+  dividendDeclarations: (query = "") => request(`/partners/declarations${query}`),
+  dividendDeclarationDetail: (id) => request(`/partners/declarations/${id}`),
+  declareDividend: (payload) => request("/partners/declarations", { method: "POST", body: JSON.stringify(payload) }),
+  reverseDividendDeclaration: (id, reason) =>
+    request(`/partners/declarations/${id}/reverse`, { method: "POST", body: JSON.stringify({ reason }) }),
+  payPartnerDividend: (partnerId, payload) =>
+    request(`/partners/${partnerId}/dividend-payout`, { method: "POST", body: JSON.stringify(payload) }),
+  dividendHistory: (query = "") => request(`/partners/dividend-history${query}`),
+  dividendHistoryEvent: (eventId) => request(`/partners/dividend-history/${eventId}`),
+  partnerDividendHistory: (partnerId) => request(`/partners/${partnerId}/dividend-history`),
+  partnerMigrationReconciliation: () => request("/partners/migration-reconciliation"),
+  createPartnerOpeningBalance: (partnerId, payload) =>
+    request(`/partners/${partnerId}/opening-balance`, { method: "POST", body: JSON.stringify(payload) }),
   transfers: (query = "") => request(`/transfers${query}`),
   transfer: (id) => request(`/transfers/${id}`),
   createTransfer: (payload) => request("/transfers", { method: "POST", body: JSON.stringify(payload) }),

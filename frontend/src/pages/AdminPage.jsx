@@ -7,6 +7,7 @@ import { ToggleSwitch } from "../components/ToggleSwitch.jsx";
 import { RightsManagementUI } from "../components/RightsManagementUI.jsx";
 import { smoothScrollTo } from "../utils/scroll.js";
 import { PartnerDepositModal, PartnerLedgerModal } from "../components/PartnerTransactionModal.jsx";
+import { PartnerDividendPayoutModal } from "../components/PartnerDividendPayoutModal.jsx";
 import { PartnerVoucherModal } from "../components/PartnerVoucherModal.jsx";
 import { ConfirmModal } from "../components/ConfirmModal.jsx";
 import { formatRoleName } from "../utils/roles.js";
@@ -302,6 +303,9 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
       loadBranchShares(selectedBranchShares);
     }
   }, [selectedBranchShares]);
+
+  const [partnerBranchFilter, setPartnerBranchFilter] = useState("all");
+  const [dividendPayoutPartner, setDividendPayoutPartner] = useState(null);
 
   async function loadBranchEquityOverview() {
     try {
@@ -1728,14 +1732,39 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
             </form>
 
             <div className="stack-list" style={{ marginTop: "1rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "0.5rem" }}>
+                <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.85rem" }}>
+                  <span>Equity Scope:</span>
+                  <select
+                    value={partnerBranchFilter}
+                    onChange={async (e) => {
+                      const val = e.target.value;
+                      setPartnerBranchFilter(val);
+                      const data = await api.partners(val !== "all" ? `?branchId=${val}` : "");
+                      setPartners(data);
+                    }}
+                  >
+                    <option value="all">Consolidated (All Branches)</option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={String(b.id)}>{b.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", fontSize: "0.75rem" }}>
+                  <span style={{ padding: "2px 6px", borderRadius: "4px", background: "#ecfdf5", color: "#065f46" }}>● Capital Account</span>
+                  <span style={{ padding: "2px 6px", borderRadius: "4px", background: "#eff6ff", color: "#1e40af" }}>● Current / Profit</span>
+                  <span style={{ padding: "2px 6px", borderRadius: "4px", background: "#fffbeb", color: "#92400e" }}>● Dividend Payable</span>
+                  <span style={{ padding: "2px 6px", borderRadius: "4px", background: "#fef2f2", color: "#991b1b" }}>● Negative Balance</span>
+                </div>
+              </div>
               {partners.length === 0 ? (
                 <p className="muted" style={{ padding: "0.5rem" }}>No company partners registered yet.</p>
               ) : (
                 partners.map((p) => {
-                  const netBal = Number(p.netCapitalBalance) || 0;
-                  const totalInjected = Number(p.totalCapitalInjected) || 0;
-                  const totalDividends = Number(p.totalDividendsPaid) || 0;
-                  const totalDrawings = (Number(p.totalDrawings) || 0) + (Number(p.totalCapitalWithdrawn) || 0);
+                  const capAcc = Number(p.capitalAccount ?? 0);
+                  const profitAcc = Number(p.currentProfitAccount ?? 0);
+                  const divPayable = Number(p.dividendPayable ?? 0);
+                  const netEquity = Number(p.netPartnerEquity ?? (capAcc + profitAcc));
 
                   return (
                     <div
@@ -1757,56 +1786,28 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                           {p.phone || "No phone"} {p.cnic ? `| CNIC: ${p.cnic}` : ""}
                         </p>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", fontSize: "0.76rem" }}>
-                          <span
-                            style={{
-                              background: "#ecfdf5",
-                              color: "#065f46",
-                              padding: "2px 6px",
-                              borderRadius: "4px",
-                              fontWeight: "600",
-                              border: "1px solid #a7f3d0"
-                            }}
-                          >
-                            Capital: Rs. {totalInjected.toLocaleString()}
+                          <span style={{ background: "#ecfdf5", color: "#065f46", padding: "2px 6px", borderRadius: "4px", fontWeight: "600", border: "1px solid #a7f3d0" }}>
+                            Capital Account: PKR {capAcc.toLocaleString()}
                           </span>
-                          <span
-                            style={{
-                              background: "#eff6ff",
-                              color: "#1e40af",
-                              padding: "2px 6px",
-                              borderRadius: "4px",
-                              fontWeight: "600",
-                              border: "1px solid #bfdbfe"
-                            }}
-                          >
-                            Dividends: Rs. {totalDividends.toLocaleString()}
+                          <span style={{ background: profitAcc < 0 ? "#fef2f2" : "#eff6ff", color: profitAcc < 0 ? "#991b1b" : "#1e40af", padding: "2px 6px", borderRadius: "4px", fontWeight: "600", border: profitAcc < 0 ? "1px solid #fecaca" : "1px solid #bfdbfe" }}>
+                            Current / Profit: PKR {profitAcc.toLocaleString()}
                           </span>
-                          {totalDrawings > 0 && (
-                            <span
-                              style={{
-                                background: "#fffbeb",
-                                color: "#92400e",
-                                padding: "2px 6px",
-                                borderRadius: "4px",
-                                fontWeight: "600",
-                                border: "1px solid #fde68a"
-                              }}
+                          <span style={{ background: "#fffbeb", color: "#92400e", padding: "2px 6px", borderRadius: "4px", fontWeight: "600", border: "1px solid #fde68a" }}>
+                            Dividend Payable: PKR {divPayable.toLocaleString()}
+                          </span>
+                          <span style={{ background: "var(--surface-strong)", color: "var(--text)", padding: "2px 6px", borderRadius: "4px", fontWeight: "700", border: "1px solid var(--border)" }}>
+                            Net Equity: PKR {netEquity.toLocaleString()}
+                          </span>
+                          {divPayable > 0 && (
+                            <button
+                              type="button"
+                              className="primary-btn btn-sm"
+                              onClick={() => setDividendPayoutPartner(p)}
+                              style={{ padding: "2px 8px", fontSize: "0.75rem" }}
                             >
-                              Drawings: Rs. {totalDrawings.toLocaleString()}
-                            </span>
+                              💵 Pay Dividend
+                            </button>
                           )}
-                          <span
-                            style={{
-                              background: "var(--card-bg, #f1f5f9)",
-                              color: "var(--text-main)",
-                              padding: "2px 6px",
-                              borderRadius: "4px",
-                              fontWeight: "700",
-                              border: "1px solid var(--border)"
-                            }}
-                          >
-                            Net Balance: Rs. {netBal.toLocaleString()}
-                          </span>
                         </div>
                       </div>
 
@@ -2847,6 +2848,18 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
           if (target) await toggleUserStatus(target);
         }}
         onCancel={() => setStatusToggleTarget(null)}
+      />
+      <PartnerDividendPayoutModal
+        isOpen={Boolean(dividendPayoutPartner)}
+        partner={dividendPayoutPartner}
+        branchId={partnerBranchFilter}
+        onClose={() => setDividendPayoutPartner(null)}
+        onSuccess={async () => {
+          setDividendPayoutPartner(null);
+          const data = await api.partners(partnerBranchFilter !== "all" ? `?branchId=${partnerBranchFilter}` : "");
+          setPartners(data);
+          context.refreshAll?.();
+        }}
       />
     </div>
   );

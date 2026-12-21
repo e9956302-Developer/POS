@@ -1,0 +1,224 @@
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { app } from "../src/app.js";
+import { env } from "../src/config/env.js";
+import { pool, query } from "../src/db/pool.js";
+import { largestRemainderAllocate } from "../src/services/partnerEquity.js";
+
+let server;
+let baseUrl;
+let businessId;
+let branchId;
+let planId;
+let adminToken;
+let managerToken;
+let productId;
+
+before(async () => {
+  await new Promise((resolve) => {
+    server = app.listen(0, () => {
+      baseUrl = `http://127.0.0.1:${server.address().port}/api`;
+      resolve();
+    });
+  });
+
+  const ts = Date.now().toString().slice(-6);
+  const pkg = await query(
+    `INSERT INTO subscription_plans (name, monthly_price, price, billing_period, duration_value, duration_unit, max_branches, trial_days, grace_days, is_active, allowed_pages)
+     VALUES (?, 1000, 1000, 'monthly', 1, 'month', 10, 14, 7, 1, ?)`,
+    [`Equity Plan ${ts}`, JSON.stringify(["dashboard", "sales", "purchases", "inventory", "parties", "invoices", "admin", "reports"])]
+  );
+  planId = pkg.insertId;
+
+  const biz = await query("INSERT INTO businesses (name, code, is_active) VALUES (?, ?, 1)", [`Equity Biz ${ts}`, `EQB_${ts}`]);
+  businessId = biz.insertId;
+
+  const br = await query("INSERT INTO branches (business_id, name, code, address) VALUES (?, 'Main Equity Branch', ?, '123 St')", [businessId, `EQBR_${ts}`]);
+  branchId = br.insertId;
+
+  await query(`INSERT INTO branch_subscriptions (business_id, branch_id, plan_id, status, current_period_ends_on) VALUES (?, ?, ?, 'active', '2099-12-31')`, [businessId, branchId, planId]);
+
+  const hash = await bcrypt.hash("Pass123!", 6);
+  const [adminRole] = await query("SELECT id FROM roles WHERE name = 'business_super_admin'");
+  const adminUser = await query(
+    "INSERT INTO users (business_id, branch_id, role_id, full_name, email, password_hash, is_active) VALUES (?, ?, ?, 'Admin', ?, ?, 1)",
+    [businessId, branchId, adminRole.id, `eq_admin_${ts}@test.local`, hash]
+  );
+  adminToken = jwt.sign({ userId: adminUser.insertId, businessId, branchId, roleName: "business_super_admin" }, env.jwtSecret, { expiresIn: "1h" });
+
+  const [mgrRole] = await query("SELECT id FROM roles WHERE name = 'manager'");
+  const mgrUser = await query(
+    "INSERT INTO users (business_id, branch_id, role_id, full_name, email, password_hash, is_active) VALUES (?, ?, ?, 'Manager', ?, ?, 1)",
+    [businessId, branchId, mgrRole.id, `eq_mgr_${ts}@test.local`, hash]
+  );
+  managerToken = jwt.sign({ userId: mgrUser.insertId, businessId, branchId, roleName: "manager" }, env.jwtSecret, { expiresIn: "1h" });
+
+  const prod = await query("INSERT INTO products (business_id, name, sku, item_type, cost_price, sale_price, is_active) VALUES (?, 'Eq Item', ?, 'accessory', 0, 100000, 1)", [businessId, `SKU-EQ-${ts}`]);
+  productId = prod.insertId;
+  await query("INSERT INTO product_stocks (business_id, branch_id, product_id, quantity) VALUES (?, ?, ?, 500)", [businessId, branchId, productId]);
+});
+
+after(async () => {
+  if (server) await new Promise((resolve) => server.close(resolve));
+  await pool.end();
+});
+
+async function apiReq(path, method = "GET", body = null, token = adminToken) {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+
+test("Largest-remainder whole-rupee rounding sums to exact total", () => {
+  const res = largestRemainderAllocate(100, [
+    { partnerId: 1, partnerName: "A", sharePercentage: 33.33 },
+    { partnerId: 2, partnerName: "B", sharePercentage: 33.33 },
+    { partnerId: 3, partnerName: "C", sharePercentage: 33.34 }
+  ]);
+  const sum = res.reduce((s, r) => s + r.allocated, 0);
+  assert.equal(sum, 100);
+  assert.ok(res.every((r) => Number.isInteger(r.allocated)));
+});
+
+test("Capital correctness, overlap blocking, partial payouts, FIFO carry-forward, history snapshots, and reversals", async () => {
+  // 1. Create Partners A (50%), B (30%), C (20%)
+  const pA = (await apiReq("/partners", "POST", { name: "Partner A" })).data;
+  const pB = (await apiReq("/partners", "POST", { name: "Partner B" })).data;
+  const pC = (await apiReq("/partners", "POST", { name: "Partner C" })).data;
+
+  // Non-admin (manager) cannot access partner endpoints -> 403
+  const mgrRes = await apiReq("/partners", "GET", null, managerToken);
+  assert.equal(mgrRes.status, 403);
+
+  // Set shares 50 / 30 / 20
+  const shareRes = await apiReq(`/partners/branches/${branchId}/shares`, "PUT", {
+    effectiveFrom: "2026-01-01",
+    shares: [
+      { partnerId: pA.id, sharePercentage: 50 },
+      { partnerId: pB.id, sharePercentage: 30 },
+      { partnerId: pC.id, sharePercentage: 20 }
+    ]
+  });
+  assert.equal(shareRes.status, 200);
+
+  // Deactivation guard: Partner A holds 50% share -> blocked
+  const deactBlocked = await apiReq(`/partners/${pA.id}`, "PUT", { isActive: false });
+  assert.equal(deactBlocked.status, 400);
+  assert.match(deactBlocked.data.message, /Main Equity Branch/);
+
+  // Inject Rs. 1,000,000 for Partner A into cash
+  const injRes = await apiReq(`/partners/${pA.id}/transactions`, "POST", {
+    branchId,
+    transactionType: "capital_injection",
+    amount: 1000000,
+    account: "cash",
+    paymentMethod: "cash",
+    transactionDate: "2026-01-02"
+  });
+  assert.equal(injRes.status, 201);
+
+  // Create a sale of Rs. 300,000 in Jan 2026 (cost 0 -> Net Profit 300,000)
+  const saleRes = await apiReq("/sales", "POST", {
+    branchId,
+    saleDate: "2026-01-15",
+    paymentMethod: "cash",
+    paidAmount: 300000,
+    items: [{ itemType: "product", productId, name: "Eq Item", quantity: 3, unitPrice: 100000 }]
+  }, managerToken);
+  assert.equal(saleRes.status, 201);
+
+  // Declare Rs. 300,000 dividend for Jan 2026 -> A: 150,000, B: 90,000, C: 60,000
+  const decl1 = await apiReq("/partners/declarations", "POST", {
+    branchId,
+    startDate: "2026-01-01",
+    endDate: "2026-01-31",
+    periodLabel: "Jan 2026"
+  });
+  assert.equal(decl1.status, 201);
+
+  // Overlap check: Q1 (Jan 1 - Mar 31) must be blocked naming decl1
+  const overlapRes = await apiReq("/partners/declarations", "POST", {
+    branchId,
+    startDate: "2026-01-01",
+    endDate: "2026-03-31"
+  });
+  assert.equal(overlapRes.status, 400);
+  assert.ok(overlapRes.data.message.includes(decl1.data.declarationNumber));
+
+  // Verify A, B, C all have separate saved Dividend Payable
+  const list1 = (await apiReq("/partners")).data;
+  const eqA1 = list1.find((p) => p.id === pA.id);
+  const eqB1 = list1.find((p) => p.id === pB.id);
+  const eqC1 = list1.find((p) => p.id === pC.id);
+  assert.equal(eqA1.capitalAccount, 1000000);
+  assert.equal(eqA1.currentProfitAccount, 0);
+  assert.equal(eqA1.dividendPayable, 150000);
+  assert.equal(eqA1.netPartnerEquity, 1000000);
+  assert.equal(eqB1.dividendPayable, 90000);
+  assert.equal(eqC1.dividendPayable, 60000);
+
+  // Pay Partner A full Rs. 150,000
+  const payA = await apiReq(`/partners/${pA.id}/dividend-payout`, "POST", {
+    branchId,
+    payoutDate: "2026-02-01",
+    amount: 150000,
+    account: "cash",
+    paymentMethod: "cash"
+  });
+  assert.equal(payA.status, 201);
+
+  // Verify A is Paid (Capital 1,000,000, Profit 0, Payable 0, Net Equity 1,000,000), B & C untouched
+  const list2 = (await apiReq("/partners")).data;
+  const eqA2 = list2.find((p) => p.id === pA.id);
+  const eqB2 = list2.find((p) => p.id === pB.id);
+  const eqC2 = list2.find((p) => p.id === pC.id);
+  assert.equal(eqA2.capitalAccount, 1000000);
+  assert.equal(eqA2.dividendPayable, 0);
+  assert.equal(eqA2.netPartnerEquity, 1000000);
+  assert.equal(eqB2.dividendPayable, 90000);
+  assert.equal(eqC2.dividendPayable, 60000);
+
+  // Partial payout to Partner B: Rs. 40,000 -> remaining 50,000
+  const payB = await apiReq(`/partners/${pB.id}/dividend-payout`, "POST", {
+    branchId,
+    payoutDate: "2026-02-02",
+    amount: 40000,
+    account: "cash",
+    paymentMethod: "cash"
+  });
+  assert.equal(payB.status, 201);
+
+  const eqB3 = (await apiReq("/partners")).data.find((p) => p.id === pB.id);
+  assert.equal(eqB3.dividendPayable, 50000);
+
+  // Over-balance payout blocked
+  const overPayB = await apiReq(`/partners/${pB.id}/dividend-payout`, "POST", {
+    branchId,
+    payoutDate: "2026-02-03",
+    amount: 60000,
+    account: "cash"
+  });
+  assert.equal(overPayB.status, 400);
+
+  // Declaration reversal blocked while payouts exist
+  const revDeclBlocked = await apiReq(`/partners/declarations/${decl1.data.id}/reverse`, "POST", { reason: "Test" });
+  assert.equal(revDeclBlocked.status, 400);
+
+  // Reverse Partner B's partial payout -> B's payable restored to 90,000
+  const revPayB = await apiReq(`/partners/transactions/${payB.data.id}/reverse`, "POST", { reason: "Wrong amount" });
+  assert.equal(revPayB.status, 200);
+  const eqB4 = (await apiReq("/partners")).data.find((p) => p.id === pB.id);
+  assert.equal(eqB4.dividendPayable, 90000);
+
+  // History event exists with all-partner snapshots
+  const hist = (await apiReq("/partners/dividend-history")).data;
+  assert.ok(hist.length >= 3);
+  const evDetail = (await apiReq(`/partners/dividend-history/${hist[0].id}`)).data;
+  assert.equal(evDetail.snapshots.length, 3);
+});
