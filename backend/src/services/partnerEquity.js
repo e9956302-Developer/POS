@@ -238,6 +238,20 @@ export async function getDayWeightedShares(businessId, branchId, startDate, endD
     partnerDayWeights.set(p.id, 0);
   }
 
+  // Identify earliest recorded effective_from date in history (baseline for days before initial seed)
+  const earliestEffFrom = history.reduce((min, h) => {
+    const ef = dateValue(h.effective_from);
+    return !min || (ef && ef < min) ? ef : min;
+  }, null);
+  const baselineShares = new Map();
+  if (earliestEffFrom) {
+    for (const h of history) {
+      if (dateValue(h.effective_from) === earliestEffFrom) {
+        baselineShares.set(h.partner_id, Number(h.share_percentage || 0));
+      }
+    }
+  }
+
   for (let d = 0; d < totalDays; d++) {
     const dayStr = new Date(startMs + d * 86400000).toISOString().slice(0, 10);
     // Find latest effective share per partner on dayStr
@@ -249,7 +263,8 @@ export async function getDayWeightedShares(businessId, branchId, startDate, endD
         dayShares.set(h.partner_id, Number(h.share_percentage || 0));
       }
     }
-    for (const [pid, pct] of dayShares.entries()) {
+    const activeDayShares = dayShares.size > 0 ? dayShares : (dayStr < earliestEffFrom ? baselineShares : dayShares);
+    for (const [pid, pct] of activeDayShares.entries()) {
       partnerDayWeights.set(pid, (partnerDayWeights.get(pid) || 0) + pct);
     }
   }
