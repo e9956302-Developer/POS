@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { SectionCard } from "../components/SectionCard.jsx";
 import { BarChart, DonutChart } from "../components/Charts.jsx";
 import { exportToCSV } from "../utils/export.js";
+import { summarizeInventory } from "../utils/inventorySummary.js";
 import { openWhatsAppReminder } from "../utils/whatsapp.js";
 import { SalaryVoucherModal } from "../components/SalaryVoucherModal.jsx";
 import { PartnerDividendsPanel } from "../components/PartnerDividendsPanel.jsx";
@@ -197,36 +198,9 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
   }
 
   // --- INVENTORY SUMMARY ---
-  const invSummary = useMemo(() => {
-    let totalUnits = 0;
-    let totalCostVal = 0;
-    let totalRetailVal = 0;
-    const brandMap = {};
-
-    for (const item of inventoryReport) {
-      const qty = Number(item.total_units || item.in_stock_count || item.quantity || 1);
-      const cost = Number(item.avg_cost || item.cost_price || 0);
-      const price = Number(item.avg_price || item.selling_price || 0);
-      totalUnits += qty;
-      totalCostVal += Number(item.stock_value ?? qty * cost);
-      totalRetailVal += qty * price;
-
-      const brand = item.company || item.brand || "Other";
-      brandMap[brand] = (brandMap[brand] || 0) + qty;
-    }
-
-    const brandChartData = Object.entries(brandMap)
-      .map(([label, value]) => ({ label, value }))
-      .sort((a, b) => b.value - a.value);
-
-    return {
-      totalUnits,
-      totalCostVal,
-      totalRetailVal,
-      projectedProfit: totalRetailVal - totalCostVal,
-      brandChartData
-    };
-  }, [inventoryReport]);
+  // Projection covers priced stock only (handsets have no stored retail
+  // price); see utils/inventorySummary.js.
+  const invSummary = useMemo(() => summarizeInventory(inventoryReport), [inventoryReport]);
 
   // --- RECEIVABLES SUMMARY ---
   const recSummary = useMemo(() => {
@@ -1387,13 +1361,17 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
               {
                 label: "Projected Retail Turnover",
                 value: `Rs. ${Math.round(invSummary.totalRetailVal).toLocaleString()}`,
-                aux: "Est. Gross Sales"
+                aux: invSummary.excludedUnits > 0
+                  ? `Priced stock only · ${invSummary.excludedUnits.toLocaleString()} unpriced units excl.`
+                  : "Est. Gross Sales"
               },
               {
                 label: "Unrealized Margin",
                 value: `Rs. ${Math.round(invSummary.projectedProfit).toLocaleString()}`,
-                tone: "positive",
-                aux: invSummary.totalRetailVal > 0 ? `${((invSummary.projectedProfit / invSummary.totalRetailVal) * 100).toFixed(1)}% Margin` : undefined
+                tone: invSummary.projectedProfit >= 0 ? "success" : "danger",
+                aux: invSummary.totalRetailVal > 0
+                  ? `${((invSummary.projectedProfit / invSummary.totalRetailVal) * 100).toFixed(1)}% Margin${invSummary.excludedUnits > 0 ? " · priced stock only" : ""}`
+                  : undefined
               }
             ]}
           />
