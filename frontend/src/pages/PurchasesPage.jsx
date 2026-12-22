@@ -2394,14 +2394,13 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
 
           {/* Table */}
           <div className="table-wrap" style={{ overflowX: "auto", width: "100%" }}>
-            <table style={{ minWidth: "980px", width: "100%" }}>
+            <table style={{ minWidth: "900px", width: "100%" }}>
               <thead>
                 <tr>
                   <th style={{ minWidth: "110px", whiteSpace: "nowrap" }}>Invoice #</th>
                   <th style={{ minWidth: "95px", whiteSpace: "nowrap" }}>Date</th>
                   <th style={{ minWidth: "170px", whiteSpace: "nowrap" }}>Vendor / Purchaser</th>
                   <th style={{ minWidth: "110px", whiteSpace: "nowrap" }}>Branch</th>
-                  <th style={{ minWidth: "125px", textAlign: "right", whiteSpace: "nowrap" }}>Subtotal / Disc</th>
                   <th style={{ minWidth: "110px", textAlign: "right", whiteSpace: "nowrap" }}>Net Amount</th>
                   <th style={{ minWidth: "100px", textAlign: "right", whiteSpace: "nowrap" }}>Paid</th>
                   <th style={{ minWidth: "100px", textAlign: "right", whiteSpace: "nowrap" }}>Balance</th>
@@ -2412,14 +2411,12 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
               <tbody>
                 {paginatedPurchases.length === 0 ? (
                   <tr>
-                    <td colSpan="10" style={{ textAlign: "center", padding: "2rem" }}>
+                    <td colSpan="9" style={{ textAlign: "center", padding: "2rem" }}>
                       {isLoadingPurchases ? "Loading purchases..." : "No purchases found matching filter."}
                     </td>
                   </tr>
                 ) : (
                   paginatedPurchases.map((purchase) => {
-                    const subtotalAmount = Number(purchase.subtotal || 0);
-                    const discount = Number(purchase.discount_amount || 0);
                     const total = Number(purchase.total_amount || 0);
                     const paid = Number(purchase.paid_amount || 0);
                     const balance = Math.max(0, total - paid);
@@ -2444,14 +2441,6 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                           )}
                         </td>
                         <td>{purchase.branch_name}</td>
-                        <td style={{ textAlign: "right" }}>
-                          <div>PKR {subtotalAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
-                          {discount > 0 && (
-                            <span style={{ color: "#10b981", fontSize: "0.75rem", display: "block" }}>
-                              Disc: -PKR {discount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                            </span>
-                          )}
-                        </td>
                         <td style={{ textAlign: "right", fontWeight: "600" }}>
                           PKR {total.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                         </td>
@@ -2690,6 +2679,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                     models={availableModels}
                     products={availableProducts}
                     mode="purchase"
+                    nameOnly
                     items={editForm.items}
                     onChange={(items) => setEditForm({ ...editForm, items })}
                   />

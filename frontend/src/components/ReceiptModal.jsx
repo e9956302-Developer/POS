@@ -486,7 +486,7 @@ export function ReceiptModal({
                     {data.due_date && balanceAmount > 0 && (
                       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.72rem", color: "#b45309" }}>
                         <span>Credit Due Date:</span>
-                        <span style={{ direction: "ltr" }}>{data.due_date.slice(0, 10)}</span>
+                        <span style={{ direction: "ltr" }}>{String(data.due_date).slice(0, 10)}</span>
                       </div>
                     )}
                     {hasPaymentHistory && (

@@ -115,14 +115,36 @@ reportsRouter.get(
   "/inventory",
   asyncHandler(async (req, res) => {
     const rows = await query(
-      `SELECT b.name AS branch_name, mm.company, mm.model_name, COUNT(*) AS quantity, COALESCE(SUM(mu.cost_price), 0) AS stock_value
+      `SELECT b.name AS branch_name, mm.company, mm.model_name, 'handset' AS item_type,
+              COUNT(*) AS quantity, COALESCE(SUM(mu.cost_price), 0) AS stock_value,
+              COALESCE(AVG(mu.cost_price), 0) AS avg_cost, 0 AS avg_price
        FROM mobile_units mu
        JOIN branches b ON b.id = mu.branch_id
        JOIN mobile_models mm ON mm.id = mu.model_id
        WHERE mu.current_status = 'in_stock'
          AND ${businessScopeCondition(req.user, "b")}
        GROUP BY b.name, mm.company, mm.model_name
-       ORDER BY b.name, mm.company, mm.model_name`,
+       UNION ALL
+       SELECT b.name AS branch_name,
+              CONCAT(
+                CASE WHEN p.item_type = 'part' THEN 'Repair Part' ELSE 'Accessory' END,
+                COALESCE(CONCAT(' / ', c.name), '')
+              ) AS company,
+              p.name AS model_name, p.item_type,
+              SUM(ps.quantity) AS quantity,
+              COALESCE(SUM(ps.quantity * p.cost_price), 0) AS stock_value,
+              COALESCE(p.cost_price, 0) AS avg_cost,
+              COALESCE(p.sale_price, 0) AS avg_price
+       FROM products p
+       JOIN branches b ON b.id = p.branch_id AND b.business_id = p.business_id
+       JOIN product_stocks ps ON ps.product_id = p.id AND ps.branch_id = b.id AND ps.business_id = b.business_id
+       LEFT JOIN categories c ON c.id = p.category_id
+       WHERE p.is_active = 1
+         AND p.item_type IN ('accessory', 'part')
+         AND ps.quantity > 0
+         AND ${businessScopeCondition(req.user, "b")}
+       GROUP BY b.name, c.name, p.item_type, p.name, p.cost_price, p.sale_price
+       ORDER BY branch_name, company, model_name`,
       businessScopeParams(req.user)
     );
     res.json(rows);

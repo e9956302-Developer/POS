@@ -26,6 +26,7 @@ export function SearchableSelect({
   className = "",
   style = {},
   allowClear = true,
+  showIcons = true,
   autoFocus = false,
   inputRef: externalInputRef = null,
   onKeyDown: propOnKeyDown = null,
@@ -326,7 +327,9 @@ export function SearchableSelect({
           gap: "0.35rem"
         }}
       >
-        <span style={{ fontSize: "0.95rem", opacity: 0.6, flexShrink: 0, userSelect: "none" }}>🔍</span>
+        {showIcons && (
+          <span style={{ fontSize: "0.95rem", opacity: 0.6, flexShrink: 0, userSelect: "none" }}>🔍</span>
+        )}
 
         <input
           ref={inputRef}
@@ -358,63 +361,65 @@ export function SearchableSelect({
         />
 
         {/* Clear (✕) & Dropdown Arrow (▼) Buttons */}
-        <div style={{ display: "flex", alignItems: "center", gap: "0.2rem", flexShrink: 0 }}>
-          {allowClear && selectedOption && !disabled && (
+        {showIcons && (
+          <div style={{ display: "flex", alignItems: "center", gap: "0.2rem", flexShrink: 0 }}>
+            {allowClear && selectedOption && !disabled && (
+              <button
+                type="button"
+                onClick={handleClear}
+                title="Clear selection"
+                tabIndex={-1}
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  color: "var(--muted)",
+                  cursor: "pointer",
+                  padding: "2px 6px",
+                  fontSize: "0.85rem",
+                  borderRadius: "4px",
+                  lineHeight: 1,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center"
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.color = "var(--danger)")}
+                onMouseLeave={(e) => (e.currentTarget.style.color = "var(--muted)")}
+              >
+                ✕
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={handleClear}
-              title="Clear selection"
               tabIndex={-1}
+              onClick={() => {
+                if (disabled) return;
+                if (isOpen) {
+                  setIsOpen(false);
+                  setIsTyping(false);
+                  setSearchQuery("");
+                } else {
+                  setIsOpen(true);
+                  if (inputRef.current) inputRef.current.focus();
+                }
+              }}
               style={{
                 border: "none",
                 background: "transparent",
                 color: "var(--muted)",
-                cursor: "pointer",
-                padding: "2px 6px",
-                fontSize: "0.85rem",
+                cursor: disabled ? "not-allowed" : "pointer",
+                padding: "4px 6px",
+                fontSize: "0.75rem",
                 borderRadius: "4px",
                 lineHeight: 1,
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center"
+                transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
+                transition: "transform 0.15s ease"
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = "var(--danger)")}
-              onMouseLeave={(e) => (e.currentTarget.style.color = "var(--muted)")}
             >
-              ✕
+              ▼
             </button>
-          )}
-
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={() => {
-              if (disabled) return;
-              if (isOpen) {
-                setIsOpen(false);
-                setIsTyping(false);
-                setSearchQuery("");
-              } else {
-                setIsOpen(true);
-                if (inputRef.current) inputRef.current.focus();
-              }
-            }}
-            style={{
-              border: "none",
-              background: "transparent",
-              color: "var(--muted)",
-              cursor: disabled ? "not-allowed" : "pointer",
-              padding: "4px 6px",
-              fontSize: "0.75rem",
-              borderRadius: "4px",
-              lineHeight: 1,
-              transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
-              transition: "transform 0.15s ease"
-            }}
-          >
-            ▼
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Dropdown Options List (DIRECT LIST — NO REDUNDANT INNER SEARCH BOX!) */}

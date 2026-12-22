@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { SearchableSelect } from "./SearchableSelect.jsx";
 import { stripTrailingZeros } from "../utils/numberFormat.js";
 
-export function LineItemScanner({ models: rawModels = [], products: rawProducts = [], mode = "sale", items: rawItems = [], onChange }) {
+export function LineItemScanner({ models: rawModels = [], products: rawProducts = [], mode = "sale", items: rawItems = [], onChange, nameOnly = false }) {
   const models = useMemo(() => (Array.isArray(rawModels) ? rawModels : []), [rawModels]);
   const products = useMemo(() => (Array.isArray(rawProducts) ? rawProducts : []), [rawProducts]);
   const items = useMemo(() => (Array.isArray(rawItems) ? rawItems : []), [rawItems]);
@@ -79,7 +79,9 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
           <thead>
             <tr>
               <th style={{ width: "115px", minWidth: "115px", whiteSpace: "nowrap" }}>Type</th>
-              <th style={{ minWidth: "220px", whiteSpace: "nowrap" }}>Item / Catalog Selection</th>
+              <th style={{ minWidth: nameOnly ? "360px" : "220px", whiteSpace: "nowrap" }}>
+                {nameOnly ? "Product Name" : "Item / Catalog Selection"}
+              </th>
               <th style={{ minWidth: "160px", whiteSpace: "nowrap" }}>IMEI / Details</th>
               <th style={{ width: "75px", minWidth: "75px", textAlign: "center", whiteSpace: "nowrap" }}>Qty</th>
               <th style={{ width: "125px", minWidth: "125px", textAlign: "right", whiteSpace: "nowrap" }}>{mode === "purchase" ? "Unit Cost" : "Unit Price"}</th>
@@ -127,8 +129,8 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
                           border: "1px solid var(--border)"
                         }}
                       >
-                        <option value="handset">📱 Cell Phone</option>
-                        <option value="product">📦 Product</option>
+                        <option value="handset">{nameOnly ? "Cell Phone" : "📱 Cell Phone"}</option>
+                        <option value="product">{nameOnly ? "Product" : "📦 Product"}</option>
                       </select>
                     </td>
 
@@ -136,26 +138,30 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
                       {isHandset ? (
                         <SearchableSelect
                           value={item.modelId ? String(item.modelId) : ""}
-                          placeholder="Select phone model..."
+                          placeholder={nameOnly ? "Select phone model" : "Select phone model..."}
+                          showIcons={!nameOnly}
                           onChange={(e) => handleModelSelect(index, e.target.value)}
                         >
-                          <option value="">-- Choose Phone Model --</option>
+                          <option value="">{nameOnly ? "Choose Phone Model" : "-- Choose Phone Model --"}</option>
                           {models.map((m) => (
                             <option key={m.id} value={m.id}>
-                              📱 {m.company} {m.model_name} {m.variant ? `(${m.variant})` : ""} {m.storage ? `• ${m.storage}` : ""} {m.color ? `• ${m.color}` : ""}
+                              {nameOnly
+                                ? [m.company, m.model_name, m.variant, m.storage, m.color].filter(Boolean).join(" ")
+                                : `📱 ${m.company} ${m.model_name} ${m.variant ? `(${m.variant})` : ""} ${m.storage ? `• ${m.storage}` : ""} ${m.color ? `• ${m.color}` : ""}`}
                             </option>
                           ))}
                         </SearchableSelect>
                       ) : (
                         <SearchableSelect
                           value={item.productId ? String(item.productId) : ""}
-                          placeholder="Select product / accessory..."
+                          placeholder={nameOnly ? "Select product" : "Select product / accessory..."}
+                          showIcons={!nameOnly}
                           onChange={(e) => handleProductSelect(index, e.target.value)}
                         >
-                          <option value="">-- Choose Product --</option>
+                          <option value="">{nameOnly ? "Choose Product" : "-- Choose Product --"}</option>
                           {products.map((p) => (
                             <option key={p.id} value={p.id}>
-                              📦 {p.name} {p.sku ? `(${p.sku})` : ""} - Stock: {p.stock_quantity ?? 0}
+                              {nameOnly ? p.name : `📦 ${p.name} ${p.sku ? `(${p.sku})` : ""} - Stock: ${p.stock_quantity ?? 0}`}
                             </option>
                           ))}
                         </SearchableSelect>

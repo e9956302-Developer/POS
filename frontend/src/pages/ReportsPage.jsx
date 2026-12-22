@@ -208,7 +208,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
       const cost = Number(item.avg_cost || item.cost_price || 0);
       const price = Number(item.avg_price || item.selling_price || 0);
       totalUnits += qty;
-      totalCostVal += qty * cost;
+      totalCostVal += Number(item.stock_value ?? qty * cost);
       totalRetailVal += qty * price;
 
       const brand = item.company || item.brand || "Other";
@@ -1373,7 +1373,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
               {
                 label: "Total In-Stock Units",
                 value: `${invSummary.totalUnits.toLocaleString()} Pcs`,
-                aux: `${inventoryReport.length} Audited Models`
+                aux: `${inventoryReport.length} Inventory Lines`
               },
               {
                 label: "Total Cost Valuation",
@@ -1418,7 +1418,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
 
           <SectionCard
             title="Inventory Asset Valuation Schedule"
-            subtitle="Itemized audit of handset stock on hand, unit quantities, and verified cost valuation."
+            subtitle="Itemized audit of handset, accessory, and repair-part stock on hand and cost valuation."
             action={
               <div style={{ display: "flex", gap: "8px" }} className="no-print">
                 <button
@@ -1456,8 +1456,8 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 <thead>
                   <tr>
                     <th style={{ width: "20%" }}>Branch Outlet</th>
-                    <th style={{ width: "20%" }}>Brand / Manufacturer</th>
-                    <th style={{ width: "35%" }}>Model & Specification</th>
+                    <th style={{ width: "20%" }}>Brand / Category</th>
+                    <th style={{ width: "35%" }}>Model / Product</th>
                     <th style={{ width: "10%", textAlign: "right" }}>In-Stock Qty</th>
                     <th style={{ width: "15%", textAlign: "right" }}>Cost Valuation (PKR)</th>
                   </tr>
@@ -1470,7 +1470,8 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                       return (
                         (r.branch_name && r.branch_name.toLowerCase().includes(q)) ||
                         (r.company && r.company.toLowerCase().includes(q)) ||
-                        (r.model_name && r.model_name.toLowerCase().includes(q))
+                        (r.model_name && r.model_name.toLowerCase().includes(q)) ||
+                        (r.item_type && r.item_type.toLowerCase().includes(q))
                       );
                     })
                     .map((row, idx) => (
