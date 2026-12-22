@@ -156,7 +156,7 @@ test("Capital correctness, overlap blocking, partial payouts, FIFO carry-forward
     paidAmount: 300000,
     items: [{ itemType: "product", productId, name: "Eq Item", quantity: 3, unitPrice: 100000 }]
   }, managerToken);
-  assert.equal(saleRes.status, 201);
+  assert.equal(saleRes.status, 201, JSON.stringify(saleRes.data));
 
   // Declare Rs. 300,000 dividend for Jan 2026 -> A: 150,000, B: 90,000, C: 60,000
   const decl1 = await apiReq("/partners/declarations", "POST", {
@@ -283,4 +283,69 @@ test("Capital correctness, overlap blocking, partial payouts, FIFO carry-forward
   const bReverseSnapshot = evDetail.snapshots.find((snapshot) => snapshot.partner_id === pB.id);
   assert.equal(Number(bReverseSnapshot.consolidated_payable_before), 80000);
   assert.equal(Number(bReverseSnapshot.consolidated_payable_after), 120000);
+});
+
+test("Legacy payout resolve unblocks branch, payable adjustment and audit entries", async () => {
+  const partners = (await apiReq("/partners")).data;
+  const pA = partners.find((p) => p.name === "Partner A");
+  const [adminUser] = await query("SELECT id FROM users WHERE business_id = ? ORDER BY id ASC LIMIT 1", [businessId]);
+
+  const legacy = await query(
+    `INSERT INTO partner_transactions
+     (business_id, branch_id, partner_id, transaction_type, direction, amount, payment_method,
+      account, affected_component, transaction_date, voucher_number, is_legacy_review, created_by)
+     VALUES (?, ?, ?, 'dividend_payout', 'out', 5000, 'cash', 'cash', 'dividend_payable', '2025-12-15', 'DIV-2025-9001', 1, ?)`,
+    [businessId, branchId, pA.id, adminUser.id]
+  );
+
+  const blocked = await apiReq("/partners/declarations", "POST", {
+    branchId, startDate: "2026-03-01", endDate: "2026-03-31"
+  });
+  assert.equal(blocked.status, 400);
+  assert.match(blocked.data.message, /DIV-2025-9001/);
+
+  const legacyList = await apiReq("/partners/legacy-payouts");
+  assert.equal(legacyList.status, 200);
+  assert.ok(legacyList.data.some((r) => r.id === legacy.insertId));
+
+  const resolved = await apiReq(`/partners/legacy-payouts/${legacy.insertId}/resolve`, "POST", {
+    periodStart: "2025-12-01", periodEnd: "2025-12-31", reason: "December 2025 dividend paid from old system"
+  });
+  assert.equal(resolved.status, 200);
+
+  const afterResolve = (await apiReq("/partners/legacy-payouts")).data;
+  assert.ok(!afterResolve.some((r) => r.id === legacy.insertId));
+
+  // Equity reconciles: legacy line fully paid, no payable created, current profit unchanged by resolve
+  const histA = (await apiReq(`/partners/${pA.id}/dividend-history`)).data;
+  const legacyLine = histA.allLines.find((l) => Number(l.declared_amount) === 5000 && Number(l.paid_amount) === 5000);
+  assert.ok(legacyLine);
+  assert.equal(Number(legacyLine.remaining_payable), 0);
+  assert.ok(histA.summary.totalDeclaredSoFar >= 205000);
+
+  // Payable adjustment: reduce an open line by 1,000 with reason, then restore
+  const openLine = histA.allLines.find((l) => Number(l.remaining_payable) > 1000);
+  assert.ok(openLine);
+  const adj = await apiReq(`/partners/declaration-lines/${openLine.id}/adjust`, "POST", {
+    amount: -1000, reason: "Correction agreed with partner"
+  });
+  assert.equal(adj.status, 200);
+  assert.equal(adj.data.remainingPayable, Number(openLine.remaining_payable) - 1000);
+  const adjBack = await apiReq(`/partners/declaration-lines/${openLine.id}/adjust`, "POST", {
+    amount: 1000, reason: "Restore after review"
+  });
+  assert.equal(adjBack.status, 200);
+  assert.equal(adjBack.data.remainingPayable, Number(openLine.remaining_payable));
+
+  const noReason = await apiReq(`/partners/declaration-lines/${openLine.id}/adjust`, "POST", { amount: -500 });
+  assert.equal(noReason.status, 400);
+
+  // Audit entries exist for partner create, legacy resolve, adjustment
+  const audits = await query(
+    "SELECT action_type FROM audit_logs WHERE action_type IN ('create_partner','resolve_legacy_dividend_payout','adjust_dividend_payable')"
+  );
+  const actions = new Set(audits.map((a) => a.action_type));
+  assert.ok(actions.has("create_partner"));
+  assert.ok(actions.has("resolve_legacy_dividend_payout"));
+  assert.ok(actions.has("adjust_dividend_payable"));
 });

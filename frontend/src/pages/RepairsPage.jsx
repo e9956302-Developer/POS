@@ -50,6 +50,8 @@ export function RepairsPage({ context }) {
   const [updateForm, setUpdateForm] = useState({
     status: "received",
     actualCost: "",
+    partsCost: "",
+    refundAmount: "",
     diagnosisNotes: "",
     technicianName: "",
     warrantyDays: 30
@@ -132,6 +134,8 @@ export function RepairsPage({ context }) {
     setUpdateForm({
       status: ticket.status,
       actualCost: ticket.actual_cost || ticket.estimated_cost || "",
+      partsCost: ticket.parts_cost || "",
+      refundAmount: ticket.refund_amount || "",
       diagnosisNotes: ticket.diagnosis_notes || "",
       technicianName: ticket.technician_name || "",
       warrantyDays: ticket.warranty_days || 30
@@ -560,6 +564,21 @@ export function RepairsPage({ context }) {
                     className="input-text"
                     style={{ direction: "ltr", unicodeBidi: "isolate" }}
                   />
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                <div>
+                  <label className="input-label">Parts Cost (Rs.)</label>
+                  <input type="number" min="0" value={updateForm.partsCost}
+                    onChange={(e) => setUpdateForm({ ...updateForm, partsCost: e.target.value })}
+                    className="input-text" style={{ direction: "ltr", unicodeBidi: "isolate" }} />
+                </div>
+                <div>
+                  <label className="input-label">Refund Amount (Rs.)</label>
+                  <input type="number" min="0" value={updateForm.refundAmount}
+                    onChange={(e) => setUpdateForm({ ...updateForm, refundAmount: e.target.value })}
+                    className="input-text" style={{ direction: "ltr", unicodeBidi: "isolate" }} />
                 </div>
               </div>
 

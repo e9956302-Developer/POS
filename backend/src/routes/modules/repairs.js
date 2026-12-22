@@ -162,6 +162,8 @@ repairsRouter.put(
     const {
       status,
       actualCost,
+      partsCost,
+      refundAmount,
       diagnosisNotes,
       technicianName,
       warrantyDays
@@ -198,6 +200,8 @@ repairsRouter.put(
       `UPDATE repair_tickets
        SET status = COALESCE(:status, status),
            actual_cost = COALESCE(:actualCost, actual_cost),
+           parts_cost = :partsCost,
+           refund_amount = :refundAmount,
            diagnosis_notes = COALESCE(:diagnosisNotes, diagnosis_notes),
            technician_name = COALESCE(:technicianName, technician_name),
            warranty_days = :warrantyDays,
@@ -208,6 +212,8 @@ repairsRouter.put(
         id: req.params.id,
         status: status || existing.status,
         actualCost: actualCost !== undefined ? Number(actualCost) : existing.actual_cost,
+        partsCost: partsCost !== undefined ? Math.max(0, Number(partsCost) || 0) : Number(existing.parts_cost || 0),
+        refundAmount: refundAmount !== undefined ? Math.max(0, Number(refundAmount) || 0) : Number(existing.refund_amount || 0),
         diagnosisNotes: diagnosisNotes !== undefined ? diagnosisNotes : existing.diagnosis_notes,
         technicianName: technicianName !== undefined ? technicianName : existing.technician_name,
         warrantyDays: finalWarrantyDays,
