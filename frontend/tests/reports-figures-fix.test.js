@@ -27,7 +27,9 @@ test("F1: balance_amount is read first, legacy fields are fallback only", () => 
   assert.equal(reportBalanceAmount(null), 0);
   // No screen site still reads the old fields directly.
   assert.doesNotMatch(reportsPage, /balance_due \|\| .*\.balance/);
-  assert.equal((reportsPage.match(/reportBalanceAmount\(/g) || []).length, 4);
+  // Row cells read it directly (2); summaries moved to
+  // utils/reportFilters.js summarizeBalanceRows (23 Dec 2026).
+  assert.equal((reportsPage.match(/reportBalanceAmount\(/g) || []).length, 2);
 });
 
 test("F3: period pills resolve to the backend period ranges", () => {

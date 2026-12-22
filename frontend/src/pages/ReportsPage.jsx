@@ -12,6 +12,13 @@ import {
   pnlRepairRefundsAmount
 } from "../utils/reportFigures.js";
 import { openWhatsAppReminder } from "../utils/whatsapp.js";
+import {
+  filterReportRows,
+  summarizeBalanceRows,
+  summarizeSalesRows,
+  summarizeSalaryRows,
+  summarizeProfitRows
+} from "../utils/reportFilters.js";
 import { SalaryVoucherModal } from "../components/SalaryVoucherModal.jsx";
 import { PartnerDividendsPanel } from "../components/PartnerDividendsPanel.jsx";
 import { ReportLetterhead, AccountingSummaryRibbon, ReportSignatures } from "../components/ReportTemplate.jsx";
@@ -52,6 +59,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
   }, [activeSubPage]);
 
   function handleTabChange(tabKey) {
+    setSearch("");
     setActiveTab(tabKey);
     if (onNavigateSubPage) {
       const subKey = tabKey === "salaries" ? "payroll" : tabKey;
@@ -212,42 +220,69 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     }
   }
 
-  // --- INVENTORY SUMMARY ---
-  // Projection covers priced stock only (handsets have no stored retail
-  // price); see utils/inventorySummary.js.
-  const invSummary = useMemo(() => summarizeInventory(inventoryReport), [inventoryReport]);
+  // --- ONE FILTERED DATASET PER REPORT (23 Dec 2026) ---
+  // Rows, sums, summary boxes, CSV and print all use these filtered sets.
+  const filteredInventory = useMemo(
+    () => filterReportRows(inventoryReport, search, ["branch_name", "company", "model_name", "item_type"]),
+    [inventoryReport, search]
+  );
+  const invSummary = useMemo(() => summarizeInventory(filteredInventory), [filteredInventory]);
 
-  // --- RECEIVABLES SUMMARY ---
-  const recSummary = useMemo(() => {
-    let totalBalance = 0;
-    let overdueCount = 0;
-    const today = new Date().toISOString().slice(0, 10);
+  const filteredReceivables = useMemo(
+    () => filterReportRows(receivablesReport, search, ["customer_name", "party_name", "phone", "customer_phone", "invoice_number"]),
+    [receivablesReport, search]
+  );
+  const recSummary = useMemo(
+    () => summarizeBalanceRows(filteredReceivables, { nameFields: ["customer_name", "party_name"] }),
+    [filteredReceivables]
+  );
 
-    for (const r of receivablesReport) {
-      const bal = reportBalanceAmount(r);
-      totalBalance += bal;
-      if (r.due_date && r.due_date < today) {
-        overdueCount++;
-      }
-    }
-
-    return { totalBalance, overdueCount, totalParties: receivablesReport.length };
-  }, [receivablesReport]);
-
-  // --- PAYABLES SUMMARY ---
+  const filteredPayables = useMemo(
+    () => filterReportRows(payablesReport, search, ["vendor_name", "party_name", "phone", "invoice_number"]),
+    [payablesReport, search]
+  );
   const paySummary = useMemo(() => {
-    let totalPayable = 0;
-    for (const p of payablesReport) {
-      totalPayable += reportBalanceAmount(p);
-    }
-    return { totalPayable, totalVendors: payablesReport.length };
-  }, [payablesReport]);
+    const summary = summarizeBalanceRows(filteredPayables, { nameFields: ["vendor_name", "party_name"] });
+    return { totalPayable: summary.totalBalance, totalVendors: summary.totalParties, recordCount: summary.recordCount };
+  }, [filteredPayables]);
 
-  // --- SALES TREND DATA ---
+  const filteredSales = useMemo(
+    () => filterReportRows(salesReport, search, ["invoice_number", "customer_name", "customer_phone", "payment_method"]),
+    [salesReport, search]
+  );
+  const salesSummary = useMemo(() => summarizeSalesRows(filteredSales), [filteredSales]);
+
+  const filteredProfitInvoices = useMemo(
+    () => filterReportRows(profitData?.invoices || [], search, ["invoice_number", "customer_name", "customer_phone", "branch_name", "payment_method"]),
+    [profitData, search]
+  );
+  const filteredProfitProducts = useMemo(
+    () => filterReportRows(profitData?.productProfitability || [], search, ["item_name", "category"]),
+    [profitData, search]
+  );
+  const filteredProfitDaily = useMemo(
+    () => filterReportRows(profitData?.dailyTrend || [], search, ["date"]),
+    [profitData, search]
+  );
+  const profitInvoiceSummary = useMemo(
+    () => summarizeProfitRows(filteredProfitInvoices, { revenue: "sale_amount", cost: "total_cogs", profit: "gross_profit" }),
+    [filteredProfitInvoices]
+  );
+  const profitProductSummary = useMemo(
+    () => summarizeProfitRows(filteredProfitProducts, { revenue: "total_revenue", cost: "total_cost", profit: "gross_profit", units: "units_sold" }),
+    [filteredProfitProducts]
+  );
+  const profitDailySummary = useMemo(
+    () => summarizeProfitRows(filteredProfitDaily, { revenue: "sales", cost: "cogs", profit: "gross_profit", units: "order_count" }),
+    [filteredProfitDaily]
+  );
+  const isSearchFiltered = search.trim().length > 0;
+
+  // --- SALES TREND DATA (filtered set) ---
   const salesChartData = useMemo(() => {
     const dayMap = {};
-    for (const s of salesReport) {
-      const day = String(s.sale_date || "").slice(0, 10); // YYYY-MM-DD
+    for (const s of filteredSales) {
+      const day = String(s.sale_date || "").slice(0, 10);
       if (day) {
         dayMap[day] = (dayMap[day] || 0) + Number(s.final_total || s.total_amount || 0);
       }
@@ -255,7 +290,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     return Object.entries(dayMap)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([label, value]) => ({ label, value }));
-  }, [salesReport]);
+  }, [filteredSales]);
 
   function triggerPrint() {
     window.print();
@@ -289,7 +324,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
   function handleExportProfitCSV() {
     if (!profitData) return;
     if (profitViewMode === "invoices") {
-      const rows = (profitData.invoices || []).map((inv) => ({
+      const rows = filteredProfitInvoices.map((inv) => ({
         InvoiceNumber: inv.invoice_number,
         Date: inv.sale_date,
         Branch: inv.branch_name,
@@ -304,7 +339,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
       }));
       exportToCSV("Profit_Report_Invoices", rows, [], exportMeta);
     } else if (profitViewMode === "products") {
-      const rows = (profitData.productProfitability || []).map((p) => ({
+      const rows = filteredProfitProducts.map((p) => ({
         ItemName: p.item_name,
         Category: p.category,
         UnitsSold: p.units_sold,
@@ -315,7 +350,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
       }));
       exportToCSV("Profit_Report_Products", rows, [], exportMeta);
     } else {
-      const rows = (profitData.dailyTrend || []).map((d) => ({
+      const rows = filteredProfitDaily.map((d) => ({
         Date: d.date,
         Orders: d.order_count,
         SalesTurnover: Math.round(Number(d.sales || 0)),
@@ -384,7 +419,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     let totalDeductions = 0;
     let totalNet = 0;
 
-    for (const s of salaryReport) {
+    for (const s of filteredSalaryReport) {
       totalBase += Number(s.base_salary || 0);
       totalBonus += Number(s.bonus || 0);
       totalAdvance += Number(s.advance_deduction || 0);
@@ -393,14 +428,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     }
 
     return {
-      count: salaryReport.length,
+      count: filteredSalaryReport.length,
       totalBase,
       totalBonus,
       totalAdvance,
       totalDeductions,
       totalNet
     };
-  }, [salaryReport]);
+  }, [filteredSalaryReport]);
 
   function handleExportSalaryCSV() {
     const cols = [
@@ -440,20 +475,20 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     } else if (activeTab === "expenses") {
       exportToCSV("Expenses_Ledger_Report", filteredExpenses, [], exportMeta);
     } else if (activeTab === "inventory") {
-      exportToCSV("Inventory_Valuation_Report", inventoryReport, [], exportMeta);
+      exportToCSV("Inventory_Valuation_Report", filteredInventory, [], exportMeta);
     } else if (activeTab === "receivables") {
-      exportToCSV("Customer_Receivables_Report", receivablesReport, [], exportMeta);
+      exportToCSV("Customer_Receivables_Report", filteredReceivables, [], exportMeta);
     } else if (activeTab === "payables") {
-      exportToCSV("Supplier_Payables_Report", payablesReport, [], exportMeta);
+      exportToCSV("Supplier_Payables_Report", filteredPayables, [], exportMeta);
     } else if (activeTab === "sales") {
-      exportToCSV("Sales_Revenue_Ledger", salesReport, [], exportMeta);
+      exportToCSV("Sales_Revenue_Ledger", filteredSales, [], exportMeta);
     } else if (activeTab === "salaries") {
       handleExportSalaryCSV();
     }
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+    <div className="report-page">
       {/* Accounting Filter & Action Bar */}
 
       {/* 2. Streamlined Accounting Filter & Action Bar */}
@@ -568,6 +603,13 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
           </button>
         </div>
       </div>
+
+      {(isSearchFiltered || salarySearch.trim() || expenseCategoryFilter !== "all") && (
+        <div className="report-filtered-indicator no-print" role="status">
+          <span>Filtered{search.trim() ? `: “${search.trim()}”` : ""}{salarySearch.trim() ? `: “${salarySearch.trim()}”` : ""}{expenseCategoryFilter !== "all" ? ` · Category: ${expenseCategoryFilter}` : ""} — rows, sums and summary show the filtered set only.</span>
+          <button type="button" className="ghost-btn btn-sm" onClick={() => { setSearch(""); setSalarySearch(""); setExpenseCategoryFilter("all"); }}>Clear filter</button>
+        </div>
+      )}
 
       {/* 3. Executive Corporate Letterhead for Statement Presentation.
           Hidden on screen for every report tab (owner ruling 22 Dec 2026);
@@ -848,8 +890,17 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
         <>
           {/* Executive Profitability Key Financial Metrics */}
           <AccountingSummaryRibbon
-            title="Executive Profitability & Trading Margins Summary"
-            items={[
+            title={isSearchFiltered ? "Filtered Profit Summary" : "Executive Profitability & Trading Margins Summary"}
+            items={isSearchFiltered ? (() => {
+              const summary = profitViewMode === "products" ? profitProductSummary : profitViewMode === "daily" ? profitDailySummary : profitInvoiceSummary;
+              const total = profitViewMode === "products" ? (profitData?.productProfitability?.length || 0) : profitViewMode === "daily" ? (profitData?.dailyTrend?.length || 0) : (profitData?.invoices?.length || 0);
+              return [
+                { label: "Filtered Turnover", value: `Rs. ${Math.round(summary.totalRevenue).toLocaleString()}`, subtitle: `${summary.count} of ${total} records — filtered`, tone: "info" },
+                { label: "Filtered COGS", value: `(Rs. ${Math.round(summary.totalCost).toLocaleString()})`, subtitle: "Same filtered records", tone: "warning" },
+                { label: "Filtered Gross Profit", value: `Rs. ${Math.round(summary.totalProfit).toLocaleString()}`, subtitle: `Gross Margin: ${summary.marginPct}%`, tone: summary.totalProfit >= 0 ? "success" : "danger" },
+                { label: "Filtered Records", value: `${summary.count}`, subtitle: "Clear search for period totals", tone: "neutral" }
+              ];
+            })() : [
               {
                 label: "Net Operating Turnover",
                 value: `Rs. ${Math.round(profitData?.financials?.adjustedRevenue || 0).toLocaleString()}`,
@@ -926,7 +977,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             }
           >
             {/* Search Filter Bar */}
-            <div style={{ display: "flex", gap: "12px", marginBottom: "1rem" }} className="no-print">
+            <div className="report-search-bar no-print">
               <input
                 type="text"
                 placeholder={
@@ -959,26 +1010,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {(!profitData?.invoices || profitData.invoices.length === 0) ? (
+                    {filteredProfitInvoices.length === 0 ? (
                       <tr>
                         <td colSpan={8} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
                           No sales transactions recorded for this period.
                         </td>
                       </tr>
                     ) : (
-                      profitData.invoices
-                        .filter((inv) => {
-                          if (!search) return true;
-                          const q = search.toLowerCase();
-                          return (
-                            (inv.invoice_number && inv.invoice_number.toLowerCase().includes(q)) ||
-                            (inv.customer_name && inv.customer_name.toLowerCase().includes(q)) ||
-                            (inv.customer_phone && inv.customer_phone.toLowerCase().includes(q)) ||
-                            (inv.branch_name && inv.branch_name.toLowerCase().includes(q)) ||
-                            (inv.payment_method && inv.payment_method.toLowerCase().includes(q))
-                          );
-                        })
-                        .map((inv) => {
+                      filteredProfitInvoices.map((inv) => {
                           const isProf = Number(inv.gross_profit || 0) >= 0;
                           return (
                             <tr key={inv.id}>
@@ -1005,18 +1044,18 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                         })
                     )}
                   </tbody>
-                  {profitData?.invoices && profitData.invoices.length > 0 && (
+                  {filteredProfitInvoices.length > 0 && (
                     <tfoot>
                       <tr className="accounting-subtotal-row">
-                        <td colSpan={5} style={{ fontWeight: "700" }}>TOTAL BILLED TRANSACTIONS ({profitData.invoices.length})</td>
+                        <td colSpan={5} style={{ fontWeight: "700" }}>TOTAL BILLED TRANSACTIONS ({filteredProfitInvoices.length}{isSearchFiltered ? ` of ${profitData?.invoices?.length || 0} — filtered` : ""})</td>
                         <td className="num-cell" style={{ fontWeight: "700" }}>
-                          Rs. {Math.round(profitData.invoices.reduce((s, i) => s + Number(i.sale_amount || 0), 0)).toLocaleString()}
+                          Rs. {Math.round(profitInvoiceSummary.totalRevenue).toLocaleString()}
                         </td>
                         <td className="num-cell" style={{ fontWeight: "700" }}>
-                          Rs. {Math.round(profitData.invoices.reduce((s, i) => s + Number(i.total_cogs || 0), 0)).toLocaleString()}
+                          Rs. {Math.round(profitInvoiceSummary.totalCost).toLocaleString()}
                         </td>
                         <td className="num-cell" style={{ fontWeight: "800", color: (profitData.financials?.grossProfit || 0) >= 0 ? "#10b981" : "#ef4444" }}>
-                          Rs. {Math.round(profitData.invoices.reduce((s, i) => s + Number(i.gross_profit || 0), 0)).toLocaleString()}
+                          Rs. {Math.round(profitInvoiceSummary.totalProfit).toLocaleString()}
                           <div style={{ fontSize: "0.78rem" }}>({profitData.financials?.grossMarginPct}%)</div>
                         </td>
                       </tr>
@@ -1041,23 +1080,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {(!profitData?.productProfitability || profitData.productProfitability.length === 0) ? (
+                    {filteredProfitProducts.length === 0 ? (
                       <tr>
                         <td colSpan={6} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
                           No items sold in this period.
                         </td>
                       </tr>
                     ) : (
-                      profitData.productProfitability
-                        .filter((item) => {
-                          if (!search) return true;
-                          const q = search.toLowerCase();
-                          return (
-                            (item.item_name && item.item_name.toLowerCase().includes(q)) ||
-                            (item.category && item.category.toLowerCase().includes(q))
-                          );
-                        })
-                        .map((item, idx) => {
+                      filteredProfitProducts.map((item, idx) => {
                           const isProf = Number(item.gross_profit || 0) >= 0;
                           return (
                             <tr key={idx}>
@@ -1083,21 +1113,21 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                         })
                     )}
                   </tbody>
-                  {profitData?.productProfitability && profitData.productProfitability.length > 0 && (
+                  {filteredProfitProducts.length > 0 && (
                     <tfoot>
                       <tr className="accounting-subtotal-row">
                         <td colSpan={2} style={{ fontWeight: "700" }}>TOTAL PRODUCT SALES</td>
                         <td style={{ textAlign: "center", fontWeight: "700" }}>
-                          {profitData.productProfitability.reduce((s, i) => s + Number(i.units_sold || 0), 0)}
+                          {profitProductSummary.totalUnits}
                         </td>
                         <td className="num-cell" style={{ fontWeight: "700" }}>
-                          Rs. {Math.round(profitData.productProfitability.reduce((s, i) => s + Number(i.total_revenue || 0), 0)).toLocaleString()}
+                          Rs. {Math.round(profitProductSummary.totalRevenue).toLocaleString()}
                         </td>
                         <td className="num-cell" style={{ fontWeight: "700" }}>
-                          Rs. {Math.round(profitData.productProfitability.reduce((s, i) => s + Number(i.total_cost || 0), 0)).toLocaleString()}
+                          Rs. {Math.round(profitProductSummary.totalCost).toLocaleString()}
                         </td>
                         <td className="num-cell" style={{ fontWeight: "800", color: (profitData.financials?.grossProfit || 0) >= 0 ? "#10b981" : "#ef4444" }}>
-                          Rs. {Math.round(profitData.productProfitability.reduce((s, i) => s + Number(i.gross_profit || 0), 0)).toLocaleString()}
+                          Rs. {Math.round(profitProductSummary.totalProfit).toLocaleString()}
                           <div style={{ fontSize: "0.78rem" }}>({profitData.financials?.grossMarginPct}%)</div>
                         </td>
                       </tr>
@@ -1109,11 +1139,11 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
 
             {/* VIEW 3: DAILY PROFIT LEDGER & TREND */}
             {profitViewMode === "daily" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                {profitData?.dailyTrend && profitData.dailyTrend.length > 1 && (
+              <div className="report-stack">
+                {filteredProfitDaily.length > 1 && (
                   <div className="no-print" style={{ padding: "10px 0" }}>
                     <BarChart
-                      data={profitData.dailyTrend.map((d) => ({
+                      data={filteredProfitDaily.map((d) => ({
                         label: d.date.slice(5),
                         value: Math.max(0, Math.round(d.gross_profit))
                       }))}
@@ -1138,16 +1168,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {(!profitData?.dailyTrend || profitData.dailyTrend.length === 0) ? (
+                      {filteredProfitDaily.length === 0 ? (
                         <tr>
                           <td colSpan={7} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
                             No daily trading activity on record for this period.
                           </td>
                         </tr>
                       ) : (
-                        profitData.dailyTrend
-                          .filter((d) => !search || d.date.includes(search))
-                          .map((d, idx) => {
+                        filteredProfitDaily.map((d, idx) => {
                             const isNetProf = Number(d.net_profit || 0) >= 0;
                             return (
                               <tr key={idx}>
@@ -1168,27 +1196,27 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                           })
                       )}
                     </tbody>
-                    {profitData?.dailyTrend && profitData.dailyTrend.length > 0 && (
+                    {filteredProfitDaily.length > 0 && (
                       <tfoot>
                         <tr className="accounting-grand-total-row">
                           <td style={{ fontWeight: "800" }}>PERIOD TOTALS</td>
                           <td style={{ textAlign: "center", fontWeight: "800" }}>
-                            {profitData.dailyTrend.reduce((s, d) => s + Number(d.order_count || 0), 0)}
+                            {profitDailySummary.totalUnits}
                           </td>
                           <td className="num-cell" style={{ fontWeight: "800" }}>
-                            Rs. {Math.round(profitData.dailyTrend.reduce((s, d) => s + Number(d.sales || 0), 0)).toLocaleString()}
+                            Rs. {Math.round(profitDailySummary.totalRevenue).toLocaleString()}
                           </td>
                           <td className="num-cell" style={{ fontWeight: "800" }}>
-                            Rs. {Math.round(profitData.dailyTrend.reduce((s, d) => s + Number(d.cogs || 0), 0)).toLocaleString()}
+                            Rs. {Math.round(profitDailySummary.totalCost).toLocaleString()}
                           </td>
                           <td className="num-cell" style={{ fontWeight: "800", color: (profitData.financials?.grossProfit || 0) >= 0 ? "#10b981" : "#ef4444" }}>
-                            Rs. {Math.round(profitData.dailyTrend.reduce((s, d) => s + Number(d.gross_profit || 0), 0)).toLocaleString()}
+                            Rs. {Math.round(profitDailySummary.totalProfit).toLocaleString()}
                           </td>
                           <td className="num-cell negative-amount" style={{ fontWeight: "800" }}>
-                            Rs. {Math.round(profitData.dailyTrend.reduce((s, d) => s + Number(d.expenses || 0), 0)).toLocaleString()}
+                            Rs. {Math.round(filteredProfitDaily.reduce((s, d) => s + Number(d.expenses || 0), 0)).toLocaleString()}
                           </td>
                           <td className="num-cell" style={{ fontWeight: "800", color: (profitData.financials?.netProfit || 0) >= 0 ? "#10b981" : "#ef4444" }}>
-                            Rs. {Math.round(profitData.dailyTrend.reduce((s, d) => s + Number(d.net_profit || 0), 0)).toLocaleString()}
+                            Rs. {Math.round(filteredProfitDaily.reduce((s, d) => s + Number(d.net_profit || 0), 0)).toLocaleString()}
                             <div style={{ fontSize: "0.78rem" }}>({profitData.financials?.netMarginPct}%)</div>
                           </td>
                         </tr>
@@ -1259,7 +1287,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             }
           >
             {/* Filter by Category & Search */}
-            <div style={{ display: "flex", gap: "12px", marginBottom: "1rem", flexWrap: "wrap" }} className="no-print">
+            <div className="report-search-bar no-print">
               <label style={{ flex: 1, minWidth: "200px" }}>
                 <input
                   type="text"
@@ -1386,7 +1414,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
               {
                 label: "Total In-Stock Units",
                 value: `${invSummary.totalUnits.toLocaleString()} Pcs`,
-                aux: `${inventoryReport.length} Inventory Lines`
+                aux: `${filteredInventory.length} Inventory Lines${isSearchFiltered ? ` of ${inventoryReport.length} — filtered` : ""}`
               },
               {
                 label: "Total Cost Valuation",
@@ -1412,7 +1440,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
           />
 
           {showBrandChart && (
-            <div className="no-print" style={{ marginBottom: "16px" }}>
+            <div className="no-print">
               <SectionCard
                 title="Brand Distribution (Auxiliary Chart)"
                 subtitle="Stock count segmented by manufacturer."
@@ -1451,14 +1479,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </button>
                 <button
                   className="ghost-btn btn-sm"
-                  onClick={() => exportToCSV("Inventory_Valuation_Report", inventoryReport, [], exportMeta)}
+                  onClick={() => exportToCSV("Inventory_Valuation_Report", filteredInventory, [], exportMeta)}
                 >
                   📥 Export CSV
                 </button>
               </div>
             }
           >
-            <div style={{ marginBottom: "12px" }} className="no-print">
+            <div className="report-search-bar no-print">
               <input
                 type="text"
                 placeholder="🔍 Filter by brand, model, or branch..."
@@ -1480,18 +1508,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {inventoryReport
-                    .filter((r) => {
-                      if (!search) return true;
-                      const q = search.toLowerCase();
-                      return (
-                        (r.branch_name && r.branch_name.toLowerCase().includes(q)) ||
-                        (r.company && r.company.toLowerCase().includes(q)) ||
-                        (r.model_name && r.model_name.toLowerCase().includes(q)) ||
-                        (r.item_type && r.item_type.toLowerCase().includes(q))
-                      );
-                    })
-                    .map((row, idx) => (
+                  {filteredInventory.map((row, idx) => (
                       <tr key={idx}>
                         <td>{row.branch_name || "Main Branch"}</td>
                         <td style={{ fontWeight: "700" }}>{row.company}</td>
@@ -1536,7 +1553,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 label: "Total Accounts Receivable",
                 value: `Rs. ${Math.round(recSummary.totalBalance).toLocaleString()}`,
                 tone: "negative",
-                aux: `${recSummary.totalParties} Active Debtors`
+                aux: `${recSummary.totalParties} Active Debtors${isSearchFiltered ? " — filtered" : ""}`
               },
               {
                 label: "Overdue Invoices",
@@ -1571,14 +1588,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </button>
                 <button
                   className="ghost-btn btn-sm"
-                  onClick={() => exportToCSV("Customer_Receivables_Report", receivablesReport, [], exportMeta)}
+                  onClick={() => exportToCSV("Customer_Receivables_Report", filteredReceivables, [], exportMeta)}
                 >
                   📥 Export CSV
                 </button>
               </div>
             }
           >
-            <div style={{ marginBottom: "12px" }} className="no-print">
+            <div className="report-search-bar no-print">
               <input
                 type="text"
                 placeholder="🔍 Search debtor name, phone, or invoice #..."
@@ -1602,24 +1619,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {receivablesReport.length === 0 ? (
+                  {filteredReceivables.length === 0 ? (
                     <tr>
                       <td colSpan={7} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
                         No outstanding customer receivable balances on record.
                       </td>
                     </tr>
                   ) : (
-                    receivablesReport
-                      .filter((r) => {
-                        if (!search) return true;
-                        const q = search.toLowerCase();
-                        return (
-                          (r.customer_name && r.customer_name.toLowerCase().includes(q)) ||
-                          (r.party_name && r.party_name.toLowerCase().includes(q)) ||
-                          (r.invoice_number && r.invoice_number.toLowerCase().includes(q))
-                        );
-                      })
-                      .map((row, idx) => {
+                    filteredReceivables.map((row, idx) => {
                         const bal = reportBalanceAmount(row);
                         const isOverdue = row.due_date && row.due_date < new Date().toISOString().slice(0, 10);
                         const name = row.customer_name || row.party_name || "Customer";
@@ -1676,7 +1683,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 <tfoot>
                   <tr className="accounting-grand-total-row">
                     <td colSpan={3} style={{ fontWeight: "800" }}>
-                      GRAND TOTAL ACCOUNTS RECEIVABLE ({receivablesReport.length} Debtors)
+                      GRAND TOTAL ACCOUNTS RECEIVABLE ({recSummary.totalParties} Debtors{isSearchFiltered ? ` — filtered, ${recSummary.recordCount} of ${receivablesReport.length} records` : ""})
                     </td>
                     <td className="num-cell negative-amount" style={{ fontWeight: "900", fontSize: "1.05rem" }}>
                       Rs. {Math.round(recSummary.totalBalance).toLocaleString()}
@@ -1740,14 +1747,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </button>
                 <button
                   className="ghost-btn btn-sm"
-                  onClick={() => exportToCSV("Supplier_Payables_Report", payablesReport, [], exportMeta)}
+                  onClick={() => exportToCSV("Supplier_Payables_Report", filteredPayables, [], exportMeta)}
                 >
                   📥 Export CSV
                 </button>
               </div>
             }
           >
-            <div style={{ marginBottom: "12px" }} className="no-print">
+            <div className="report-search-bar no-print">
               <input
                 type="text"
                 placeholder="🔍 Search vendor name, contact, or PO/bill #..."
@@ -1769,25 +1776,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {payablesReport.length === 0 ? (
+                  {filteredPayables.length === 0 ? (
                     <tr>
                       <td colSpan={5} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
                         No outstanding supplier payable liabilities found.
                       </td>
                     </tr>
                   ) : (
-                    payablesReport
-                      .filter((row) => {
-                        if (!search) return true;
-                        const q = search.toLowerCase();
-                        return (
-                          (row.vendor_name && row.vendor_name.toLowerCase().includes(q)) ||
-                          (row.party_name && row.party_name.toLowerCase().includes(q)) ||
-                          (row.phone && row.phone.toLowerCase().includes(q)) ||
-                          (row.invoice_number && row.invoice_number.toLowerCase().includes(q))
-                        );
-                      })
-                      .map((row, idx) => (
+                    filteredPayables.map((row, idx) => (
                         <tr key={idx}>
                           <td style={{ fontWeight: "700" }} className="cell-truncate" title={row.vendor_name || row.party_name || "Supplier"}>
                             {row.vendor_name || row.party_name || "Supplier"}
@@ -1805,7 +1801,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 <tfoot>
                   <tr className="accounting-grand-total-row">
                     <td colSpan={3} style={{ fontWeight: "800" }}>
-                      GRAND TOTAL SUPPLIER TRADE PAYABLES ({payablesReport.length} Vendors)
+                      GRAND TOTAL SUPPLIER TRADE PAYABLES ({paySummary.totalVendors} Vendors{isSearchFiltered ? ` — filtered, ${paySummary.recordCount} of ${payablesReport.length} records` : ""})
                     </td>
                     <td className="num-cell negative-amount" style={{ fontWeight: "900", fontSize: "1.05rem" }}>
                       Rs. {Math.round(paySummary.totalPayable).toLocaleString()}
@@ -1827,8 +1823,8 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
       {activeTab === "sales" && (
         <>
           {(() => {
-            const totalSalesRev = salesReport.reduce((s, r) => s + Number(r.final_total || r.total_amount || 0), 0);
-            const avgSaleVal = salesReport.length > 0 ? Math.round(totalSalesRev / salesReport.length) : 0;
+            const totalSalesRev = salesSummary.totalSalesRev;
+            const avgSaleVal = salesSummary.avgSaleVal;
             return (
               <AccountingSummaryRibbon
                 items={[
@@ -1839,7 +1835,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   },
                   {
                     label: "Billed Transactions Count",
-                    value: `${salesReport.length} Orders`,
+                    value: `${salesSummary.count} Orders`,
                     aux: "Customer Checkout Events"
                   },
                   {
@@ -1859,7 +1855,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
           })()}
 
           {showSalesChart && (
-            <div className="no-print" style={{ marginBottom: "16px" }}>
+            <div className="no-print">
               <SectionCard
                 title="Revenue Trajectory Chart (Auxiliary)"
                 subtitle="Daily transaction turnover progression."
@@ -1902,7 +1898,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </button>
                 <button
                   className="ghost-btn btn-sm"
-                  onClick={() => exportToCSV("Sales_Turnover_Report", salesReport, [], exportMeta)}
+                  onClick={() => exportToCSV("Sales_Turnover_Report", filteredSales, [], exportMeta)}
                   title="Export sales ledger to CSV"
                 >
                   📥 Export CSV
@@ -1910,7 +1906,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
               </div>
             }
           >
-            <div style={{ marginBottom: "12px" }} className="no-print">
+            <div className="report-search-bar no-print">
               <input
                 type="text"
                 placeholder="🔍 Search invoice #, customer name, phone, or payment method..."
@@ -1933,25 +1929,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {salesReport.length === 0 ? (
+                  {filteredSales.length === 0 ? (
                     <tr>
                       <td colSpan={6} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
                         No sales transactions in the selected period.
                       </td>
                     </tr>
                   ) : (
-                    salesReport
-                      .filter((sale) => {
-                        if (!search) return true;
-                        const q = search.toLowerCase();
-                        return (
-                          (sale.invoice_number && sale.invoice_number.toLowerCase().includes(q)) ||
-                          (sale.customer_name && sale.customer_name.toLowerCase().includes(q)) ||
-                          (sale.customer_phone && sale.customer_phone.toLowerCase().includes(q)) ||
-                          (sale.payment_method && sale.payment_method.toLowerCase().includes(q))
-                        );
-                      })
-                      .map((sale, idx) => {
+                    filteredSales.map((sale, idx) => {
                         const amount = Number(sale.final_total || sale.total_amount || 0);
                         return (
                           <tr key={sale.id || idx}>
@@ -1980,10 +1965,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 <tfoot>
                   <tr className="accounting-grand-total-row">
                     <td colSpan={5} style={{ fontWeight: "800" }}>
-                      GRAND TOTAL SALES REVENUE ({salesReport.length} Orders)
+                      GRAND TOTAL SALES REVENUE ({salesSummary.count} Orders{isSearchFiltered ? ` of ${salesReport.length} — filtered` : ""})
                     </td>
                     <td className="num-cell" style={{ fontWeight: "900", fontSize: "1.05rem" }}>
-                      Rs. {Math.round(salesReport.reduce((s, r) => s + Number(r.final_total || r.total_amount || 0), 0)).toLocaleString()}
+                      Rs. {Math.round(salesSummary.totalSalesRev).toLocaleString()}
                     </td>
                   </tr>
                 </tfoot>
@@ -2071,7 +2056,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             }
           >
             {/* Filter Search */}
-            <div style={{ marginBottom: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }} className="no-print">
+            <div className="report-search-bar report-search-bar-split no-print">
               <input
                 type="text"
                 placeholder="🔍 Search disbursed records by staff name, ID, or notes..."

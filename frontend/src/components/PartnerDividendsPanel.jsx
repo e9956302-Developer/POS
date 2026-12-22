@@ -230,7 +230,7 @@ export function PartnerDividendsPanel({
   ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+    <div className="report-stack">
       {error && <div className="alert error" role="alert">{error}</div>}
       {message && <div className="alert success" role="status">{message}</div>}
 
@@ -594,6 +594,12 @@ export function PartnerDividendsPanel({
           <label><span>From</span><input type="date" value={historyFrom} onChange={(event) => setHistoryFrom(event.target.value)} /></label>
           <label><span>To</span><input type="date" value={historyTo} onChange={(event) => setHistoryTo(event.target.value)} /></label>
         </div>
+        {(historyPartnerId !== "all" || historyDeclarationId !== "all" || historyEventType !== "all" || historyStatus !== "all" || historyFrom || historyTo) && (
+          <div className="report-filtered-indicator no-print" role="status">
+            <span>Filtered — {history.length} record(s), total {money(history.reduce((sum, event) => sum + Number(event.amount || 0), 0))}. Rows, total and CSV show the filtered set only.</span>
+            <button type="button" className="ghost-btn btn-sm" onClick={() => { setHistoryPartnerId("all"); setHistoryDeclarationId("all"); setHistoryEventType("all"); setHistoryStatus("all"); setHistoryFrom(""); setHistoryTo(""); }}>Clear filter</button>
+          </div>
+        )}
         <div className="table-responsive">
           <table className="accounting-data-table" style={{ width: "100%" }}>
             <thead><tr><th>Date</th><th>Branch</th><th>Declaration</th><th>Partner</th><th>Event</th><th>Voucher</th><th className="num-cell">Amount</th><th>Details</th></tr></thead>
@@ -608,6 +614,9 @@ export function PartnerDividendsPanel({
               ))}
               {!history.length && <tr><td colSpan={8}>No matching history events.</td></tr>}
             </tbody>
+            {history.length > 0 && (
+              <tfoot><tr className="accounting-grand-total-row"><td colSpan={6}>TOTAL ({history.length} records)</td><td className="num-cell">{money(history.reduce((sum, event) => sum + Number(event.amount || 0), 0))}</td><td></td></tr></tfoot>
+            )}
           </table>
         </div>
       </section>
