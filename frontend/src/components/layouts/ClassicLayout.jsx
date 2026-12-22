@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { ThemeSwitcher } from "../ThemeSwitcher.jsx";
 import { LanguageSwitcher } from "../LanguageSwitcher.jsx";
 import { useLanguage } from "../../context/LanguageContext.jsx";
 import { SaleCounterShortcuts } from "../SaleCounterShortcuts.jsx";
@@ -28,7 +27,6 @@ export function ClassicLayout({
   hasThemeAccess,
   hasLanguageAccess = true,
   handleCycleTheme,
-  handleSelectTheme,
   THEMES,
   notifications,
   unreadNotifCount,
@@ -242,6 +240,7 @@ export function ClassicLayout({
             })}
           </nav>
 
+          {!isSalesPage && (hasLanguageAccess || availedPackages.length > 0) && (
           <div className="sidebar-footer">
             <div className="sidebar-footer-expanded">
               {!isSalesPage && (
@@ -255,17 +254,6 @@ export function ClassicLayout({
                         <LanguageSwitcher hasAccess={hasLanguageAccess} />
                       </>
                     )}
-                  </div>
-
-                  <div className="theme-section">
-                    <label className="sidebar-section-label">
-                      🎨 Theme {!hasThemeAccess && <span className="small muted">(Locked)</span>}
-                    </label>
-                    <ThemeSwitcher
-                      currentTheme={theme}
-                      onSelectTheme={handleSelectTheme}
-                      isLocked={!hasThemeAccess}
-                    />
                   </div>
 
                   {availedPackages.length > 0 && (
@@ -295,22 +283,12 @@ export function ClassicLayout({
                   )}
                 </>
               )}
-
-              <button className="secondary-btn logout-btn" onClick={() => setShowLogoutConfirm(true)} title="Logout">
-                <span>🚪</span> Logout
-              </button>
             </div>
 
             <div className="sidebar-footer-collapsed">
               {!isSalesPage && (
                 <>
                   {hasLanguageAccess && <LanguageSwitcher compact />}
-                  <ThemeSwitcher
-                    currentTheme={theme}
-                    onSelectTheme={handleSelectTheme}
-                    collapsed
-                    isLocked={!hasThemeAccess}
-                  />
                   {availedPackages.length > 0 && (
                     <div
                       className="sidebar-package-collapsed-badge"
@@ -321,16 +299,9 @@ export function ClassicLayout({
                   )}
                 </>
               )}
-              <button
-                className="secondary-btn logout-btn-icon"
-                onClick={() => setShowLogoutConfirm(true)}
-                title={`Logout (${session.full_name || session.fullName})`}
-                aria-label="Logout"
-              >
-                🚪
-              </button>
             </div>
           </div>
+          )}
         </div>
       </aside>
 
