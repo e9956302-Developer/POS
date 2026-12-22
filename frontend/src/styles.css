@@ -5830,6 +5830,14 @@ th.sticky-actions-cell {
 /* ======================================================== */
 
 /* --- Screen & Universal Report Tokens --- */
+/* Letterhead hidden on screen for every report tab (owner ruling 22 Dec 2026);
+   print rendering keeps it exactly as before. */
+@media screen {
+  .report-letterhead-print-only {
+    display: none;
+  }
+}
+
 .report-pdf-header-container {
   background: var(--surface);
   border: 1px solid var(--border);

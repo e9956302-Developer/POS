@@ -578,7 +578,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
         </div>
       </div>
 
-      {/* 3. Executive Corporate Letterhead for Statement Presentation */}
+      {/* 3. Executive Corporate Letterhead for Statement Presentation.
+          Hidden on screen for every report tab (owner ruling 22 Dec 2026);
+          print rendering is unchanged for every report. */}
+      <div className="report-letterhead-print-only">
       <ReportLetterhead
         context={context}
         activeBranchName={activeBranchName}
@@ -634,6 +637,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
           "REP-REV-TRAJECTORY"
         }
       />
+      </div>
 
       {error && <div className="alert-banner alert-error no-print">{error}</div>}
 
