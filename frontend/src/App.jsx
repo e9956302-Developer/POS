@@ -1892,7 +1892,6 @@ function AppContent() {
         ) : (
           <LandingPage
             onGoToLogin={handleGoToLogin}
-            onQuickDemoLogin={handleLogin}
           />
         )}
         {sessionExpiredData && (

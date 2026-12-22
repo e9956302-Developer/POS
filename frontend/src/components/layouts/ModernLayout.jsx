@@ -478,6 +478,7 @@ export function ModernLayout({
                     <span>✏️</span> Edit Profile
                   </button>
 
+                  {!session?.totpSuspended && (
                   <button
                     type="button"
                     className="top-user-dropdown-item"
@@ -498,6 +499,7 @@ export function ModernLayout({
                       </span>
                     </span>
                   </button>
+                  )}
 
                   <button
                     type="button"

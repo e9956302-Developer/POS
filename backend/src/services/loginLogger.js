@@ -19,7 +19,9 @@ export async function recordLoginEvent({
   user = null,
   status = "success",
   failureReason = null,
-  usedRecovery = false
+  usedRecovery = false,
+  mfaOutcome = null,
+  auditNote = null
 }) {
   try {
     const ipAddress = getClientIp(req);
@@ -36,8 +38,16 @@ export async function recordLoginEvent({
     const branchName = user?.branch_name || null;
 
     let finalReason = failureReason;
+    if (auditNote) {
+      finalReason = finalReason ? `${finalReason} (${auditNote})` : auditNote;
+    }
     if (usedRecovery) {
       finalReason = (finalReason ? `${finalReason} (Used Recovery Code)` : "Authenticated via 1-time Recovery Code");
+    }
+    // Record the MFA outcome (never the code or secret itself).
+    const finalMfaOutcome = mfaOutcome || (usedRecovery ? "recovery_code" : null);
+    if (finalMfaOutcome && !usedRecovery) {
+      finalReason = finalReason ? `${finalReason} (MFA: ${finalMfaOutcome})` : `MFA: ${finalMfaOutcome}`;
     }
 
     // 1. Insert into dedicated user_login_logs table
@@ -78,6 +88,9 @@ export async function recordLoginEvent({
         browser: clientInfo.browser,
         deviceType: clientInfo.deviceType,
         failureReason: finalReason,
+        mfaOutcome: finalMfaOutcome,
+        auditNote,
+        roleName,
         businessName,
         branchName
       });

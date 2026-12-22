@@ -32,7 +32,7 @@ import {
   Zap
 } from "lucide-react";
 
-export function LandingPage({ onGoToLogin, onQuickDemoLogin }) {
+export function LandingPage({ onGoToLogin }) {
   // Navigation & Theme State
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -410,19 +410,11 @@ export function LandingPage({ onGoToLogin, onQuickDemoLogin }) {
     }
   ];
 
-  const handleLaunchDemoRole = (role) => {
+  const handleLaunchDemoRole = () => {
+    // No hard-coded demo credentials: demo access goes through the normal
+    // login screen with an account issued by the SaaS Top Admin.
     setShowDemoModal(false);
-    if (role === "admin") {
-      onQuickDemoLogin({ email: "admin@mobilepos.local", password: "admin123" });
-    } else if (role === "manager") {
-      onQuickDemoLogin({ email: "manager@mobilepos.local", password: "admin123" });
-    } else if (role === "cashier") {
-      onQuickDemoLogin({ email: "cashier@mobilepos.local", password: "admin123" });
-    } else if (role === "top_admin") {
-      onQuickDemoLogin({ email: "topadmin@mobilepos.local", password: "admin123" });
-    } else {
-      onGoToLogin();
-    }
+    onGoToLogin();
   };
 
   return (
