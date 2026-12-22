@@ -359,11 +359,11 @@ export function DashboardPage({ context, onNavigate }) {
               <button
                 type="button"
                 className="secondary-btn btn-sm"
-                onClick={() => onNavigate && onNavigate("reports_profit")}
+                onClick={() => onNavigate && onNavigate("reports_pnl")}
                 style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}
-                title="Open comprehensive Profit Report in Reports section"
+                title="Open Profit & Loss in Reports section"
               >
-                <span>💰</span> Open Full Profit Report →
+                <span>📊</span> Open Profit & Loss →
               </button>
             </div>
           }

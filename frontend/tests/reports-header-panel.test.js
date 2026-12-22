@@ -9,8 +9,8 @@ const reportsPage = readFileSync(join(here, "../src/pages/ReportsPage.jsx"), "ut
 const styles = readFileSync(join(here, "../src/styles.css"), "utf8");
 
 test("letterhead hidden on screen for every report tab, no per-tab condition", () => {
-  // All nine report tabs are present.
-  for (const tab of ["pnl", "profit", "sales", "expenses", "inventory", "receivables", "payables", "salaries", "dividends"]) {
+  // All eight report tabs are present (Profit Report removed 23 Dec 2026).
+  for (const tab of ["pnl", "sales", "expenses", "inventory", "receivables", "payables", "salaries", "dividends"]) {
     assert.match(reportsPage, new RegExp(`key: "${tab}"`));
   }
   // The letterhead wrapper is unconditionally print-only.

@@ -7,7 +7,8 @@ import { app } from "../src/app.js";
 import { env } from "../src/config/env.js";
 
 // F1-F8 (23 Dec 2026 audit): cross-report agreement identities. These hold
-// on any data set: Profit Report = P&L = Dashboard profit, dashboard dues
+// on any data set: P&L = Dashboard profit (separate Profit Report removed
+// 23 Dec 2026), dashboard dues
 // (incl. opening balances) = receivables/payables report totals, sales list
 // excludes voided by default, ledger final balance = current due.
 async function makeRequest(server, path, options = {}) {
@@ -48,18 +49,14 @@ test("Financial reports F1-F8 agreement suite", async (t) => {
   const today = new Date().toISOString().slice(0, 10);
   const range = `period=custom&startDate=2000-01-01&endDate=${today}`;
 
-  await t.test("F2: Profit Report net profit equals P&L net profit", async () => {
+  await t.test("F2: P&L profit identities; separate Profit Report endpoint removed", async () => {
     const pnl = await get(`/api/reports/pnl?${range}`);
-    const profit = await get(`/api/reports/profit?${range}`);
     assert.equal(pnl.status, 200);
-    assert.equal(profit.status, 200);
-    assert.equal(profit.data.financials.netProfit, pnl.data.financials.netProfit);
-    assert.equal(profit.data.financials.grossProfit, pnl.data.financials.grossProfit);
-    assert.equal(profit.data.financials.adjustedRevenue, pnl.data.financials.adjustedRevenue);
-    // Daily trend is built from the same components and must foot.
-    const dailyNet = profit.data.dailyTrend.reduce((s, d) => s + num(d.net_profit), 0);
-    assert.ok(Math.abs(dailyNet - profit.data.financials.netProfit) < 0.01,
-      `daily trend ${dailyNet} != net profit ${profit.data.financials.netProfit}`);
+    const f = pnl.data.financials;
+    assert.ok(Math.abs(f.grossProfit - (f.adjustedRevenue - f.totalCogs)) < 0.01);
+    assert.ok(Math.abs(f.netProfit - (f.grossProfit - f.totalExpenses)) < 0.01);
+    const removed = await get(`/api/reports/profit?${range}`);
+    assert.equal(removed.status, 404, "separate Profit Report endpoint must be gone");
   });
 
   await t.test("F8: P&L lines foot to adjusted revenue", async () => {

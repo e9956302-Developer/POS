@@ -83,7 +83,6 @@ export const EMPLOYEE_SUB_PAGES = [
 
 export const REPORT_SUB_PAGES = [
   { key: "reports_pnl", subKey: "pnl", label: "Profit & Loss", icon: "📊" },
-  { key: "reports_profit", subKey: "profit", label: "Profit Report", icon: "💰" },
   { key: "reports_sales", subKey: "sales", label: "Sales & Turnover", icon: "📈" },
   { key: "reports_expenses", subKey: "expenses", label: "Operating Expenses", icon: "📉" },
   { key: "reports_inventory", subKey: "inventory", label: "Inventory Valuation", icon: "📦" },
@@ -92,6 +91,16 @@ export const REPORT_SUB_PAGES = [
   { key: "reports_payroll", subKey: "payroll", label: "Salaries & Payroll", icon: "💵" },
   { key: "reports_dividends", subKey: "dividends", label: "Partner Dividends", icon: "🤝" }
 ];
+
+// Separate Profit Report removed 23 Dec 2026 (owner directive): old
+// bookmarks, typed hashes and saved navigation for it land on Profit &
+// Loss, the one remaining profit report. Saved permissions referencing
+// the removed key are never rendered and cannot break permission screens.
+export function normalizeLegacyTabKey(tabKey) {
+  const clean = String(tabKey || "").replace(/^#\/?/, "").toLowerCase().trim();
+  if (clean === "reports_profit" || clean === "profit") return "reports_pnl";
+  return clean;
+}
 
 export const tabs = [
   { key: "dashboard", label: "Dashboard", pageKey: "dashboard", icon: "📊" },
@@ -185,7 +194,7 @@ export function getRoleLandingRoute(user) {
 export function isTabAllowedForUser(user, tabKey) {
   if (!user || !tabKey) return false;
   const role = roleName(user);
-  const cleanKey = String(tabKey).replace(/^#\/?/, "").toLowerCase().trim();
+  const cleanKey = normalizeLegacyTabKey(tabKey);
   if (!cleanKey || cleanKey === "login" || cleanKey === "landing") return false;
 
   // 1. SaaS Top Admin
@@ -795,7 +804,7 @@ function AppContent() {
         } else if (hash.includes("landing") || hash === "" || hash === "#") {
           setGuestView("landing");
         } else if (session) {
-          const h = window.location.hash.replace(/^#\/?/, "").toLowerCase().trim();
+          const h = normalizeLegacyTabKey(window.location.hash);
           if (h && h !== "login" && h !== "landing") {
             if (isTabAllowedForUser(session, h)) {
               setActiveTab(h);
@@ -823,7 +832,7 @@ function AppContent() {
   const [activeTab, setActiveTab] = useState(() => {
     try {
       if (typeof window !== "undefined" && window.location.hash) {
-        const h = window.location.hash.replace(/^#\/?/, "").toLowerCase().trim();
+        const h = normalizeLegacyTabKey(window.location.hash);
         if (h && h !== "login" && h !== "landing") {
           return h;
         }
@@ -964,7 +973,7 @@ function AppContent() {
     api.me()
       .then((data) => {
         setSession(data.user);
-        const currentHash = window.location.hash.replace(/^#\/?/, "").toLowerCase().trim();
+        const currentHash = normalizeLegacyTabKey(window.location.hash);
         if (!currentHash || currentHash === "login" || currentHash === "landing" || !isTabAllowedForUser(data.user, currentHash)) {
           const landing = getRoleLandingRoute(data.user);
           setActiveTab(landing);
@@ -1371,8 +1380,8 @@ function AppContent() {
 
   const handleSideMenuNavigate = useCallback((tabKey) => {
     setError("");
-    setActiveTab(tabKey);
-    const cleanKey = String(tabKey || "").replace(/^#\/?/, "").toLowerCase().trim();
+    const cleanKey = normalizeLegacyTabKey(tabKey);
+    setActiveTab(cleanKey);
     if (cleanKey === "purchases_new" || (cleanKey === "purchases" && canUse(session, "purchases", "create"))) {
       scheduleAutoFocusVendor();
     } else if (!isNewSaleOrNewPurchase(tabKey, session)) {
