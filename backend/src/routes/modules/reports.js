@@ -117,13 +117,14 @@ reportsRouter.get(
     const rows = await query(
       `SELECT b.name AS branch_name, mm.company, mm.model_name, 'handset' AS item_type,
               COUNT(*) AS quantity, COALESCE(SUM(mu.cost_price), 0) AS stock_value,
-              COALESCE(AVG(mu.cost_price), 0) AS avg_cost, 0 AS avg_price
+              COALESCE(AVG(mu.cost_price), 0) AS avg_cost, NULL AS avg_price,
+              NULL AS retail_value
        FROM mobile_units mu
-       JOIN branches b ON b.id = mu.branch_id
+       JOIN branches b ON b.id = mu.branch_id AND b.business_id = mu.business_id
        JOIN mobile_models mm ON mm.id = mu.model_id
        WHERE mu.current_status = 'in_stock'
          AND ${businessScopeCondition(req.user, "b")}
-       GROUP BY b.name, mm.company, mm.model_name
+       GROUP BY b.id, b.name, mm.company, mm.model_name
        UNION ALL
        SELECT b.name AS branch_name,
               CONCAT(
@@ -134,16 +135,17 @@ reportsRouter.get(
               SUM(ps.quantity) AS quantity,
               COALESCE(SUM(ps.quantity * p.cost_price), 0) AS stock_value,
               COALESCE(p.cost_price, 0) AS avg_cost,
-              COALESCE(p.sale_price, 0) AS avg_price
-       FROM products p
-       JOIN branches b ON b.id = p.branch_id AND b.business_id = p.business_id
-       JOIN product_stocks ps ON ps.product_id = p.id AND ps.branch_id = b.id AND ps.business_id = b.business_id
+              COALESCE(p.sale_price, 0) AS avg_price,
+              COALESCE(SUM(ps.quantity * p.sale_price), 0) AS retail_value
+       FROM product_stocks ps
+       JOIN products p ON p.id = ps.product_id AND p.business_id = ps.business_id
+       JOIN branches b ON b.id = ps.branch_id AND b.business_id = ps.business_id
        LEFT JOIN categories c ON c.id = p.category_id
        WHERE p.is_active = 1
          AND p.item_type IN ('accessory', 'part')
          AND ps.quantity > 0
          AND ${businessScopeCondition(req.user, "b")}
-       GROUP BY b.name, c.name, p.item_type, p.name, p.cost_price, p.sale_price
+       GROUP BY b.id, b.name, c.name, p.item_type, p.name, p.cost_price, p.sale_price
        ORDER BY branch_name, company, model_name`,
       businessScopeParams(req.user)
     );
