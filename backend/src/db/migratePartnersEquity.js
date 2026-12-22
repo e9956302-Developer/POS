@@ -258,6 +258,25 @@ export async function migratePartnersEquity() {
     `);
   }
 
+  // 8. Expense paid-from account/method and repair parts cost / refunds,
+  //    so profit and account balances use recorded data instead of assumptions.
+  if (await tableExists("expenses")) {
+    if (!(await columnExists("expenses", "payment_method"))) {
+      await query("ALTER TABLE expenses ADD COLUMN payment_method VARCHAR(50) NULL AFTER amount");
+    }
+    if (!(await columnExists("expenses", "account"))) {
+      await query("ALTER TABLE expenses ADD COLUMN account VARCHAR(50) NULL AFTER payment_method");
+    }
+  }
+  if (await tableExists("repair_tickets")) {
+    if (!(await columnExists("repair_tickets", "parts_cost"))) {
+      await query("ALTER TABLE repair_tickets ADD COLUMN parts_cost DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER actual_cost");
+    }
+    if (!(await columnExists("repair_tickets", "refund_amount"))) {
+      await query("ALTER TABLE repair_tickets ADD COLUMN refund_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER parts_cost");
+    }
+  }
+
   console.log("=== Partners Equity & Dividend History Migration Complete ===");
 }
 

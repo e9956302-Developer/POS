@@ -42,6 +42,8 @@ export function PartnerDividendsPanel({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
+  const [legacyPayouts, setLegacyPayouts] = useState([]);
+  const [legacyForms, setLegacyForms] = useState({});
 
   useEffect(() => {
     setPeriodStart(data?.period?.startDate || "");
@@ -68,9 +70,11 @@ export function PartnerDividendsPanel({
     Promise.all([
       api.dividendDeclarations(declarationQuery.toString() ? `?${declarationQuery}` : ""),
       api.partners(partnerQuery.toString() ? `?${partnerQuery}` : ""),
-      api.dividendHistory(historyQuery.toString() ? `?${historyQuery}` : "")
+      api.dividendHistory(historyQuery.toString() ? `?${historyQuery}` : ""),
+      api.legacyDividendPayouts().catch(() => [])
     ])
-      .then(([declarationRows, partnerRows, historyRows]) => {
+      .then(([declarationRows, partnerRows, historyRows, legacyRows]) => {
+        if (active) setLegacyPayouts(Array.isArray(legacyRows) ? legacyRows : []);
         if (!active) return;
         setDeclarations(Array.isArray(declarationRows) ? declarationRows : []);
         setPartners(Array.isArray(partnerRows) ? partnerRows : []);
@@ -99,6 +103,24 @@ export function PartnerDividendsPanel({
     setError("");
     setRefreshToken((value) => value + 1);
     await onRefresh?.();
+  }
+
+  async function resolveLegacy(row) {
+    const form = legacyForms[row.id] || {};
+    if (!form.periodStart || !form.periodEnd || !String(form.reason || "").trim()) {
+      setError(`Enter period start, period end, and reason for legacy payout ${row.voucher_number}.`);
+      return;
+    }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await api.resolveLegacyDividendPayout(row.id, {
+        periodStart: form.periodStart, periodEnd: form.periodEnd, reason: form.reason.trim()
+      });
+      setMessage(`${row.voucher_number} resolved as ${result.declarationNumber}. Branch unblocked.`);
+      await reloadData();
+    } catch (err) {
+      setError(err.message || "Failed to resolve legacy payout");
+    } finally { setBusy(false); }
   }
 
   async function createDeclaration(isLoss) {
@@ -278,6 +300,32 @@ export function PartnerDividendsPanel({
         {data?.legacyReviewBlocking && (
           <div className="alert warning" style={{ marginTop: "0.75rem" }}>
             New declarations are blocked until legacy payout {data.legacyReviewBlocking} has its correct period dates reviewed.
+          </div>
+        )}
+        {legacyPayouts.length > 0 && (
+          <div className="no-print" style={{ marginTop: "0.75rem" }}>
+            <strong>Legacy payouts — assign period dates</strong>
+            <div className="table-responsive">
+              <table className="accounting-data-table" style={{ width: "100%" }}>
+                <thead><tr><th>Voucher</th><th>Partner</th><th>Branch</th><th className="num-cell">Amount</th><th>Period Start</th><th>Period End</th><th>Reason</th><th>Action</th></tr></thead>
+                <tbody>
+                  {legacyPayouts.map((row) => {
+                    const form = legacyForms[row.id] || {};
+                    const setForm = (patch) => setLegacyForms((prev) => ({ ...prev, [row.id]: { ...form, ...patch } }));
+                    return (
+                      <tr key={row.id}>
+                        <td>{row.voucher_number}</td><td>{row.partner_name}</td><td>{row.branch_name}</td>
+                        <td className="num-cell">{money(row.amount)}</td>
+                        <td><input type="date" value={form.periodStart || ""} onChange={(e) => setForm({ periodStart: e.target.value })} /></td>
+                        <td><input type="date" value={form.periodEnd || ""} onChange={(e) => setForm({ periodEnd: e.target.value })} /></td>
+                        <td><input type="text" value={form.reason || ""} onChange={(e) => setForm({ reason: e.target.value })} /></td>
+                        <td><button type="button" className="secondary-btn btn-sm" disabled={busy} onClick={() => resolveLegacy(row)}>Resolve</button></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
         {periodStart !== data?.period?.startDate || periodEnd !== data?.period?.endDate ? (

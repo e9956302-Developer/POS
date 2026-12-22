@@ -142,6 +142,7 @@ test("partner capital deposit, drawings, ledger, and dividend disbursement workf
     body: JSON.stringify({
       branchId,
       transactionType: "drawing",
+      confirmNegative: true,
       amount: 40000,
       paymentMethod: "cash",
       transactionDate: "2026-10-15",
@@ -173,7 +174,9 @@ test("partner capital deposit, drawings, ledger, and dividend disbursement workf
   const summary = await summaryRes.json();
   assert.equal(summary.totals.totalInjected, 500000);
   assert.equal(summary.totals.totalDrawings, 40000);
-  assert.equal(summary.totals.netBalance, 460000);
+  assert.equal(summary.totals.capitalAccount, 500000);
+  assert.equal(summary.totals.currentProfitAccount, -40000);
+  assert.equal(summary.totals.netPartnerEquity, 460000);
 
   // 6. Legacy direct disbursement is retired in favor of declaration-backed payouts
   const disburseRes = await fetch(`${baseUrl}/api/partners/branches/${branchId}/disburse-dividends`, {
@@ -210,5 +213,7 @@ test("partner capital deposit, drawings, ledger, and dividend disbursement workf
   assert.equal(currentPartner.totalCapitalInjected, 500000);
   assert.equal(currentPartner.totalDrawings, 40000);
   assert.equal(currentPartner.totalDividendsPaid, 0);
-  assert.equal(currentPartner.netCapitalBalance, 460000); // 500k - 40k; no payout was posted
+  assert.equal(currentPartner.capitalAccount, 500000);
+  assert.equal(currentPartner.currentProfitAccount, -40000);
+  assert.equal(currentPartner.netPartnerEquity, 460000);
 });

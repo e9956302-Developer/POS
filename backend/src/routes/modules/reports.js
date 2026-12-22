@@ -279,115 +279,6 @@ reportsRouter.get(
     const { period = "this_month", startDate, endDate } = req.query;
     const resolvedPeriod = resolvePeriod(period, startDate, endDate);
 
-    // 1. Sales & Revenue
-    const [salesRow] = await query(
-      `SELECT 
-         COALESCE(SUM(so.total_amount), 0) AS gross_sales,
-         COALESCE(SUM(so.tax_amount), 0) AS total_tax,
-         COALESCE(SUM(so.discount_amount), 0) AS total_discounts,
-         COALESCE(SUM(so.subtotal), 0) AS net_sales,
-         COUNT(DISTINCT so.id) AS total_orders
-       FROM sale_orders so
-       WHERE so.branch_id = :branchId
-         AND so.sale_date >= :startDate
-         AND so.sale_date <= :endDate
-         AND COALESCE(so.is_deleted, 0) = 0`,
-      { branchId, startDate: resolvedPeriod.startDate, endDate: resolvedPeriod.endDate }
-    );
-
-    // 2. Cost of Goods Sold (COGS)
-    const [cogsRow] = await query(
-      `SELECT 
-         COALESCE(SUM(CASE 
-           WHEN soi.mobile_unit_id IS NOT NULL THEN COALESCE(mu.cost_price, 0)
-           WHEN soi.product_id IS NOT NULL THEN COALESCE(p.cost_price, 0) * COALESCE(soi.quantity, 1)
-           ELSE 0
-         END), 0) AS total_cogs
-       FROM sale_order_items soi
-       JOIN sale_orders so ON so.id = soi.sale_order_id
-       LEFT JOIN mobile_units mu ON mu.id = soi.mobile_unit_id
-       LEFT JOIN products p ON p.id = soi.product_id
-       WHERE so.branch_id = :branchId
-         AND so.sale_date >= :startDate
-         AND so.sale_date <= :endDate
-         AND COALESCE(so.is_deleted, 0) = 0`,
-      { branchId, startDate: resolvedPeriod.startDate, endDate: resolvedPeriod.endDate }
-    );
-
-    // 3. Customer Sale Returns (Refunds)
-    const [returnsRow] = await query(
-      `SELECT 
-         COALESCE(SUM(r.total_refund_amount), 0) AS total_refunds,
-         COUNT(r.id) AS return_count
-       FROM order_returns r
-       WHERE r.business_id = :businessId
-         AND r.branch_id = :branchId
-         AND r.return_type = 'customer_return'
-         AND r.return_date >= :startDate
-         AND r.return_date <= :endDate`,
-      { businessId: req.user.business_id, branchId, startDate: resolvedPeriod.startDate, endDate: resolvedPeriod.endDate }
-    );
-
-    // 4. Operating Expenses (including salaries)
-    const [expensesRow] = await query(
-      `SELECT 
-         COALESCE(SUM(e.amount), 0) AS total_expenses,
-         COUNT(e.id) AS expense_count
-       FROM expenses e
-       WHERE e.branch_id = :branchId
-         AND e.expense_date >= :startDate
-         AND e.expense_date <= :endDate
-         AND COALESCE(e.is_deleted, 0) = 0`,
-      { branchId, startDate: resolvedPeriod.startDate, endDate: resolvedPeriod.endDate }
-    );
-
-    // 5. Expense Breakdown by Category
-    const expenseBreakdown = await query(
-      `SELECT 
-         COALESCE(e.category, 'other') AS category,
-         COALESCE(SUM(e.amount), 0) AS amount,
-         COUNT(e.id) AS count
-       FROM expenses e
-       WHERE e.branch_id = :branchId
-         AND e.expense_date >= :startDate
-         AND e.expense_date <= :endDate
-         AND COALESCE(e.is_deleted, 0) = 0
-       GROUP BY COALESCE(e.category, 'other')
-       ORDER BY amount DESC`,
-      { branchId, startDate: resolvedPeriod.startDate, endDate: resolvedPeriod.endDate }
-    );
-
-    // 6. Delivered Repairs Income
-    const [repairsRow] = await query(
-      `SELECT 
-         COALESCE(SUM(rt.actual_cost), 0) AS repair_revenue,
-         COUNT(rt.id) AS repair_count
-       FROM repair_tickets rt
-       WHERE rt.branch_id = :branchId
-         AND rt.status = 'delivered'
-         AND (
-           (rt.delivered_date IS NOT NULL AND rt.delivered_date >= :startDate AND rt.delivered_date <= :endDate)
-           OR (rt.delivered_date IS NULL AND rt.received_date >= :startDate AND rt.received_date <= :endDate)
-         )`,
-      { branchId, startDate: resolvedPeriod.startDate, endDate: resolvedPeriod.endDate }
-    );
-
-    // 7. Calculate Financial Totals
-    const grossSales = Number(salesRow?.gross_sales || 0);
-    const netSales = Number(salesRow?.net_sales || 0);
-    const totalTax = Number(salesRow?.total_tax || 0);
-    const totalOrders = Number(salesRow?.total_orders || 0);
-    const totalCogs = Number(cogsRow?.total_cogs || 0);
-    const saleRefunds = Number(returnsRow?.total_refunds || 0);
-    const totalExpenses = Number(expensesRow?.total_expenses || 0);
-    const repairRevenue = Number(repairsRow?.repair_revenue || 0);
-
-    const adjustedRevenue = Math.max(0, netSales - saleRefunds) + repairRevenue;
-    const grossProfit = adjustedRevenue - totalCogs;
-    const netProfit = grossProfit - totalExpenses;
-    const grossMarginPct = adjustedRevenue > 0 ? ((grossProfit / adjustedRevenue) * 100).toFixed(2) : "0.00";
-    const netMarginPct = adjustedRevenue > 0 ? ((netProfit / adjustedRevenue) * 100).toFixed(2) : "0.00";
-
     // 8. Fetch Partner Equity, Day-Weighted Shares, & Overlap/Legacy Status
     const weightedShares = await getDayWeightedShares(
       req.user.business_id,
@@ -476,9 +367,11 @@ reportsRouter.get(
       legacyReviewBlocking: legacyPending ? legacyPending.voucher_number : null,
       financials: {
         ...profitBreakdown,
-        adjustedRevenue: profitBreakdown.netSales + profitBreakdown.repairRevenue,
-        grossMarginPct,
-        netMarginPct,
+        adjustedRevenue: round2(profitBreakdown.netSales + profitBreakdown.netRepairRevenue),
+        grossMarginPct: (profitBreakdown.netSales + profitBreakdown.netRepairRevenue) > 0
+          ? ((profitBreakdown.grossProfit / (profitBreakdown.netSales + profitBreakdown.netRepairRevenue)) * 100).toFixed(2) : "0.00",
+        netMarginPct: (profitBreakdown.netSales + profitBreakdown.netRepairRevenue) > 0
+          ? ((profitBreakdown.netProfit / (profitBreakdown.netSales + profitBreakdown.netRepairRevenue)) * 100).toFixed(2) : "0.00",
         isProfitable
       },
       dividends: {
@@ -533,145 +426,25 @@ reportsRouter.get(
     params.startDate = resolvedPeriod.startDate;
     params.endDate = resolvedPeriod.endDate;
 
-    // 1. Sales & Revenue
-    const [salesRow] = await query(
-      `SELECT 
-         COALESCE(SUM(so.total_amount), 0) AS gross_sales,
-         COALESCE(SUM(so.tax_amount), 0) AS total_tax,
-         COALESCE(SUM(so.discount_amount), 0) AS total_discounts,
-         COALESCE(SUM(so.subtotal), 0) AS net_sales,
-         COUNT(DISTINCT so.id) AS total_orders
-       FROM sale_orders so
-       JOIN branches b ON b.id = so.branch_id
-       WHERE b.business_id = :businessId
-         ${branchCondition}
-         AND so.sale_date >= :startDate
-         AND so.sale_date <= :endDate
-         AND COALESCE(so.is_deleted, 0) = 0`,
-      params
+    const breakdown = await computeBranchProfitBreakdown(
+      req.user.business_id,
+      branchId && branchId !== "all" ? Number(branchId) : null,
+      resolvedPeriod.startDate,
+      resolvedPeriod.endDate
     );
-
-    // 2. Cost of Goods Sold (COGS)
-    const [cogsRow] = await query(
-      `SELECT 
-         COALESCE(SUM(CASE 
-           WHEN soi.mobile_unit_id IS NOT NULL THEN COALESCE(mu.cost_price, 0)
-           WHEN soi.product_id IS NOT NULL THEN COALESCE(p.cost_price, 0) * COALESCE(soi.quantity, 1)
-           ELSE 0
-         END), 0) AS total_cogs
-       FROM sale_order_items soi
-       JOIN sale_orders so ON so.id = soi.sale_order_id
-       JOIN branches b ON b.id = so.branch_id
-       LEFT JOIN mobile_units mu ON mu.id = soi.mobile_unit_id
-       LEFT JOIN products p ON p.id = soi.product_id
-       WHERE b.business_id = :businessId
-         ${branchCondition}
-         AND so.sale_date >= :startDate
-         AND so.sale_date <= :endDate
-         AND COALESCE(so.is_deleted, 0) = 0`,
-      params
-    );
-
-    // 3. Customer Sale Returns (Refunds)
-    const retBranchCond = branchId && branchId !== "all" ? "AND r.branch_id = :branchId" : "";
-    const [returnsRow] = await query(
-      `SELECT 
-         COALESCE(SUM(r.total_refund_amount), 0) AS total_refunds,
-         COUNT(r.id) AS return_count
-       FROM order_returns r
-       WHERE r.business_id = :businessId
-         ${retBranchCond}
-         AND r.return_type = 'customer_return'
-         AND r.return_date >= :startDate
-         AND r.return_date <= :endDate`,
-      params
-    );
-
-    // 4. Operating Expenses
-    const expBranchCond = branchId && branchId !== "all" ? "AND e.branch_id = :branchId" : "";
-    const [expensesRow] = await query(
-      `SELECT 
-         COALESCE(SUM(e.amount), 0) AS total_expenses,
-         COUNT(e.id) AS expense_count
-       FROM expenses e
-       JOIN branches b ON b.id = e.branch_id
-       WHERE b.business_id = :businessId
-         ${expBranchCond}
-         AND e.expense_date >= :startDate
-         AND e.expense_date <= :endDate
-         AND COALESCE(e.is_deleted, 0) = 0`,
-      params
-    );
-
-    // 5. Expense Breakdown by Category
-    const expenseBreakdown = await query(
-      `SELECT 
-         COALESCE(e.category, 'other') AS category,
-         COALESCE(SUM(e.amount), 0) AS amount,
-         COUNT(e.id) AS count
-       FROM expenses e
-       JOIN branches b ON b.id = e.branch_id
-       WHERE b.business_id = :businessId
-         ${expBranchCond}
-         AND e.expense_date >= :startDate
-         AND e.expense_date <= :endDate
-         AND COALESCE(e.is_deleted, 0) = 0
-       GROUP BY COALESCE(e.category, 'other')
-       ORDER BY amount DESC`,
-      params
-    );
-
-    // 6. Delivered Repairs Income
-    const repBranchCond = branchId && branchId !== "all" ? "AND rt.branch_id = :branchId" : "";
-    const [repairsRow] = await query(
-      `SELECT 
-         COALESCE(SUM(rt.actual_cost), 0) AS repair_revenue,
-         COUNT(rt.id) AS repair_count
-       FROM repair_tickets rt
-       WHERE rt.business_id = :businessId
-         ${repBranchCond}
-         AND rt.status = 'delivered'
-         AND (
-           (rt.delivered_date IS NOT NULL AND rt.delivered_date >= :startDate AND rt.delivered_date <= :endDate)
-           OR (rt.delivered_date IS NULL AND rt.received_date >= :startDate AND rt.received_date <= :endDate)
-         )`,
-      params
-    );
-
-    const grossSales = Number(salesRow?.gross_sales || 0);
-    const netSales = Number(salesRow?.net_sales || 0);
-    const totalTax = Number(salesRow?.total_tax || 0);
-    const totalOrders = Number(salesRow?.total_orders || 0);
-    const totalCogs = Number(cogsRow?.total_cogs || 0);
-    const saleRefunds = Number(returnsRow?.total_refunds || 0);
-    const totalExpenses = Number(expensesRow?.total_expenses || 0);
-    const repairRevenue = Number(repairsRow?.repair_revenue || 0);
-
-    const adjustedRevenue = Math.max(0, netSales - saleRefunds) + repairRevenue;
-    const grossProfit = adjustedRevenue - totalCogs;
-    const netProfit = grossProfit - totalExpenses;
-    const grossMarginPct = adjustedRevenue > 0 ? ((grossProfit / adjustedRevenue) * 100).toFixed(2) : "0.00";
-    const netMarginPct = adjustedRevenue > 0 ? ((netProfit / adjustedRevenue) * 100).toFixed(2) : "0.00";
+    const adjustedRevenue = round2(breakdown.netSales + breakdown.netRepairRevenue);
+    const grossMarginPct = adjustedRevenue > 0 ? ((breakdown.grossProfit / adjustedRevenue) * 100).toFixed(2) : "0.00";
+    const netMarginPct = adjustedRevenue > 0 ? ((breakdown.netProfit / adjustedRevenue) * 100).toFixed(2) : "0.00";
 
     res.json({
       branch,
       period: resolvedPeriod,
       financials: {
-        grossSales,
-        netSales,
-        totalTax,
-        totalOrders,
-        saleRefunds,
-        repairRevenue,
+        ...breakdown,
         adjustedRevenue,
-        totalCogs,
-        grossProfit,
         grossMarginPct,
-        totalExpenses,
-        expenseBreakdown,
-        netProfit,
         netMarginPct,
-        isProfitable: netProfit > 0
+        isProfitable: breakdown.netProfit > 0
       }
     });
   })
