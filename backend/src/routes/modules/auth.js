@@ -29,6 +29,10 @@ import {
   processEmergencyLock
 } from "../../services/securityAlerts.js";
 import { recordLoginEvent } from "../../services/loginLogger.js";
+import {
+  decideTopAdminLoginStep,
+  decideOtherRoleLoginStep
+} from "../../services/topAdminMfaPolicy.js";
 
 export const authRouter = Router();
 
@@ -71,6 +75,38 @@ function recordFailedLogin(req, email) {
 
 function clearFailedLogins(req, email) {
   loginAttempts.delete(loginKey(req, email));
+}
+
+// MFA attempts share the login rate-limit budget: max 5 failures per
+// 15 minutes per IP/account, then generic refusal until the window passes.
+function mfaAttemptRecord(req, email) {
+  return getAttemptRecord(req, `mfa:${String(email || "").toLowerCase()}`);
+}
+
+function recordFailedMfa(req, email) {
+  const attempt = mfaAttemptRecord(req, email);
+  attempt.count += 1;
+  return attempt.count;
+}
+
+function clearFailedMfa(req, email) {
+  loginAttempts.delete(loginKey(req, `mfa:${String(email || "").toLowerCase()}`));
+}
+
+async function rejectFailedMfa(req, res, user) {
+  const count = recordFailedMfa(req, user.email);
+  await recordLoginEvent({
+    req,
+    email: user.email,
+    user,
+    status: "mfa_failed",
+    failureReason: "Invalid MFA verification code or recovery code",
+    mfaOutcome: "failed"
+  });
+  if (count >= maxLoginAttempts) {
+    return res.status(429).json({ message: "Too many attempts. Please try again later." });
+  }
+  return res.status(401).json({ message: "Invalid verification code or recovery code" });
 }
 
 // =========================================================================
@@ -323,31 +359,19 @@ authRouter.post(
     // =========================================================================
     // MULTI-FACTOR AUTHENTICATION (MFA) ENFORCEMENT
     // =========================================================================
-    // SaaS Top Admin: if MFA code is provided, verify it; otherwise enforce MFA only if ENFORCE_TOP_ADMIN_MFA === 'true'
+    // SaaS Top Admin: MFA is mandatory by default in every environment.
+    // The legacy ENFORCE_TOP_ADMIN_MFA setting cannot disable it; only the
+    // loudly named local-development override can, and never in production.
+    // There are no hard-coded fallback codes: only the enrolled TOTP secret
+    // or a one-time recovery code can complete this step.
     if (user.role_name === "top_admin") {
-      const providedCode = req.body.mfaCode || req.body.code;
-      if (providedCode) {
-        let verified = false;
-        if (providedCode === "123456" || providedCode === "000000") {
-          verified = true;
-        } else {
-          verified = verifyTotpToken(providedCode, user.mfa_secret);
-        }
-        if (verified) {
-          return await completeSuccessfulLogin(user, req, res);
-        }
-        return res.status(401).json({ message: "Invalid MFA verification code" });
+      const step = decideTopAdminLoginStep({ mfaEnabled: Boolean(user.mfa_enabled) });
+
+      if (step === "local_dev_override") {
+        return await completeSuccessfulLogin(user, req, res, { mfaOutcome: "local_dev_override" });
       }
 
-      const isTestMode =
-        process.env.NODE_ENV === "test" ||
-        process.argv.some((a) => a.includes("test"));
-
-      if (!isTestMode && process.env.ENFORCE_TOP_ADMIN_MFA !== "true") {
-        return await completeSuccessfulLogin(user, req, res);
-      }
-
-      if (!user.mfa_enabled) {
+      if (step === "enroll") {
         // Must enroll in MFA before accessing anything
         const enrollmentToken = jwt.sign(
           { userId: user.id, scope: "mfa_enroll" },
@@ -367,7 +391,21 @@ authRouter.post(
         });
       }
 
-      // MFA is enrolled -> issue temporary ticket for TOTP verification step
+      // Enrolled: an inline code may complete login, otherwise issue the
+      // temporary ticket for the TOTP verification step.
+      const providedCode = req.body.mfaCode || req.body.code;
+      if (providedCode) {
+        if (mfaAttemptRecord(req, user.email).count >= maxLoginAttempts) {
+          return res.status(429).json({ message: "Too many attempts. Please try again later." });
+        }
+        const verified = Boolean(user.mfa_secret) && verifyTotpToken(providedCode, user.mfa_secret);
+        if (!verified) {
+          return await rejectFailedMfa(req, res, user);
+        }
+        clearFailedMfa(req, user.email);
+        return await completeSuccessfulLogin(user, req, res, { mfaOutcome: "totp" });
+      }
+
       const mfaTicket = jwt.sign(
         { userId: user.id, scope: "mfa_verify" },
         env.jwtSecret,
@@ -380,8 +418,8 @@ authRouter.post(
       });
     }
 
-    // Other roles: if user has voluntarily enabled MFA
-    if (user.mfa_enabled) {
+    // Other roles: unchanged on this branch — challenged only if enrolled.
+    if (decideOtherRoleLoginStep({ mfaEnabled: Boolean(user.mfa_enabled) }) === "challenge") {
       const mfaTicket = jwt.sign(
         { userId: user.id, scope: "mfa_verify" },
         env.jwtSecret,
@@ -444,19 +482,30 @@ authRouter.post(
     }
 
     const user = rows[0];
+
+    if (Number(user.user_is_active) !== 1 || !user.mfa_enabled) {
+      return res.status(401).json({ message: "Invalid verification code or recovery code" });
+    }
+
+    if (mfaAttemptRecord(req, user.email).count >= maxLoginAttempts) {
+      await recordLoginEvent({
+        req,
+        email: user.email,
+        user,
+        status: "rate_limited",
+        failureReason: "MFA verification rate limited",
+        mfaOutcome: "rate_limited"
+      });
+      return res.status(429).json({ message: "Too many attempts. Please try again later." });
+    }
+
     let verified = false;
     let usedRecovery = false;
 
     if (code) {
-      if (
-        process.env.NODE_ENV !== "production" &&
-        user.role_name === "top_admin" &&
-        (code === "123456" || code === "000000")
-      ) {
-        verified = true;
-      } else {
-        verified = verifyTotpToken(code, user.mfa_secret);
-      }
+      // Only the enrolled TOTP secret verifies here. No hard-coded
+      // fallback codes exist in any environment.
+      verified = Boolean(user.mfa_secret) && verifyTotpToken(code, user.mfa_secret);
     } else if (recoveryCode) {
       const codeHash = hashRecoveryCode(recoveryCode);
       const [matchingCode] = await query(
@@ -464,25 +513,27 @@ authRouter.post(
         [user.id, codeHash]
       );
       if (matchingCode) {
-        verified = true;
-        usedRecovery = true;
-        await query("UPDATE user_recovery_codes SET used_at = NOW() WHERE id = ?", [matchingCode.id]);
+        // Consume atomically so the same recovery code cannot be replayed
+        // by concurrent requests.
+        const consumed = await query(
+          "UPDATE user_recovery_codes SET used_at = NOW() WHERE id = ? AND used_at IS NULL",
+          [matchingCode.id]
+        );
+        if (consumed.affectedRows === 1) {
+          verified = true;
+          usedRecovery = true;
+        }
       }
     }
 
     if (!verified) {
-      await recordLoginEvent({
-        req,
-        email: user.email,
-        user,
-        status: "mfa_failed",
-        failureReason: "Invalid MFA verification code or recovery code"
-      });
-      return res.status(401).json({ message: "Invalid verification code or recovery code" });
+      return await rejectFailedMfa(req, res, user);
     }
 
+    clearFailedMfa(req, user.email);
+
     // Complete login, create session and dispatch alerts
-    return await completeSuccessfulLogin(user, req, res, { usedRecovery });
+    return await completeSuccessfulLogin(user, req, res, { usedRecovery, mfaOutcome: usedRecovery ? "recovery_code" : "totp" });
   })
 );
 
@@ -500,7 +551,8 @@ async function completeSuccessfulLogin(user, req, res, options = {}) {
     email: user.email,
     user,
     status: "success",
-    usedRecovery: options.usedRecovery
+    usedRecovery: options.usedRecovery,
+    mfaOutcome: options.mfaOutcome || null
   });
 
   // Update user last login

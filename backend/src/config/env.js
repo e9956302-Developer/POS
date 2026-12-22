@@ -1,6 +1,7 @@
 import path from "path";
 import { fileURLToPath } from "url";
 import dotenv from "dotenv";
+import { isTopAdminMfaEnforced, isLocalDevTopAdminMfaOverrideActive } from "../services/topAdminMfaPolicy.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -55,6 +56,8 @@ export const env = {
       : "",
   dbName: process.env.DB_NAME || process.env.MYSQLDATABASE || "mobile_pos",
   dbSsl,
-  enforceTopAdminMfa: process.env.ENFORCE_TOP_ADMIN_MFA === "false"
+  // Top Admin MFA is mandatory by default; legacy ENFORCE_TOP_ADMIN_MFA is ignored.
+  enforceTopAdminMfa: isTopAdminMfaEnforced(),
+  localDevTopAdminMfaOverride: isLocalDevTopAdminMfaOverrideActive()
 };
 

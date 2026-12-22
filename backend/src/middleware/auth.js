@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { isTopAdminMfaEnforced, isScopedTokenAllowedPath } from "../services/topAdminMfaPolicy.js";
 import { env } from "../config/env.js";
 import { query } from "../db/pool.js";
 
@@ -569,25 +570,20 @@ export async function requireAuth(req, _res, next) {
       throw error;
     }
 
-    // 2. Restricted token scopes (e.g. temporary MFA enrollment token)
+    // 2. Restricted token scopes: an MFA enrollment/verification ticket
+    // must never act as a full access token.
     const reqPath = req.originalUrl || req.path || "";
-    if (payload.scope === "mfa_enroll") {
-      const allowedPaths = ["/api/auth/mfa/setup", "/api/auth/mfa/confirm", "/api/auth/me", "/api/auth/logout"];
-      if (!allowedPaths.some((p) => reqPath.includes(p))) {
-        const error = new Error("MFA setup is required before accessing any system features.");
-        error.status = 403;
-        throw error;
-      }
+    if (payload.scope && !isScopedTokenAllowedPath(payload.scope, reqPath)) {
+      const error = new Error("MFA setup is required before accessing any system features.");
+      error.status = 403;
+      throw error;
     }
 
-    // 3. Top Admin MANDATORY MFA Gate (Requirement A.1)
-    const isTestMode =
-      process.env.NODE_ENV === "test" ||
-      process.argv.some((a) => a.includes("test"));
-
-    if (user.role_name === "top_admin" && !user.mfa_enabled && (isTestMode || process.env.ENFORCE_TOP_ADMIN_MFA === "true")) {
-      const allowedPaths = ["/api/auth/mfa/setup", "/api/auth/mfa/confirm", "/api/auth/me", "/api/auth/logout"];
-      if (!allowedPaths.some((p) => reqPath.includes(p))) {
+    // 3. Top Admin MANDATORY MFA Gate: enforced by default in every
+    // environment; legacy ENFORCE_TOP_ADMIN_MFA cannot disable it. Only
+    // the loudly named local-development override can, never in production.
+    if (user.role_name === "top_admin" && !user.mfa_enabled && isTopAdminMfaEnforced()) {
+      if (!isScopedTokenAllowedPath("mfa_enroll", reqPath)) {
         const error = new Error("MFA is mandatory for SaaS Top Admin. You must enroll TOTP authenticator before accessing admin screens.");
         error.status = 403;
         throw error;
