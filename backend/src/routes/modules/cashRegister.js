@@ -15,6 +15,16 @@ async function cashSummary(branchId, date) {
      WHERE branch_id = :branchId
        AND payment_date = :date
        AND COALESCE(status, 'posted') != 'reversed'
+       AND NOT EXISTS (
+         SELECT 1 FROM sale_orders so_void
+         WHERE payments.reference_type = 'sale' AND so_void.id = payments.reference_id
+           AND COALESCE(so_void.is_deleted, 0) = 1
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM purchase_orders po_void
+         WHERE payments.reference_type = 'purchase' AND po_void.id = payments.reference_id
+           AND COALESCE(po_void.is_deleted, 0) = 1
+       )
        AND COALESCE(voucher_kind, 'payment') != 'advance_application'
        AND COALESCE(account, payment_method) = 'cash'`,
     { branchId, date }

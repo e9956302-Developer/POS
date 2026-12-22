@@ -382,6 +382,18 @@ partiesRouter.get(
        WHERE p.party_id = :id
          AND (p.reference_type != 'sale' OR COALESCE(so_ref.is_deleted, 0) = 0)
          AND (p.reference_type != 'purchase' OR COALESCE(po_ref.is_deleted, 0) = 0)
+         AND NOT (
+           EXISTS (SELECT 1 FROM payment_allocations pa_void WHERE pa_void.payment_id = p.id)
+           AND NOT EXISTS (
+             SELECT 1 FROM payment_allocations pa_live
+             LEFT JOIN sale_orders so_live ON pa_live.reference_type = 'sale' AND so_live.id = pa_live.reference_id
+             LEFT JOIN purchase_orders po_live ON pa_live.reference_type = 'purchase' AND po_live.id = pa_live.reference_id
+             WHERE pa_live.payment_id = p.id
+               AND (pa_live.reference_type = 'opening_balance'
+                    OR COALESCE(so_live.is_deleted, 0) = 0 AND pa_live.reference_type = 'sale'
+                    OR COALESCE(po_live.is_deleted, 0) = 0 AND pa_live.reference_type = 'purchase')
+           )
+         )
        ORDER BY p.payment_date ASC, p.id ASC`,
       { id: partyId }
     );
@@ -562,7 +574,7 @@ partiesRouter.delete(
     }
 
     const [sales] = await query(
-      "SELECT COUNT(*) AS count FROM sale_orders WHERE customer_id = :id",
+      "SELECT COUNT(*) AS count FROM sale_orders WHERE customer_id = :id AND COALESCE(is_deleted, 0) = 0",
       { id: partyId }
     );
     if (sales && sales.count > 0) {
@@ -570,7 +582,7 @@ partiesRouter.delete(
     }
 
     const [purchases] = await query(
-      "SELECT COUNT(*) AS count FROM purchase_orders WHERE vendor_id = :id",
+      "SELECT COUNT(*) AS count FROM purchase_orders WHERE vendor_id = :id AND COALESCE(is_deleted, 0) = 0",
       { id: partyId }
     );
     if (purchases && purchases.count > 0) {
@@ -578,7 +590,7 @@ partiesRouter.delete(
     }
 
     const [payments] = await query(
-      "SELECT COUNT(*) AS count FROM payments WHERE party_id = :id",
+      "SELECT COUNT(*) AS count FROM payments WHERE party_id = :id AND COALESCE(status, 'posted') != 'reversed'",
       { id: partyId }
     );
     if (payments && payments.count > 0) {
@@ -586,7 +598,7 @@ partiesRouter.delete(
     }
 
     const [receivables] = await query(
-      "SELECT COUNT(*) AS count FROM receivables WHERE party_id = :id",
+      "SELECT COUNT(*) AS count FROM receivables r JOIN sale_orders so ON so.id = r.sale_order_id WHERE r.party_id = :id AND COALESCE(so.is_deleted, 0) = 0",
       { id: partyId }
     );
     if (receivables && receivables.count > 0) {
@@ -594,7 +606,7 @@ partiesRouter.delete(
     }
 
     const [payables] = await query(
-      "SELECT COUNT(*) AS count FROM payables WHERE party_id = :id",
+      "SELECT COUNT(*) AS count FROM payables pbl JOIN purchase_orders po ON po.id = pbl.purchase_order_id WHERE pbl.party_id = :id AND COALESCE(po.is_deleted, 0) = 0",
       { id: partyId }
     );
     if (payables && payables.count > 0) {

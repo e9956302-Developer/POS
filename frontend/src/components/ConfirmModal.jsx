@@ -10,7 +10,8 @@ export function ConfirmModal({
   isDanger = true,
   onConfirm,
   onCancel,
-  confirmDisabled = false
+  confirmDisabled = false,
+  children
 }) {
   const { isUrdu, isRtl } = useLanguage();
   const confirmBtnRef = useRef(null);
@@ -121,6 +122,7 @@ export function ConfirmModal({
           }}
         >
           {message}
+          {children}
         </div>
 
         <div

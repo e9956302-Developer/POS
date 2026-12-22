@@ -3,6 +3,7 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import { query } from "../../db/pool.js";
 import { assertBranchAccess, businessScopeCondition, businessScopeParams, dateValue, isBusinessAdmin } from "../../middleware/auth.js";
 import { badRequest } from "../../utils/http.js";
+import { countedCondition } from "../../services/voidEffects.js";
 import {
   round2,
   largestRemainderAllocate,
@@ -164,6 +165,7 @@ reportsRouter.get(
        JOIN sale_orders so ON so.id = r.sale_order_id
        LEFT JOIN parties p ON p.id = r.party_id
        WHERE r.balance_amount > 0
+         AND ${countedCondition("so")}
          AND ${businessScopeCondition(req.user, "b")}
        ORDER BY r.due_date IS NULL, r.due_date, r.created_at DESC`,
       scopeParams
@@ -208,6 +210,7 @@ reportsRouter.get(
        JOIN purchase_orders po ON po.id = pbl.purchase_order_id
        LEFT JOIN parties p ON p.id = pbl.party_id
        WHERE pbl.balance_amount > 0
+         AND ${countedCondition("po")}
          AND ${businessScopeCondition(req.user, "b")}
        ORDER BY pbl.due_date IS NULL, pbl.due_date, pbl.created_at DESC`,
       scopeParams

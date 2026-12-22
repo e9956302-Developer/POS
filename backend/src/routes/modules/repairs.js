@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest } from "../../utils/http.js";
-import { query } from "../../db/pool.js";
+import { query, withTransaction } from "../../db/pool.js";
+import { createAuditLog } from "../../services/audit.js";
+import { requireVoidReason } from "../../services/voidEffects.js";
 import {
   assertBranchAccess,
   businessScopeCondition,
@@ -228,6 +230,7 @@ repairsRouter.delete(
   "/:id",
   requirePermission("repairs", "delete"),
   asyncHandler(async (req, res) => {
+    const reason = requireVoidReason(req.body, "cancelling this repair ticket");
     const [existing] = await query(
       `SELECT rt.*
        FROM repair_tickets rt
@@ -241,8 +244,25 @@ repairsRouter.delete(
       err.status = 404;
       throw err;
     }
+    if (existing.status === "cancelled") {
+      throw badRequest("Repair ticket is already cancelled");
+    }
+    if (existing.status === "delivered" && Number(existing.advance_paid || 0) > 0) {
+      throw badRequest(
+        `Cannot cancel delivered repair ticket ${existing.ticket_number}: Rs. ${Number(existing.advance_paid).toLocaleString("en-PK")} was already paid. Refund/reverse that payment first, then cancel.`
+      );
+    }
 
-    await query(`UPDATE repair_tickets SET status = 'cancelled' WHERE id = :id`, { id: req.params.id });
+    await withTransaction(async (connection) => {
+      await connection.execute(`UPDATE repair_tickets SET status = 'cancelled' WHERE id = ?`, [existing.id]);
+      await createAuditLog(connection, {
+        userId: req.user.id,
+        actionType: "delete",
+        entityType: "repair_ticket",
+        entityId: existing.id,
+        details: { ticketNumber: existing.ticket_number, previousStatus: existing.status, actualCost: existing.actual_cost, advancePaid: existing.advance_paid, reason }
+      });
+    });
     res.json({ message: "Repair ticket cancelled" });
   })
 );

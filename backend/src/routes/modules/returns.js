@@ -133,6 +133,9 @@ returnsRouter.post(
         if (!saleOrders.length) {
           throw badRequest("Sale order not found for this business");
         }
+        if (saleOrders[0].is_deleted) {
+          throw badRequest(`Cannot create a return against voided sale ${saleOrders[0].invoice_number || `#${saleOrders[0].id}`}. The sale was voided; stock and money were already reversed.`);
+        }
         resolvedPartyId = resolvedPartyId || saleOrders[0].customer_id;
       } else if (returnType === "vendor_return") {
         const [purchaseOrders] = await connection.execute(
@@ -145,6 +148,9 @@ returnsRouter.post(
 
         if (!purchaseOrders.length) {
           throw badRequest("Purchase order not found for this business");
+        }
+        if (purchaseOrders[0].is_deleted) {
+          throw badRequest(`Cannot create a return against voided purchase ${purchaseOrders[0].invoice_number || `#${purchaseOrders[0].id}`}. The purchase was voided; stock and money were already reversed.`);
         }
         resolvedPartyId = resolvedPartyId || purchaseOrders[0].vendor_id;
       } else {

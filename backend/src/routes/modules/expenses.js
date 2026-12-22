@@ -3,6 +3,7 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest } from "../../utils/http.js";
 import { query, withTransaction } from "../../db/pool.js";
 import { createAuditLog } from "../../services/audit.js";
+import { requireVoidReason } from "../../services/voidEffects.js";
 import {
   assertBranchAccess,
   businessScopeCondition,
@@ -190,7 +191,7 @@ expensesRouter.delete(
   "/:id",
   requirePermission("expenses", "delete"),
   asyncHandler(async (req, res) => {
-    const { reason = "Expense record deleted by staff" } = req.body || {};
+    const reason = requireVoidReason(req.body, "voiding this expense");
     const [expense] = await query(
       `SELECT e.*, b.business_id
        FROM expenses e

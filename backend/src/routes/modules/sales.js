@@ -5,6 +5,7 @@ import { withTransaction, query } from "../../db/pool.js";
 import { assertBranchAccess, businessScopeCondition, businessScopeParams, requirePermission } from "../../middleware/auth.js";
 import { buildInvoiceNumber } from "../../utils/invoice.js";
 import { createAuditLog } from "../../services/audit.js";
+import { requireVoidReason, assertNoAllocatedVoucherPayments, assertNoReturns, reverseInitialBillPayment } from "../../services/voidEffects.js";
 
 export const salesRouter = Router();
 
@@ -1058,7 +1059,7 @@ salesRouter.delete(
   "/:id",
   requirePermission("sales", "delete"),
   asyncHandler(async (req, res) => {
-    const { reason = "Transaction voided by staff" } = req.body || {};
+    const reason = requireVoidReason(req.body, "voiding this sale");
     const [sale] = await query(
       `SELECT so.*, b.business_id
        FROM sale_orders so
@@ -1076,6 +1077,10 @@ salesRouter.delete(
     }
 
     await withTransaction(async (connection) => {
+      const billLabel = `sale ${sale.invoice_number || `#${sale.id}`}`;
+      await assertNoAllocatedVoucherPayments(connection, { referenceType: "sale", referenceId: sale.id, billLabel });
+      await assertNoReturns(connection, { referenceType: "sale_order", referenceId: sale.id, billLabel });
+
       await connection.execute(
         `UPDATE sale_orders
          SET is_deleted = 1, deleted_at = NOW(), deleted_by = ?, deletion_reason = ?
@@ -1083,16 +1088,29 @@ salesRouter.delete(
         [req.user.id, reason, sale.id]
       );
 
+      const reversedInitial = await reverseInitialBillPayment(connection, {
+        referenceType: "sale", referenceId: sale.id, userId: req.user.id, reason
+      });
+
       const [items] = await connection.execute(
-        `SELECT mobile_unit_id FROM sale_order_items WHERE sale_order_id = ? AND mobile_unit_id IS NOT NULL`,
+        `SELECT soi.mobile_unit_id, soi.unit_price, mu.model_id
+         FROM sale_order_items soi
+         JOIN mobile_units mu ON mu.id = soi.mobile_unit_id
+         WHERE soi.sale_order_id = ? AND soi.mobile_unit_id IS NOT NULL`,
         [sale.id]
       );
       for (const item of items) {
         await connection.execute(
           `UPDATE mobile_units
-           SET current_status = 'in_stock', sale_order_id = NULL
+           SET current_status = 'in_stock', sale_order_id = NULL, sale_price = NULL
            WHERE id = ?`,
           [item.mobile_unit_id]
+        );
+        await connection.execute(
+          `INSERT INTO stock_movements
+           (business_id, branch_id, mobile_unit_id, model_id, movement_type, reference_type, reference_id, quantity, unit_price, created_by)
+           VALUES (?, ?, ?, ?, 'sale_void_in', 'sale_order', ?, 1, ?, ?)`,
+          [sale.business_id, sale.branch_id, item.mobile_unit_id, item.model_id, sale.id, item.unit_price, req.user.id]
         );
       }
 
@@ -1116,7 +1134,7 @@ salesRouter.delete(
         actionType: "delete",
         entityType: "sale_order",
         entityId: sale.id,
-        details: { invoiceNumber: sale.invoice_number, totalAmount: sale.total_amount, reason }
+        details: { invoiceNumber: sale.invoice_number, totalAmount: sale.total_amount, paidAmount: sale.paid_amount, reversedInitialPayment: reversedInitial.total, reason }
       });
     });
 
