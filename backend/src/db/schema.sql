@@ -448,6 +448,13 @@ CREATE TABLE IF NOT EXISTS payments (
   amount DECIMAL(12,2) NOT NULL,
   applied_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
   advance_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  status VARCHAR(20) NOT NULL DEFAULT 'posted',
+  voucher_kind VARCHAR(30) NOT NULL DEFAULT 'payment',
+  advance_applied_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  reversal_of_id INT NULL,
+  reversed_by INT NULL,
+  reversed_at TIMESTAMP NULL,
+  reversal_reason TEXT NULL,
   payment_date DATE NOT NULL,
   idempotency_key VARCHAR(120) NULL,
   notes TEXT NULL,
@@ -466,8 +473,29 @@ CREATE TABLE IF NOT EXISTS payment_allocations (
   reference_id INT NULL,
   reference_number VARCHAR(100) NULL,
   applied_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  balance_before DECIMAL(12,2) NULL,
+  balance_after DECIMAL(12,2) NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS bill_disputes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  business_id INT NOT NULL,
+  branch_id INT NULL,
+  party_id INT NOT NULL,
+  reference_type VARCHAR(50) NOT NULL,
+  reference_id INT NULL,
+  reference_number VARCHAR(100) NULL,
+  reason TEXT NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'active',
+  created_by INT NOT NULL,
+  cleared_by INT NULL,
+  cleared_reason TEXT NULL,
+  cleared_at TIMESTAMP NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_bill_disputes_ref (reference_type, reference_id, status),
+  INDEX idx_bill_disputes_party (party_id, status)
 );
 
 CREATE TABLE IF NOT EXISTS cash_register_sessions (

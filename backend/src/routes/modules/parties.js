@@ -372,6 +372,7 @@ partiesRouter.get(
     const payments = await query(
       `SELECT p.id, p.payment_number, p.reference_type, p.reference_id, p.direction,
               p.amount, p.applied_amount, p.advance_amount,
+              p.status, p.voucher_kind, p.reversed_at, p.reversal_reason,
               p.payment_date, p.payment_method, p.account, p.notes, p.created_at,
               u.full_name AS created_by_name
        FROM payments p
@@ -410,7 +411,14 @@ partiesRouter.get(
         type: isReceived ? "payment_received" : "payment_made",
         direction: pay.direction,
         referenceNumber: pay.payment_number || `PAY-${pay.id}`,
-        description: isReceived ? "Payment Received" : "Payment Made",
+        description:
+          pay.voucher_kind === "advance_application"
+            ? "Advance Applied"
+            : isReceived
+            ? "Payment Received"
+            : "Payment Made",
+        status: pay.status || "posted",
+        voucherKind: pay.voucher_kind || "payment",
         account: pay.account || pay.payment_method || "Cash",
         paymentMethod: pay.payment_method || "cash",
         notes: pay.notes || "",
@@ -418,8 +426,8 @@ partiesRouter.get(
         amount: fullAmount,
         appliedAmount: Number(pay.applied_amount || fullAmount),
         advanceAmount: Number(pay.advance_amount || 0),
-        debit: !isReceived ? fullAmount : 0,
-        credit: isReceived ? fullAmount : 0,
+        debit: pay.voucher_kind === "advance_application" ? 0 : !isReceived ? fullAmount : 0,
+        credit: pay.voucher_kind === "advance_application" ? 0 : isReceived ? fullAmount : 0,
         allocations: payAllocations.map((a) => ({
           id: a.id,
           referenceType: a.reference_type,
@@ -428,6 +436,36 @@ partiesRouter.get(
           appliedAmount: Number(a.applied_amount || 0)
         }))
       });
+
+      if ((pay.status || "posted") === "reversed" && pay.voucher_kind !== "advance_application") {
+        const revDateStr = dateValue(pay.reversed_at) || payDateStr;
+        entries.push({
+          id: `payment-reversal-${pay.id}`,
+          sortRank: 3,
+          numId: pay.id,
+          paymentId: pay.id,
+          paymentNumber: pay.payment_number || null,
+          referenceType: pay.reference_type,
+          date: revDateStr,
+          rawDate: new Date(pay.reversed_at || payDateStr).getTime(),
+          type: "payment_reversal",
+          direction: isReceived ? "out" : "in",
+          referenceNumber: pay.payment_number || `PAY-${pay.id}`,
+          description: `Payment Reversed${pay.reversal_reason ? ` — ${pay.reversal_reason}` : ""}`,
+          account: pay.account || pay.payment_method || "Cash",
+          paymentMethod: pay.payment_method || "cash",
+          notes: pay.reversal_reason || "",
+          createdByName: pay.created_by_name || "System",
+          amount: fullAmount,
+          appliedAmount: 0,
+          advanceAmount: 0,
+          status: "reversed",
+          voucherKind: pay.voucher_kind || "payment",
+          debit: isReceived ? fullAmount : 0,
+          credit: !isReceived ? fullAmount : 0,
+          allocations: []
+        });
+      }
     }
 
     // Sort entries chronologically: date ASC, then opening balance -> sales/purchases -> payments, then id

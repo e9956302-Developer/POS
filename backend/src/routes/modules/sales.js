@@ -106,7 +106,7 @@ salesRouter.get(
        FROM payment_allocations pa
        JOIN payments p ON p.id = pa.payment_id
        LEFT JOIN users u ON u.id = p.created_by
-       WHERE pa.reference_type = 'sale' AND pa.reference_id = :id
+       WHERE pa.reference_type = 'sale' AND pa.reference_id = :id AND COALESCE(p.status, 'posted') != 'reversed'
        ORDER BY p.payment_date ASC, pa.id ASC`,
       { id: sale.id }
     );

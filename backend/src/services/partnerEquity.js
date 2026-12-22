@@ -96,6 +96,8 @@ export async function getAccountBalance(businessId, branchId, account = "cash", 
      FROM payments p
      JOIN branches b ON b.id = p.branch_id
      WHERE b.business_id = ?
+       AND COALESCE(p.status, 'posted') != 'reversed'
+       AND COALESCE(p.voucher_kind, 'payment') != 'advance_application'
        AND COALESCE(p.account, p.payment_method, 'cash') = ?
        ${branchFilter}`,
     pmtParams

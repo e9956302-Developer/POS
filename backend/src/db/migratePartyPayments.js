@@ -100,6 +100,60 @@ export async function migratePartyPayments() {
     }
   }
 
+  // 4. Client payment allocation completion (22 Dec 2026): reversal retained
+  // for audit, advance application vouchers, allocation balance snapshots,
+  // and disputed/hold bills. All additive; historical payments untouched.
+  if (await tableExists("payments")) {
+    const paymentColumns = [
+      ["status", "ALTER TABLE payments ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'posted' AFTER advance_amount"],
+      ["voucher_kind", "ALTER TABLE payments ADD COLUMN voucher_kind VARCHAR(30) NOT NULL DEFAULT 'payment' AFTER status"],
+      ["advance_applied_amount", "ALTER TABLE payments ADD COLUMN advance_applied_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER voucher_kind"],
+      ["reversal_of_id", "ALTER TABLE payments ADD COLUMN reversal_of_id INT NULL AFTER advance_applied_amount"],
+      ["reversed_by", "ALTER TABLE payments ADD COLUMN reversed_by INT NULL AFTER reversal_of_id"],
+      ["reversed_at", "ALTER TABLE payments ADD COLUMN reversed_at TIMESTAMP NULL AFTER reversed_by"],
+      ["reversal_reason", "ALTER TABLE payments ADD COLUMN reversal_reason TEXT NULL AFTER reversed_at"]
+    ];
+    for (const [column, sql] of paymentColumns) {
+      if (!(await columnExists("payments", column))) {
+        await query(sql);
+        console.log(`✔ Added ${column} to payments`);
+      }
+    }
+  }
+
+  if (await tableExists("payment_allocations")) {
+    if (!(await columnExists("payment_allocations", "balance_before"))) {
+      await query("ALTER TABLE payment_allocations ADD COLUMN balance_before DECIMAL(12,2) NULL AFTER applied_amount");
+      console.log("✔ Added balance_before to payment_allocations");
+    }
+    if (!(await columnExists("payment_allocations", "balance_after"))) {
+      await query("ALTER TABLE payment_allocations ADD COLUMN balance_after DECIMAL(12,2) NULL AFTER balance_before");
+      console.log("✔ Added balance_after to payment_allocations");
+    }
+  }
+
+  await query(`
+    CREATE TABLE IF NOT EXISTS bill_disputes (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      business_id INT NOT NULL,
+      branch_id INT NULL,
+      party_id INT NOT NULL,
+      reference_type VARCHAR(50) NOT NULL,
+      reference_id INT NULL,
+      reference_number VARCHAR(100) NULL,
+      reason TEXT NOT NULL,
+      status VARCHAR(20) NOT NULL DEFAULT 'active',
+      created_by INT NOT NULL,
+      cleared_by INT NULL,
+      cleared_reason TEXT NULL,
+      cleared_at TIMESTAMP NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_bill_disputes_ref (reference_type, reference_id, status),
+      INDEX idx_bill_disputes_party (party_id, status)
+    )
+  `);
+  console.log("✔ Ensured bill_disputes table exists");
+
   console.log("=== Party Payments Migration Complete ===");
 }
 

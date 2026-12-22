@@ -242,7 +242,8 @@ test("FIFO payment allocation: customer payments oldest-first and partial split"
       paymentDate: "2026-11-06",
       allocations: [
         { referenceType: "sale", referenceId: sale2Id, amount: 50 }
-      ]
+      ],
+      confirmAdvance: true
     })
   });
   assert.equal(pmt2Res.status, 201);

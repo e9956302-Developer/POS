@@ -14,6 +14,8 @@ async function cashSummary(branchId, date) {
      FROM payments
      WHERE branch_id = :branchId
        AND payment_date = :date
+       AND COALESCE(status, 'posted') != 'reversed'
+       AND COALESCE(voucher_kind, 'payment') != 'advance_application'
        AND COALESCE(account, payment_method) = 'cash'`,
     { branchId, date }
   );

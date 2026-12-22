@@ -147,6 +147,13 @@ export const api = {
   updateSale: (id, payload) => request(`/sales/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   deleteSale: (id, reason) => request(`/sales/${id}`, { method: "DELETE", body: JSON.stringify({ reason }) }),
   createPayment: (payload) => request("/payments", { method: "POST", body: JSON.stringify(payload) }),
+  payments: (query = "") => request(`/payments${query}`),
+  reversePayment: (id, reason) =>
+    request(`/payments/${id}/reverse`, { method: "POST", body: JSON.stringify({ reason }) }),
+  applyAdvance: (payload) => request("/payments/apply-advance", { method: "POST", body: JSON.stringify(payload) }),
+  markBillDisputed: (payload) => request("/payments/disputes", { method: "POST", body: JSON.stringify(payload) }),
+  clearBillDispute: (id, reason) =>
+    request(`/payments/disputes/${id}/clear`, { method: "POST", body: JSON.stringify({ reason }) }),
   getPayment: (id) => request(`/payments/${id}`),
   deletePayment: (id, reason) =>
     request(`/payments/${id}`, {
