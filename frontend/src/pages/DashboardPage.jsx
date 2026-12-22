@@ -360,11 +360,11 @@ export function DashboardPage({ context, onNavigate }) {
               <button
                 type="button"
                 className="secondary-btn btn-sm"
-                onClick={() => onNavigate && onNavigate("reports_profit")}
-                style={{ display: "flex", alignItems: "center", gap: "4px", cursor: "pointer" }}
-                title="Open comprehensive Profit Report in Reports section"
+                onClick={() => onNavigate && onNavigate("reports_pnl")}
+                style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}
+                title="Open Profit & Loss in Reports section"
               >
-                <span><Coins size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> Open Full Profit Report →
+                <Coins size={18} strokeWidth={1.5} aria-hidden="true" /> Open Profit & Loss →
               </button>
             </div>
           }
