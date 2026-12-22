@@ -5,6 +5,7 @@ import { withTransaction, query } from "../../db/pool.js";
 import { assertBranchAccess, businessScopeCondition, businessScopeParams, requirePermission } from "../../middleware/auth.js";
 import { buildInvoiceNumber } from "../../utils/invoice.js";
 import { createAuditLog } from "../../services/audit.js";
+import { requireVoidReason, assertNoAllocatedVoucherPayments, assertNoReturns, reverseInitialBillPayment } from "../../services/voidEffects.js";
 
 export const purchasesRouter = Router();
 
@@ -824,7 +825,7 @@ purchasesRouter.delete(
   "/:id",
   requirePermission("purchases", "delete"),
   asyncHandler(async (req, res) => {
-    const { reason = "Purchase order cancelled by staff" } = req.body || {};
+    const reason = requireVoidReason(req.body, "voiding this purchase");
     const [purchase] = await query(
       `SELECT po.*, b.business_id
        FROM purchase_orders po
@@ -842,6 +843,10 @@ purchasesRouter.delete(
     }
 
     await withTransaction(async (connection) => {
+      const billLabel = `purchase ${purchase.invoice_number || `#${purchase.id}`}`;
+      await assertNoAllocatedVoucherPayments(connection, { referenceType: "purchase", referenceId: purchase.id, billLabel });
+      await assertNoReturns(connection, { referenceType: "purchase_order", referenceId: purchase.id, billLabel });
+
       // Check if any IMEI in this purchase has been sold
       const [soldUnits] = await connection.execute(
         `SELECT imei FROM mobile_units WHERE purchase_order_id = ? AND current_status = 'sold'`,
@@ -860,12 +865,32 @@ purchasesRouter.delete(
         [req.user.id, reason, purchase.id]
       );
 
+      const reversedInitial = await reverseInitialBillPayment(connection, {
+        referenceType: "purchase", referenceId: purchase.id, userId: req.user.id, reason
+      });
+
+      // Remove payable for this voided purchase (mirror of sale void receivables)
+      await connection.execute(`DELETE FROM payables WHERE purchase_order_id = ?`, [purchase.id]);
+
+      const [voidUnits] = await connection.execute(
+        `SELECT id, model_id, cost_price FROM mobile_units
+         WHERE purchase_order_id = ? AND current_status = 'in_stock'`,
+        [purchase.id]
+      );
       await connection.execute(
         `UPDATE mobile_units
          SET current_status = 'cancelled'
          WHERE purchase_order_id = ? AND current_status = 'in_stock'`,
         [purchase.id]
       );
+      for (const unit of voidUnits) {
+        await connection.execute(
+          `INSERT INTO stock_movements
+           (business_id, branch_id, mobile_unit_id, model_id, movement_type, reference_type, reference_id, quantity, unit_cost, created_by)
+           VALUES (?, ?, ?, ?, 'purchase_void_out', 'purchase_order', ?, -1, ?, ?)`,
+          [purchase.business_id, purchase.branch_id, unit.id, unit.model_id, purchase.id, unit.cost_price, req.user.id]
+        );
+      }
 
       // Revert product stock for non-serialized items
       const [prodItems] = await connection.execute(
@@ -884,7 +909,7 @@ purchasesRouter.delete(
         actionType: "delete",
         entityType: "purchase_order",
         entityId: purchase.id,
-        details: { invoiceNumber: purchase.invoice_number, totalAmount: purchase.total_amount, reason }
+        details: { invoiceNumber: purchase.invoice_number, totalAmount: purchase.total_amount, paidAmount: purchase.paid_amount, reversedInitialPayment: reversedInitial.total, reason }
       });
     });
 

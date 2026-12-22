@@ -29,6 +29,7 @@ export function RepairsPage({ context }) {
   const [receiptTicket, setReceiptTicket] = useState(null);
   const [lastSavedTicket, setLastSavedTicket] = useState(null);
   const [ticketToCancel, setTicketToCancel] = useState(null);
+  const [cancelReason, setCancelReason] = useState("");
 
   const defaultBranchId = context?.session?.branch_id || context?.session?.branchId || "";
   const shopName = context?.companyName || context?.session?.business_name || context?.session?.businessName || "DigitalMarkaz360";
@@ -182,12 +183,18 @@ export function RepairsPage({ context }) {
 
   async function confirmCancelTicket() {
     if (!ticketToCancel) return;
+    if (!cancelReason.trim()) {
+      setError("Please provide a reason for cancelling this repair ticket.");
+      return;
+    }
     const ticket = ticketToCancel;
+    const reason = cancelReason.trim();
     setTicketToCancel(null);
+    setCancelReason("");
     setError("");
     setMessage("");
     try {
-      await api.cancelRepair(ticket.id);
+      await api.cancelRepair(ticket.id, reason);
       setMessage(`Ticket #${ticket.ticket_number} cancelled.`);
       loadTickets();
     } catch (err) {
@@ -591,11 +598,22 @@ export function RepairsPage({ context }) {
         isOpen={Boolean(ticketToCancel)}
         title={t("repairs.cancel_ticket", "Cancel Repair Ticket")}
         message={`Are you sure you want to cancel repair ticket #${ticketToCancel?.ticket_number}? This will remove the ticket from the active repair queue.`}
-        confirmLabel={t("common.confirm", "Cancel Ticket")}
+        confirmText={t("common.confirm", "Cancel Ticket")}
         onConfirm={confirmCancelTicket}
-        onCancel={() => setTicketToCancel(null)}
-        variant="danger"
-      />
+        onCancel={() => { setTicketToCancel(null); setCancelReason(""); }}
+        confirmDisabled={!cancelReason.trim()}
+      >
+        <label style={{ display: "block", marginTop: "1rem" }}>
+          Reason (required)
+          <input
+            type="text"
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            placeholder="Why is this ticket being cancelled?"
+            style={{ display: "block", width: "100%", marginTop: "0.35rem" }}
+          />
+        </label>
+      </ConfirmModal>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import { query } from "../../db/pool.js";
 import { todayString, badRequest } from "../../utils/http.js";
 import { assertBranchAccess, businessScopeCondition, businessScopeParams, isBusinessAdmin } from "../../middleware/auth.js";
+import { countedCondition } from "../../services/voidEffects.js";
 
 export const dashboardRouter = Router();
 
@@ -46,7 +47,7 @@ dashboardRouter.get(
          FROM sale_orders so
          JOIN branches b ON b.id = so.branch_id
          WHERE so.sale_date >= :dateFrom AND so.sale_date <= :dateTo
-           AND COALESCE(so.is_deleted, 0) = 0
+           AND ${countedCondition("so")}
            AND ${businessScopeCondition(req.user, "b")}${branchFilter}`,
         params
       )
@@ -108,15 +109,17 @@ dashboardRouter.get(
          JOIN sale_orders so ON so.id = r.sale_order_id
          JOIN branches b ON b.id = r.branch_id
          WHERE r.balance_amount > 0
-           AND COALESCE(so.is_deleted, 0) = 0
+           AND ${countedCondition("so")}
            AND ${businessScopeCondition(req.user, "b")}${branchFilter}`,
         params
       ),
       query(
-        `SELECT COALESCE(SUM(balance_amount), 0) AS pendingPayables
+        `SELECT COALESCE(SUM(p.balance_amount), 0) AS pendingPayables
          FROM payables p
+         JOIN purchase_orders po ON po.id = p.purchase_order_id
          JOIN branches b ON b.id = p.branch_id
          WHERE p.balance_amount > 0
+           AND ${countedCondition("po")}
            AND ${businessScopeCondition(req.user, "b")}${branchFilter}`,
         params
       ),

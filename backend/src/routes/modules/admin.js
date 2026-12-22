@@ -4,6 +4,7 @@ import { query, withTransaction } from "../../db/pool.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest, isValidEmail } from "../../utils/http.js";
 import { createAuditLog } from "../../services/audit.js";
+import { restoreInitialBillPayment } from "../../services/voidEffects.js";
 import { getLoginLogs, getLoginLogsSummary } from "../../services/loginLogger.js";
 import { DEFAULT_ROLE_PERMISSIONS, isPackagePageAllowed, resolveUserPermissions, fetchUserSubscription, isBusinessAdmin } from "../../middleware/auth.js";
 import { notifyCompanyAdminsOfPackageChange } from "../../services/subscriptionNotifier.js";
@@ -3761,6 +3762,99 @@ adminRouter.delete(
   })
 );
 
+// Void-effects reconciliation (read-only): historical leaks from voids made
+// before the void fix. Report only — repair requires owner approval, no
+// silent balance rewriting.
+adminRouter.get(
+  "/void-reconciliation",
+  requireRole("top_admin"),
+  asyncHandler(async (req, res) => {
+    const businessId = req.query.businessId ? Number(req.query.businessId) : null;
+    const bizSale = businessId ? " AND b.business_id = ?" : "";
+    const bizParams = businessId ? [businessId] : [];
+
+    const voidedSalesWithLiveInitialPayment = await query(
+      `SELECT so.id, so.invoice_number, so.total_amount, so.paid_amount, p.id AS payment_id, p.amount AS payment_amount, p.payment_date
+       FROM sale_orders so
+       JOIN branches b ON b.id = so.branch_id
+       JOIN payments p ON p.reference_type = 'sale' AND p.reference_id = so.id
+         AND COALESCE(p.status, 'posted') != 'reversed'
+       WHERE so.is_deleted = 1${bizSale}
+       ORDER BY so.id`,
+      bizParams
+    );
+    const voidedPurchasesWithLiveInitialPayment = await query(
+      `SELECT po.id, po.invoice_number, po.total_amount, po.paid_amount, p.id AS payment_id, p.amount AS payment_amount, p.payment_date
+       FROM purchase_orders po
+       JOIN branches b ON b.id = po.branch_id
+       JOIN payments p ON p.reference_type = 'purchase' AND p.reference_id = po.id
+         AND COALESCE(p.status, 'posted') != 'reversed'
+       WHERE po.is_deleted = 1${bizSale}
+       ORDER BY po.id`,
+      bizParams
+    );
+    const payablesOnVoidedPurchases = await query(
+      `SELECT pbl.id, pbl.purchase_order_id, po.invoice_number, pbl.balance_amount, pbl.party_id
+       FROM payables pbl
+       JOIN purchase_orders po ON po.id = pbl.purchase_order_id
+       JOIN branches b ON b.id = pbl.branch_id
+       WHERE po.is_deleted = 1 AND pbl.balance_amount > 0${bizSale}
+       ORDER BY pbl.id`,
+      bizParams
+    );
+    const receivablesOnVoidedSales = await query(
+      `SELECT r.id, r.sale_order_id, so.invoice_number, r.balance_amount, r.party_id
+       FROM receivables r
+       JOIN sale_orders so ON so.id = r.sale_order_id
+       JOIN branches b ON b.id = r.branch_id
+       WHERE so.is_deleted = 1 AND r.balance_amount > 0${bizSale}
+       ORDER BY r.id`,
+      bizParams
+    );
+    const allocationsToVoidedBills = await query(
+      `SELECT pa.id AS allocation_id, pa.payment_id, p.payment_number, pa.reference_type, pa.reference_id, pa.applied_amount, p.party_id
+       FROM payment_allocations pa
+       JOIN payments p ON p.id = pa.payment_id AND COALESCE(p.status, 'posted') != 'reversed'
+       LEFT JOIN sale_orders so ON pa.reference_type = 'sale' AND so.id = pa.reference_id
+       LEFT JOIN purchase_orders po ON pa.reference_type = 'purchase' AND po.id = pa.reference_id
+       JOIN branches b ON b.id = p.branch_id
+       WHERE (COALESCE(so.is_deleted, 0) = 1 OR COALESCE(po.is_deleted, 0) = 1)${bizSale}
+       ORDER BY pa.id`,
+      bizParams
+    );
+    const returnsOnVoidedBills = await query(
+      `SELECT r.id, r.return_number, r.reference_type, r.reference_id, r.total_refund_amount
+       FROM order_returns r
+       JOIN branches b ON b.id = r.branch_id
+       LEFT JOIN sale_orders so ON r.reference_type = 'sale_order' AND so.id = r.reference_id
+       LEFT JOIN purchase_orders po ON r.reference_type = 'purchase_order' AND po.id = r.reference_id
+       WHERE (COALESCE(so.is_deleted, 0) = 1 OR COALESCE(po.is_deleted, 0) = 1)${bizSale}
+       ORDER BY r.id`,
+      bizParams
+    );
+
+    const sum = (rows, key) => rows.reduce((t, r) => t + Number(r[key] || 0), 0);
+    res.json({
+      generatedAt: new Date().toISOString(),
+      note: "Read-only reconciliation. No balances were changed. Repair requires owner approval.",
+      summary: {
+        voidedSalesWithLiveInitialPayment: { count: voidedSalesWithLiveInitialPayment.length, amount: sum(voidedSalesWithLiveInitialPayment, "payment_amount") },
+        voidedPurchasesWithLiveInitialPayment: { count: voidedPurchasesWithLiveInitialPayment.length, amount: sum(voidedPurchasesWithLiveInitialPayment, "payment_amount") },
+        payablesOnVoidedPurchases: { count: payablesOnVoidedPurchases.length, amount: sum(payablesOnVoidedPurchases, "balance_amount") },
+        receivablesOnVoidedSales: { count: receivablesOnVoidedSales.length, amount: sum(receivablesOnVoidedSales, "balance_amount") },
+        allocationsToVoidedBills: { count: allocationsToVoidedBills.length, amount: sum(allocationsToVoidedBills, "applied_amount") },
+        returnsOnVoidedBills: { count: returnsOnVoidedBills.length, amount: sum(returnsOnVoidedBills, "total_refund_amount") }
+      },
+      voidedSalesWithLiveInitialPayment,
+      voidedPurchasesWithLiveInitialPayment,
+      payablesOnVoidedPurchases,
+      receivablesOnVoidedSales,
+      allocationsToVoidedBills,
+      returnsOnVoidedBills
+    });
+  })
+);
+
 // ==========================================
 // 11. DELETED TRANSACTIONS AUDIT & RESTORATION
 // ==========================================
@@ -4119,13 +4213,69 @@ adminRouter.post(
           }
         }
 
-        // Restore mobile units back to sold under this sale_order
+        // Accessory stock must be available before re-deducting
+        const [prodItems] = await connection.execute(
+          `SELECT soi.product_id, soi.quantity, p.name AS product_name
+           FROM sale_order_items soi
+           LEFT JOIN products p ON p.id = soi.product_id
+           WHERE soi.sale_order_id = ? AND soi.product_id IS NOT NULL`,
+          [sale.id]
+        );
+        for (const pItem of prodItems) {
+          const [stockRows] = await connection.execute(
+            `SELECT quantity FROM product_stocks WHERE branch_id = ? AND product_id = ? FOR UPDATE`,
+            [sale.branch_id, pItem.product_id]
+          );
+          const available = Number(stockRows[0]?.quantity || 0);
+          if (available < Number(pItem.quantity)) {
+            throw badRequest(
+              `Cannot restore sale: ${pItem.product_name || `product #${pItem.product_id}`} stock is ${available}, sale needs ${pItem.quantity}.`
+            );
+          }
+        }
+
+        // Restore mobile units back to sold under this sale_order, with sale_price
+        const [pricedItems] = await connection.execute(
+          `SELECT mobile_unit_id, unit_price FROM sale_order_items
+           WHERE sale_order_id = ? AND mobile_unit_id IS NOT NULL`,
+          [sale.id]
+        );
+        const priceByUnit = new Map(pricedItems.map((r) => [Number(r.mobile_unit_id), r.unit_price]));
         for (const it of items) {
           await connection.execute(
-            `UPDATE mobile_units SET current_status = 'sold', sale_order_id = ? WHERE id = ?`,
-            [sale.id, it.mobile_unit_id]
+            `UPDATE mobile_units SET current_status = 'sold', sale_order_id = ?, sale_price = ? WHERE id = ?`,
+            [sale.id, priceByUnit.get(Number(it.mobile_unit_id)) ?? null, it.mobile_unit_id]
+          );
+          await connection.execute(
+            `INSERT INTO stock_movements
+             (business_id, branch_id, mobile_unit_id, model_id, movement_type, reference_type, reference_id, quantity, unit_price, created_by)
+             SELECT b.business_id, ?, mu.id, mu.model_id, 'sale_restore_out', 'sale_order', ?, -1, ?, ?
+             FROM mobile_units mu JOIN branches b ON b.id = ?
+             WHERE mu.id = ?`,
+            [sale.branch_id, sale.id, priceByUnit.get(Number(it.mobile_unit_id)) ?? null, req.user.id, sale.branch_id, it.mobile_unit_id]
           );
         }
+
+        for (const pItem of prodItems) {
+          await connection.execute(
+            `UPDATE product_stocks SET quantity = quantity - ? WHERE branch_id = ? AND product_id = ?`,
+            [pItem.quantity, sale.branch_id, pItem.product_id]
+          );
+        }
+
+        // Recreate receivable for any outstanding balance
+        await connection.execute(`DELETE FROM receivables WHERE sale_order_id = ?`, [sale.id]);
+        if (Number(sale.balance_amount || 0) > 0) {
+          await connection.execute(
+            `INSERT INTO receivables
+             (sale_order_id, party_id, branch_id, total_amount, paid_amount, balance_amount, due_date, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [sale.id, sale.customer_id, sale.branch_id, sale.total_amount, sale.paid_amount,
+             sale.balance_amount, sale.due_date || null, Number(sale.paid_amount || 0) > 0 ? "partial" : "pending"]
+          );
+        }
+
+        await restoreInitialBillPayment(connection, { referenceType: "sale", referenceId: sale.id });
 
         // Re-activate sale order
         await connection.execute(
@@ -4164,12 +4314,65 @@ adminRouter.post(
 
       await withTransaction(async (connection) => {
         // Re-activate cancelled units from this purchase order
+        const [restoreUnits] = await connection.execute(
+          `SELECT id, model_id, cost_price FROM mobile_units
+           WHERE purchase_order_id = ? AND current_status = 'cancelled'`,
+          [purchase.id]
+        );
         await connection.execute(
           `UPDATE mobile_units
            SET current_status = 'in_stock'
            WHERE purchase_order_id = ? AND current_status = 'cancelled'`,
           [purchase.id]
         );
+        for (const unit of restoreUnits) {
+          await connection.execute(
+            `INSERT INTO stock_movements
+             (business_id, branch_id, mobile_unit_id, model_id, movement_type, reference_type, reference_id, quantity, unit_cost, created_by)
+             SELECT b.business_id, ?, ?, ?, 'purchase_restore_in', 'purchase_order', ?, 1, ?, ?
+             FROM branches b WHERE b.id = ?`,
+            [purchase.branch_id, unit.id, unit.model_id, purchase.id, unit.cost_price, req.user.id, purchase.branch_id]
+          );
+        }
+
+        // Re-add accessory quantity removed by the void
+        const [prodItems] = await connection.execute(
+          `SELECT product_id, quantity FROM purchase_order_items
+           WHERE purchase_order_id = ? AND product_id IS NOT NULL`,
+          [purchase.id]
+        );
+        for (const pItem of prodItems) {
+          const [stockRows] = await connection.execute(
+            `SELECT id FROM product_stocks WHERE branch_id = ? AND product_id = ? FOR UPDATE`,
+            [purchase.branch_id, pItem.product_id]
+          );
+          if (stockRows.length) {
+            await connection.execute(
+              `UPDATE product_stocks SET quantity = quantity + ? WHERE id = ?`,
+              [pItem.quantity, stockRows[0].id]
+            );
+          } else {
+            await connection.execute(
+              `INSERT INTO product_stocks (business_id, branch_id, product_id, quantity)
+               SELECT business_id, ?, ?, ? FROM branches WHERE id = ?`,
+              [purchase.branch_id, pItem.product_id, pItem.quantity, purchase.branch_id]
+            );
+          }
+        }
+
+        // Recreate payable for any outstanding balance
+        await connection.execute(`DELETE FROM payables WHERE purchase_order_id = ?`, [purchase.id]);
+        if (Number(purchase.balance_amount || 0) > 0) {
+          await connection.execute(
+            `INSERT INTO payables
+             (purchase_order_id, party_id, branch_id, total_amount, paid_amount, balance_amount, due_date, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [purchase.id, purchase.vendor_id, purchase.branch_id, purchase.total_amount, purchase.paid_amount,
+             purchase.balance_amount, purchase.due_date || null, Number(purchase.paid_amount || 0) > 0 ? "partial" : "pending"]
+          );
+        }
+
+        await restoreInitialBillPayment(connection, { referenceType: "purchase", referenceId: purchase.id });
 
         // Re-activate purchase order
         await connection.execute(

@@ -302,7 +302,7 @@ export const api = {
   repair: (id) => request(`/repairs/${id}`),
   createRepair: (payload) => request("/repairs", { method: "POST", body: JSON.stringify(payload) }),
   updateRepairStatus: (id, payload) => request(`/repairs/${id}/status`, { method: "PUT", body: JSON.stringify(payload) }),
-  cancelRepair: (id) => request(`/repairs/${id}`, { method: "DELETE" }),
+  cancelRepair: (id, reason) => request(`/repairs/${id}`, { method: "DELETE", body: JSON.stringify({ reason }) }),
   employees: (query = "") => request(`/employees${query}`),
   createEmployee: (payload) => request("/employees", { method: "POST", body: JSON.stringify(payload) }),
   updateEmployee: (id, payload) => request(`/employees/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
