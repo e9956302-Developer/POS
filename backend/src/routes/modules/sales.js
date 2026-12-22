@@ -581,9 +581,6 @@ salesRouter.post(
         );
       }
 
-      // Remove any pending receivables for this voided sale
-      await connection.execute(`DELETE FROM receivables WHERE sale_order_id = ?`, [sale.id]);
-
       await createAuditLog(connection, {
         userId: req.user.id,
         actionType: "create",
