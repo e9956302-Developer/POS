@@ -55,6 +55,12 @@ export const env = {
       : "",
   dbName: process.env.DB_NAME || process.env.MYSQLDATABASE || "mobile_pos",
   dbSsl,
-  enforceTopAdminMfa: process.env.ENFORCE_TOP_ADMIN_MFA === "false"
+  enforceTopAdminMfa: process.env.ENFORCE_TOP_ADMIN_MFA === "false",
+  // Temporarily suspend Authenticator code step for Company Admin / Employee
+  // portals (owner ruling 22 Dec 2026). Default suspended; set
+  // TOTP_SUSPENDED_COMPANY_EMPLOYEE=false and redeploy API to re-enable.
+  // Never applies to SaaS Top Admin.
+  totpSuspendedCompanyEmployee:
+    String(process.env.TOTP_SUSPENDED_COMPANY_EMPLOYEE ?? "true").trim().toLowerCase() !== "false"
 };
 

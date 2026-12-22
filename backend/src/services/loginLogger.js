@@ -19,7 +19,8 @@ export async function recordLoginEvent({
   user = null,
   status = "success",
   failureReason = null,
-  usedRecovery = false
+  usedRecovery = false,
+  auditNote = null
 }) {
   try {
     const ipAddress = getClientIp(req);
@@ -36,6 +37,9 @@ export async function recordLoginEvent({
     const branchName = user?.branch_name || null;
 
     let finalReason = failureReason;
+    if (auditNote) {
+      finalReason = finalReason ? `${finalReason} (${auditNote})` : auditNote;
+    }
     if (usedRecovery) {
       finalReason = (finalReason ? `${finalReason} (Used Recovery Code)` : "Authenticated via 1-time Recovery Code");
     }
@@ -78,6 +82,8 @@ export async function recordLoginEvent({
         browser: clientInfo.browser,
         deviceType: clientInfo.deviceType,
         failureReason: finalReason,
+        auditNote,
+        roleName,
         businessName,
         branchName
       });

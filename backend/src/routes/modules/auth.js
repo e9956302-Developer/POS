@@ -29,6 +29,7 @@ import {
   processEmergencyLock
 } from "../../services/securityAlerts.js";
 import { recordLoginEvent } from "../../services/loginLogger.js";
+import { isTotpSuspendedForRole, shouldChallengeTotp } from "../../services/mfaPolicy.js";
 
 export const authRouter = Router();
 
@@ -380,8 +381,20 @@ authRouter.post(
       });
     }
 
-    // Other roles: if user has voluntarily enabled MFA
-    if (user.mfa_enabled) {
+    // Other roles (Company Admin / Employee incl. Manager, cashier): TOTP was
+    // voluntary-only here. While TOTP_SUSPENDED_COMPANY_EMPLOYEE is on
+    // (default), login is password-only even for enrolled users; secrets and
+    // recovery codes stay stored for re-enable. Audit records the suspension.
+    if (isTotpSuspendedForRole(user.role_name, env.totpSuspendedCompanyEmployee)) {
+      return await completeSuccessfulLogin(user, req, res, {
+        auditNote: `Authenticator suspended for ${user.role_name} portal (TOTP_SUSPENDED_COMPANY_EMPLOYEE=true)`
+      });
+    }
+    if (shouldChallengeTotp({
+      roleName: user.role_name,
+      mfaEnabled: user.mfa_enabled,
+      suspended: env.totpSuspendedCompanyEmployee
+    })) {
       const mfaTicket = jwt.sign(
         { userId: user.id, scope: "mfa_verify" },
         env.jwtSecret,
@@ -500,7 +513,8 @@ async function completeSuccessfulLogin(user, req, res, options = {}) {
     email: user.email,
     user,
     status: "success",
-    usedRecovery: options.usedRecovery
+    usedRecovery: options.usedRecovery,
+    auditNote: options.auditNote || null
   });
 
   // Update user last login
@@ -606,6 +620,7 @@ async function completeSuccessfulLogin(user, req, res, options = {}) {
       role_name: user.role_name,
       mfaEnabled: Boolean(user.mfa_enabled),
       mfa_enabled: Boolean(user.mfa_enabled),
+      totpSuspended: isTotpSuspendedForRole(user.role_name, env.totpSuspendedCompanyEmployee),
       isBreakGlass: Boolean(user.is_break_glass),
       is_break_glass: Boolean(user.is_break_glass),
       mustChangePassword: Boolean(user.must_change_password),
@@ -629,7 +644,8 @@ authRouter.get(
       targetUserId = Number(req.query.userId) || req.query.userId;
     }
     const [user] = await query(
-      "SELECT id, full_name, email, role_id, mfa_enabled, mfa_enrolled_at FROM users WHERE id = ?",
+      `SELECT u.id, u.full_name, u.email, u.role_id, u.mfa_enabled, u.mfa_enrolled_at, r.name AS role_name
+       FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?`,
       [targetUserId]
     );
     if (!user) {
@@ -641,7 +657,8 @@ authRouter.get(
     );
 
     const isSelf = Number(targetUserId) === Number(req.user.id);
-    const canDisable = isSelf ? req.user.role_name !== "top_admin" : req.user.role_name === "top_admin";
+    const totpSuspended = isTotpSuspendedForRole(user.role_name, env.totpSuspendedCompanyEmployee);
+    const canDisable = !totpSuspended && (isSelf ? req.user.role_name !== "top_admin" : req.user.role_name === "top_admin");
 
     res.json({
       userId: user.id,
@@ -652,6 +669,7 @@ authRouter.get(
       remainingRecoveryCodes: Number(recoveryCount?.remaining || 0),
       totalRecoveryCodes: Number(recoveryCount?.total || 0),
       canDisable,
+      totpSuspended,
       isSelf
     });
   })
@@ -665,13 +683,21 @@ authRouter.all(
     const requestedUserId = req.body?.userId || req.query?.userId;
     if (requestedUserId && req.user.role_name === "top_admin") {
       const [u] = await query(
-        "SELECT id, email, full_name, role_id FROM users WHERE id = ?",
+        `SELECT u.id, u.email, u.full_name, u.role_id, r.name AS role_name
+         FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?`,
         [requestedUserId]
       );
       if (!u) {
         throw notFound("User not found");
       }
       targetUser = u;
+    }
+
+    if (isTotpSuspendedForRole(targetUser.role_name, env.totpSuspendedCompanyEmployee)) {
+      return res.status(403).json({
+        message: "Authenticator is temporarily disabled for Company Admin and Employee portals.",
+        totpSuspended: true
+      });
     }
 
     const secret = generateTotpSecret(20);
@@ -698,11 +724,24 @@ authRouter.post(
     let targetUserId = req.user.id;
     let targetEmail = req.user.email;
 
+    let targetRoleName = req.user.role_name;
     if (userId && req.user.role_name === "top_admin") {
-      const [u] = await query("SELECT id, email FROM users WHERE id = ?", [userId]);
+      const [u] = await query(
+        `SELECT u.id, u.email, r.name AS role_name
+         FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?`,
+        [userId]
+      );
       if (!u) throw notFound("User not found");
       targetUserId = u.id;
       targetEmail = u.email;
+      targetRoleName = u.role_name;
+    }
+
+    if (isTotpSuspendedForRole(targetRoleName, env.totpSuspendedCompanyEmployee)) {
+      return res.status(403).json({
+        message: "Authenticator is temporarily disabled for Company Admin and Employee portals.",
+        totpSuspended: true
+      });
     }
 
     if (!secret || !code || !Array.isArray(recoveryCodes) || recoveryCodes.length !== 10) {
@@ -856,7 +895,24 @@ authRouter.post(
     const { currentPassword, code, userId } = req.body;
     let targetUserId = req.user.id;
     let targetEmail = req.user.email;
+    let targetRoleName = req.user.role_name;
     const isSelf = !userId || Number(userId) === Number(req.user.id);
+
+    if (!isSelf) {
+      const [targetRow] = await query(
+        `SELECT r.name AS role_name FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?`,
+        [userId]
+      );
+      if (targetRow) targetRoleName = targetRow.role_name;
+    }
+    // While suspended, secrets/recovery codes are retained: no disable/reset
+    // path may wipe a Company Admin / Employee enrollment.
+    if (isTotpSuspendedForRole(targetRoleName, env.totpSuspendedCompanyEmployee)) {
+      return res.status(403).json({
+        message: "Authenticator is temporarily disabled for Company Admin and Employee portals. Existing enrollment is retained.",
+        totpSuspended: true
+      });
+    }
 
     if (!isSelf) {
       if (req.user.role_name !== "top_admin") {
@@ -1152,6 +1208,7 @@ authRouter.get(
       role_name: u.role_name || u.roleName,
       mfaEnabled: Boolean(u.mfa_enabled ?? u.mfaEnabled),
       mfa_enabled: Boolean(u.mfa_enabled ?? u.mfaEnabled),
+      totpSuspended: isTotpSuspendedForRole(u.role_name || u.roleName, env.totpSuspendedCompanyEmployee),
       isBreakGlass: Boolean(u.is_break_glass ?? u.isBreakGlass),
       is_break_glass: Boolean(u.is_break_glass ?? u.isBreakGlass),
       mustChangePassword: Boolean(u.must_change_password ?? u.mustChangePassword),

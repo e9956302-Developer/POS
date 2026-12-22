@@ -529,6 +529,7 @@ export function ClassicLayout({
                     <span>✏️</span> Edit Profile
                   </button>
 
+                  {!session?.totpSuspended && (
                   <button
                     type="button"
                     className="top-user-dropdown-item"
@@ -549,6 +550,7 @@ export function ClassicLayout({
                       </span>
                     </span>
                   </button>
+                  )}
 
                   <button
                     type="button"
