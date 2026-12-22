@@ -1,6 +1,32 @@
 import { query } from "../db/pool.js";
 import { dateValue } from "../middleware/auth.js";
 
+// Expense categories that are not operating costs and must never reduce branch profit.
+export const NON_OPERATING_EXPENSE_CATEGORIES = [
+  "capital", "capital_injection", "capital_withdrawal", "partner_drawing", "drawing",
+  "dividend", "dividend_payout", "loan_principal", "loan_repayment", "inventory_purchase",
+  "purchase", "customer_payment", "supplier_payment"
+];
+
+export function computeProfitFigures({ netSalesBeforeReturns = 0, saleRefunds = 0, repairRevenue = 0, repairRefunds = 0, salesCogs = 0, returnsCogs = 0, repairPartsCost = 0, totalExpenses = 0 } = {}) {
+  const netSales = round2(Number(netSalesBeforeReturns || 0) - Number(saleRefunds || 0));
+  const netRepairRevenue = round2(Number(repairRevenue || 0) - Number(repairRefunds || 0));
+  const totalCogs = round2(Number(salesCogs || 0) - Number(returnsCogs || 0) + Number(repairPartsCost || 0));
+  const grossProfit = round2(netSales + netRepairRevenue - totalCogs);
+  const netProfit = round2(grossProfit - Number(totalExpenses || 0));
+  return { netSales, netRepairRevenue, totalCogs, grossProfit, netProfit };
+}
+
+export function retainedAfterDeclaration(totalDistributable, actualDeclaredTotal) {
+  return Math.max(0, Math.round(Number(totalDistributable || 0)) - Math.round(Number(actualDeclaredTotal || 0)));
+}
+
+function makeExecutor(conn) {
+  return conn
+    ? async (sql, params) => { const [rows] = await conn.execute(sql, params); return rows; }
+    : async (sql, params) => query(sql, params);
+}
+
 export function round2(n) {
   return Math.round((Number(n) || 0) * 100) / 100;
 }
@@ -103,20 +129,24 @@ export async function getAccountBalance(businessId, branchId, account = "cash", 
     pmtParams
   );
 
-  let expOut = 0;
-  if (acc === "cash") {
-    const expParams = branchId ? [businessId, Number(branchId)] : [businessId];
-    const [expRow] = await exec(
-      `SELECT COALESCE(SUM(e.amount), 0) AS totalExp
-       FROM expenses e
-       JOIN branches b ON b.id = e.branch_id
-       WHERE b.business_id = ?
-         AND COALESCE(e.is_deleted, 0) = 0
-         ${branchFilter}`,
-      expParams
-    );
-    expOut = Number(expRow?.totalExp || 0);
-  }
+  // Expenses reduce the account they were actually paid from. Legacy rows with
+  // no recorded account/method default to cash (their historical treatment).
+  const expParams = branchId ? [businessId, acc, Number(branchId)] : [businessId, acc];
+  const [expRow] = await exec(
+    `SELECT COALESCE(SUM(e.amount), 0) AS totalExp
+     FROM expenses e
+     JOIN branches b ON b.id = e.branch_id
+     WHERE b.business_id = ?
+       AND CASE LOWER(COALESCE(e.account, e.payment_method, 'cash'))
+         WHEN 'bank' THEN 'bank_transfer'
+         WHEN 'wallet' THEN 'mobile_wallet'
+         WHEN 'online' THEN 'mobile_wallet'
+         ELSE LOWER(COALESCE(e.account, e.payment_method, 'cash')) END = ?
+       AND COALESCE(e.is_deleted, 0) = 0
+       ${branchFilter}`,
+    expParams
+  );
+  const expOut = Number(expRow?.totalExp || 0);
 
   const ptParams = branchId ? [businessId, acc, Number(branchId)] : [businessId, acc];
   const [ptRow] = await exec(
@@ -141,7 +171,8 @@ export async function getAccountBalance(businessId, branchId, account = "cash", 
   return round2(balance);
 }
 
-export async function computePartnerEquity(businessId, { branchId = null, partnerId = null } = {}) {
+export async function computePartnerEquity(businessId, { branchId = null, partnerId = null, conn = null } = {}) {
+  const exec = makeExecutor(conn);
   const params = { businessId };
   const branchCondPt = branchId ? "AND pt.branch_id = :branchId" : "";
   const branchCondOb = branchId ? "AND pob.branch_id = :branchId" : "";
@@ -150,12 +181,12 @@ export async function computePartnerEquity(businessId, { branchId = null, partne
   if (branchId) params.branchId = Number(branchId);
   if (partnerId) params.partnerId = Number(partnerId);
 
-  const partners = await query(
+  const partners = await exec(
     `SELECT p.* FROM partners p WHERE p.business_id = :businessId ${partnerCondP} ORDER BY p.name ASC`,
     params
   );
 
-  const openingRows = await query(
+  const openingRows = await exec(
     `SELECT pob.partner_id, pob.branch_id, pob.component, COALESCE(SUM(pob.amount), 0) AS total
      FROM partner_opening_balances pob
      WHERE pob.business_id = :businessId ${branchCondOb}
@@ -163,7 +194,7 @@ export async function computePartnerEquity(businessId, { branchId = null, partne
     params
   );
 
-  const txRows = await query(
+  const txRows = await exec(
     `SELECT pt.partner_id, pt.branch_id, pt.transaction_type, COALESCE(SUM(pt.amount), 0) AS total
      FROM partner_transactions pt
      WHERE pt.business_id = :businessId
@@ -173,7 +204,7 @@ export async function computePartnerEquity(businessId, { branchId = null, partne
     params
   );
 
-  const declRows = await query(
+  const declRows = await exec(
     `SELECT ddl.partner_id, ddl.branch_id,
             COALESCE(SUM(ddl.allocated_amount), 0) AS allocated_total,
             COALESCE(SUM(ddl.declared_amount), 0) AS declared_total,
@@ -225,13 +256,14 @@ export async function computePartnerEquity(businessId, { branchId = null, partne
   });
 }
 
-export async function getDayWeightedShares(businessId, branchId, startDate, endDate) {
-  const activePartners = await query(
+export async function getDayWeightedShares(businessId, branchId, startDate, endDate, conn = null) {
+  const exec = makeExecutor(conn);
+  const activePartners = await exec(
     `SELECT id, name, phone, cnic FROM partners WHERE business_id = ? AND is_active = 1 ORDER BY name ASC`,
     [businessId]
   );
 
-  const history = await query(
+  const history = await exec(
     `SELECT h.partner_id, h.share_percentage, h.effective_from, h.effective_to
      FROM partner_branch_share_history h
      JOIN partners p ON p.id = h.partner_id
@@ -244,7 +276,7 @@ export async function getDayWeightedShares(businessId, branchId, startDate, endD
 
   if (!history.length) {
     // Fallback to current partner_branch_shares
-    const current = await query(
+    const current = await exec(
       `SELECT p.id AS partner_id, p.name AS partner_name, p.phone, p.cnic,
               COALESCE(pbs.share_percentage, 0) AS share_percentage
        FROM partners p
@@ -313,8 +345,15 @@ export async function getDayWeightedShares(businessId, branchId, startDate, endD
   return rawList.sort((a, b) => b.sharePercentage - a.sharePercentage || a.partnerName.localeCompare(b.partnerName));
 }
 
-export async function computeBranchProfitBreakdown(businessId, branchId, startDate, endDate) {
-  const [salesRow] = await query(
+export async function computeBranchProfitBreakdown(businessId, branchId, startDate, endDate, conn = null) {
+  const exec = makeExecutor(conn);
+  const oneBranch = branchId !== null && branchId !== undefined && branchId !== "all";
+  const params = { businessId, startDate, endDate };
+  if (oneBranch) params.branchId = Number(branchId);
+  const branchCond = (alias) => (oneBranch ? `AND ${alias}.branch_id = :branchId` : "");
+  const nonOpList = NON_OPERATING_EXPENSE_CATEGORIES.map((c) => `'${c}'`).join(", ");
+
+  const [salesRow] = await exec(
     `SELECT
        COALESCE(SUM(so.subtotal + COALESCE(so.discount_amount, 0)), 0) AS gross_sales,
        COALESCE(SUM(so.discount_amount), 0) AS total_discounts,
@@ -322,125 +361,141 @@ export async function computeBranchProfitBreakdown(businessId, branchId, startDa
        COALESCE(SUM(so.tax_amount), 0) AS total_tax,
        COUNT(DISTINCT so.id) AS total_orders
      FROM sale_orders so
-     WHERE so.branch_id = :branchId
-       AND so.sale_date >= :startDate
-       AND so.sale_date <= :endDate
+     JOIN branches b ON b.id = so.branch_id
+     WHERE b.business_id = :businessId ${branchCond("so")}
+       AND so.sale_date >= :startDate AND so.sale_date <= :endDate
        AND COALESCE(so.is_deleted, 0) = 0`,
-    { branchId, startDate, endDate }
+    params
   );
 
-  const [cogsRow] = await query(
-    `SELECT
-       COALESCE(SUM(CASE
+  const [cogsRow] = await exec(
+    `SELECT COALESCE(SUM(CASE
          WHEN soi.mobile_unit_id IS NOT NULL THEN COALESCE(mu.cost_price, 0)
          WHEN soi.product_id IS NOT NULL THEN COALESCE(p.cost_price, 0) * COALESCE(soi.quantity, 1)
-         ELSE 0
-       END), 0) AS total_cogs
+         ELSE 0 END), 0) AS total_cogs
      FROM sale_order_items soi
      JOIN sale_orders so ON so.id = soi.sale_order_id
+     JOIN branches b ON b.id = so.branch_id
      LEFT JOIN mobile_units mu ON mu.id = soi.mobile_unit_id
      LEFT JOIN products p ON p.id = soi.product_id
-     WHERE so.branch_id = :branchId
-       AND so.sale_date >= :startDate
-       AND so.sale_date <= :endDate
+     WHERE b.business_id = :businessId ${branchCond("so")}
+       AND so.sale_date >= :startDate AND so.sale_date <= :endDate
        AND COALESCE(so.is_deleted, 0) = 0`,
-    { branchId, startDate, endDate }
+    params
   );
 
-  const [returnsRow] = await query(
-    `SELECT
-       COALESCE(SUM(r.total_refund_amount), 0) AS total_refunds,
-       COUNT(r.id) AS return_count
+  // Customer returns: refund deducted from sales AND returned stock cost reversed out of COGS.
+  const [returnsRow] = await exec(
+    `SELECT COALESCE(SUM(r.total_refund_amount), 0) AS total_refunds, COUNT(r.id) AS return_count
      FROM order_returns r
-     WHERE r.business_id = :businessId
-       AND r.branch_id = :branchId
+     WHERE r.business_id = :businessId ${branchCond("r")}
        AND r.return_type = 'customer_return'
-       AND r.return_date >= :startDate
-       AND r.return_date <= :endDate`,
-    { businessId, branchId, startDate, endDate }
+       AND r.return_date >= :startDate AND r.return_date <= :endDate`,
+    params
   );
 
-  const [expensesRow] = await query(
-    `SELECT
-       COALESCE(SUM(e.amount), 0) AS total_expenses,
-       COUNT(e.id) AS expense_count
-     FROM expenses e
-     WHERE e.branch_id = :branchId
-       AND e.expense_date >= :startDate
-       AND e.expense_date <= :endDate
-       AND COALESCE(e.is_deleted, 0) = 0`,
-    { branchId, startDate, endDate }
+  const [returnsCogsRow] = await exec(
+    `SELECT COALESCE(SUM(CASE
+         WHEN ori.mobile_unit_id IS NOT NULL THEN COALESCE(mu.cost_price, 0)
+         WHEN ori.product_id IS NOT NULL THEN COALESCE(p.cost_price, 0) * COALESCE(ori.quantity, 1)
+         ELSE 0 END), 0) AS returns_cogs
+     FROM order_return_items ori
+     JOIN order_returns r ON r.id = ori.return_id
+     LEFT JOIN mobile_units mu ON mu.id = ori.mobile_unit_id
+     LEFT JOIN products p ON p.id = ori.product_id
+     WHERE r.business_id = :businessId ${branchCond("r")}
+       AND r.return_type = 'customer_return'
+       AND r.return_date >= :startDate AND r.return_date <= :endDate`,
+    params
   );
 
-  const expenseBreakdown = await query(
-    `SELECT COALESCE(e.category, 'other') AS category,
-            COALESCE(SUM(e.amount), 0) AS amount,
-            COUNT(e.id) AS count
+  const [expensesRow] = await exec(
+    `SELECT COALESCE(SUM(e.amount), 0) AS total_expenses, COUNT(e.id) AS expense_count
      FROM expenses e
-     WHERE e.branch_id = :branchId
-       AND e.expense_date >= :startDate
-       AND e.expense_date <= :endDate
+     JOIN branches b ON b.id = e.branch_id
+     WHERE b.business_id = :businessId ${branchCond("e")}
+       AND e.expense_date >= :startDate AND e.expense_date <= :endDate
        AND COALESCE(e.is_deleted, 0) = 0
+       AND LOWER(COALESCE(e.category, 'other')) NOT IN (${nonOpList})`,
+    params
+  );
+
+  const expenseBreakdown = await exec(
+    `SELECT COALESCE(e.category, 'other') AS category,
+            COALESCE(SUM(e.amount), 0) AS amount, COUNT(e.id) AS count
+     FROM expenses e
+     JOIN branches b ON b.id = e.branch_id
+     WHERE b.business_id = :businessId ${branchCond("e")}
+       AND e.expense_date >= :startDate AND e.expense_date <= :endDate
+       AND COALESCE(e.is_deleted, 0) = 0
+       AND LOWER(COALESCE(e.category, 'other')) NOT IN (${nonOpList})
      GROUP BY COALESCE(e.category, 'other')
      ORDER BY amount DESC`,
-    { branchId, startDate, endDate }
+    params
   );
 
-  // Check for unassigned expenses (expenses on branches with null or outside branch) - here expenses.branch_id is NOT NULL in schema,
-  // but we still check if any expenses exist without a valid branch in this business
-  const [unassignedRow] = await query(
-    `SELECT COALESCE(SUM(e.amount), 0) AS total_unassigned
+  // Expenses whose branch does not belong to this business (or is missing) are
+  // surfaced as unassigned instead of silently vanishing from branch profit.
+  const [unassignedRow] = await exec(
+    `SELECT COALESCE(SUM(e.amount), 0) AS total_unassigned, COUNT(e.id) AS unassigned_count
      FROM expenses e
-     LEFT JOIN branches b ON b.id = e.branch_id
-     WHERE e.branch_id IS NULL
-       AND e.expense_date >= :startDate
-       AND e.expense_date <= :endDate
+     LEFT JOIN branches b ON b.id = e.branch_id AND b.business_id = :businessId
+     WHERE b.id IS NULL
+       AND e.expense_date >= :startDate AND e.expense_date <= :endDate
        AND COALESCE(e.is_deleted, 0) = 0`,
-    { startDate, endDate }
+    { businessId, startDate, endDate }
   );
 
-  const [repairsRow] = await query(
-    `SELECT
-       COALESCE(SUM(rt.actual_cost), 0) AS repair_revenue,
-       COUNT(rt.id) AS repair_count
+  // Delivered repairs: revenue net of refunds; parts cost consumed goes into COGS.
+  const [repairsRow] = await exec(
+    `SELECT COALESCE(SUM(rt.actual_cost), 0) AS repair_revenue,
+            COALESCE(SUM(COALESCE(rt.refund_amount, 0)), 0) AS repair_refunds,
+            COALESCE(SUM(COALESCE(rt.parts_cost, 0)), 0) AS repair_parts_cost,
+            COUNT(rt.id) AS repair_count
      FROM repair_tickets rt
-     WHERE rt.branch_id = :branchId
+     WHERE rt.business_id = :businessId ${branchCond("rt")}
        AND rt.status = 'delivered'
        AND (
          (rt.delivered_date IS NOT NULL AND rt.delivered_date >= :startDate AND rt.delivered_date <= :endDate)
          OR (rt.delivered_date IS NULL AND rt.received_date >= :startDate AND rt.received_date <= :endDate)
        )`,
-    { branchId, startDate, endDate }
+    params
   );
 
-  const grossSales = round2(salesRow?.gross_sales || 0);
-  const totalDiscounts = round2(salesRow?.total_discounts || 0);
-  const saleRefunds = round2(returnsRow?.total_refunds || 0);
-  const netSales = round2(Math.max(0, round2(salesRow?.net_sales_before_returns || 0) - saleRefunds));
-  const repairRevenue = round2(repairsRow?.repair_revenue || 0);
-  const totalCogs = round2(cogsRow?.total_cogs || 0);
-  const grossProfit = round2(netSales + repairRevenue - totalCogs);
-  const totalExpenses = round2(expensesRow?.total_expenses || 0);
-  const netProfit = round2(grossProfit - totalExpenses);
-  const unassignedExpenses = round2(unassignedRow?.total_unassigned || 0);
+  const figures = computeProfitFigures({
+    netSalesBeforeReturns: salesRow?.net_sales_before_returns,
+    saleRefunds: returnsRow?.total_refunds,
+    repairRevenue: repairsRow?.repair_revenue,
+    repairRefunds: repairsRow?.repair_refunds,
+    salesCogs: cogsRow?.total_cogs,
+    returnsCogs: returnsCogsRow?.returns_cogs,
+    repairPartsCost: repairsRow?.repair_parts_cost,
+    totalExpenses: expensesRow?.total_expenses
+  });
 
   return {
-    grossSales,
-    totalDiscounts,
-    saleRefunds,
-    netSales,
-    repairRevenue,
-    totalCogs,
-    grossProfit,
-    totalExpenses,
-    netProfit,
+    grossSales: round2(salesRow?.gross_sales || 0),
+    totalDiscounts: round2(salesRow?.total_discounts || 0),
+    saleRefunds: round2(returnsRow?.total_refunds || 0),
+    netSales: figures.netSales,
+    repairRevenue: round2(repairsRow?.repair_revenue || 0),
+    repairRefunds: round2(repairsRow?.repair_refunds || 0),
+    netRepairRevenue: figures.netRepairRevenue,
+    repairPartsCost: round2(repairsRow?.repair_parts_cost || 0),
+    salesCogs: round2(cogsRow?.total_cogs || 0),
+    returnsCogs: round2(returnsCogsRow?.returns_cogs || 0),
+    totalCogs: figures.totalCogs,
+    grossProfit: figures.grossProfit,
+    totalExpenses: round2(expensesRow?.total_expenses || 0),
+    netProfit: figures.netProfit,
     totalTax: round2(salesRow?.total_tax || 0),
     totalOrders: Number(salesRow?.total_orders || 0),
     returnCount: Number(returnsRow?.return_count || 0),
     repairCount: Number(repairsRow?.repair_count || 0),
     expenseCount: Number(expensesRow?.expense_count || 0),
     expenseBreakdown,
-    unassignedExpenses
+    unassignedExpenses: round2(unassignedRow?.total_unassigned || 0),
+    unassignedExpenseCount: Number(unassignedRow?.unassigned_count || 0)
   };
 }
 

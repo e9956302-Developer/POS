@@ -286,6 +286,11 @@ export const api = {
   dividendHistoryEvent: (eventId) => request(`/partners/dividend-history/${eventId}`),
   partnerDividendHistory: (partnerId) => request(`/partners/${partnerId}/dividend-history`),
   partnerMigrationReconciliation: () => request("/partners/migration-reconciliation"),
+  legacyDividendPayouts: () => request("/partners/legacy-payouts"),
+  resolveLegacyDividendPayout: (id, payload) =>
+    request(`/partners/legacy-payouts/${id}/resolve`, { method: "POST", body: JSON.stringify(payload) }),
+  adjustDividendPayable: (lineId, payload) =>
+    request(`/partners/declaration-lines/${lineId}/adjust`, { method: "POST", body: JSON.stringify(payload) }),
   createPartnerOpeningBalance: (partnerId, payload) =>
     request(`/partners/${partnerId}/opening-balance`, { method: "POST", body: JSON.stringify(payload) }),
   transfers: (query = "") => request(`/transfers${query}`),

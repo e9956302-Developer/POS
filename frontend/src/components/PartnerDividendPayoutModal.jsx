@@ -24,6 +24,8 @@ export function PartnerDividendPayoutModal({
   const [openLines, setOpenLines] = useState([]);
   const [allDeclarationLines, setAllDeclarationLines] = useState([]);
   const [historyEvents, setHistoryEvents] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [showPaidRows, setShowPaidRows] = useState(false);
   const [selectedBranchId, setSelectedBranchId] = useState(branchId && branchId !== "all" ? String(branchId) : "");
   const [accountBalance, setAccountBalance] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -65,6 +67,7 @@ export function PartnerDividendPayoutModal({
         const lines = allLines.filter((l) => !activeBranchId || String(l.branch_id) === activeBranchId);
         setOpenLines(lines);
         setHistoryEvents(res?.events || []);
+        setSummary(res?.summary || null);
       })
       .catch((err) => setError(err.message || "Failed to load open dividend balances"))
       .finally(() => setLoading(false));
@@ -100,6 +103,24 @@ export function PartnerDividendPayoutModal({
     () => round2(openLines.reduce((s, l) => s + Number(l.remaining_payable || 0), 0)),
     [openLines]
   );
+
+  const overallDeclared = summary?.totalDeclaredSoFar ?? round2(allDeclarationLines.reduce((sum, l) => sum + Number(l.declared_amount || 0), 0));
+  const overallTakenOut = summary?.totalTakenOutSoFar ?? round2(allDeclarationLines.reduce((sum, l) => sum + Number(l.paid_amount || 0), 0));
+  const overallBalance = summary?.currentBalancePayable ?? round2(allDeclarationLines.reduce((sum, l) => sum + Number(l.remaining_payable || 0), 0));
+  const retainedProfit = summary?.retainedProfit ?? 0;
+  const branchSubtotals = useMemo(() => {
+    const map = new Map();
+    for (const l of allDeclarationLines) {
+      const key = String(l.branch_id);
+      const row = map.get(key) || { branchId: key, branchName: l.branch_name, declared: 0, takenOut: 0, balance: 0 };
+      row.declared = round2(row.declared + Number(l.declared_amount || 0));
+      row.takenOut = round2(row.takenOut + Number(l.paid_amount || 0));
+      row.balance = round2(row.balance + Number(l.remaining_payable || 0));
+      map.set(key, row);
+    }
+    return [...map.values()];
+  }, [allDeclarationLines]);
+  const visibleLines = showPaidRows ? openLines : openLines.filter((l) => Number(l.remaining_payable || 0) > 0);
 
   const totalAllocated = useMemo(
     () => round2(openLines.reduce((s, l) => s + Number(l.appliedAmount || 0), 0)),
@@ -208,6 +229,20 @@ export function PartnerDividendPayoutModal({
           <div className="modal-body" style={{ overflowY: "auto", display: "flex", flexDirection: "column", gap: "0.9rem" }}>
             {error && <div className="alert error" role="alert">{error}</div>}
 
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(clamp(9rem, 22%, 13rem), 1fr))", gap: "0.6rem" }}>
+              <div><span className="muted small">Total Profit Share Declared So Far</span><br /><strong>PKR {Number(overallDeclared).toLocaleString()}</strong></div>
+              <div><span className="muted small">Total Taken Out So Far</span><br /><strong>PKR {Number(overallTakenOut).toLocaleString()}</strong></div>
+              <div><span className="muted small">Current Balance Payable</span><br /><strong>PKR {Number(overallBalance).toLocaleString()}</strong></div>
+              {Number(retainedProfit) !== 0 && (
+                <div><span className="muted small">Retained Profit (allocated, not yet declared)</span><br /><strong>PKR {Number(retainedProfit).toLocaleString()}</strong></div>
+              )}
+            </div>
+            {branchSubtotals.length > 1 && (
+              <div className="muted small">
+                {branchSubtotals.map((b) => `${b.branchName}: declared PKR ${b.declared.toLocaleString()} · taken out PKR ${b.takenOut.toLocaleString()} · balance PKR ${b.balance.toLocaleString()}`).join("  |  ")}
+              </div>
+            )}
+
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(clamp(10rem, 28%, 14rem), 1fr))", gap: "0.75rem" }}>
               <label>
                 <span>Branch *</span>
@@ -269,7 +304,10 @@ export function PartnerDividendPayoutModal({
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <strong style={{ fontSize: "0.9rem" }}>Declaration-Wise Allocation (Oldest First / FIFO)</strong>
-              <button type="button" className="secondary-btn btn-sm" onClick={handleResetFIFO}>🔄 Reset to FIFO</button>
+              <span style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                <label className="small"><input type="checkbox" checked={showPaidRows} onChange={(e) => setShowPaidRows(e.target.checked)} /> Show fully paid</label>
+                <button type="button" className="secondary-btn btn-sm" onClick={handleResetFIFO}>Reset to FIFO</button>
+              </span>
             </div>
             <div className="muted small">
               After this payout: Dividend Payable PKR {Math.max(0, totalRemaining - totalAllocated).toLocaleString()} ·
@@ -292,18 +330,23 @@ export function PartnerDividendPayoutModal({
                     <tr>
                       <th style={{ textAlign: "left" }}>Declaration #</th>
                       <th style={{ textAlign: "left" }}>Branch</th>
+                      <th style={{ textAlign: "left" }}>Profit Period</th>
+                      <th style={{ textAlign: "right" }}>Share %</th>
                       <th style={{ textAlign: "right" }}>Declared</th>
                       <th style={{ textAlign: "right" }}>Taken Out</th>
                       <th style={{ textAlign: "right" }}>Remaining</th>
                       <th>Status</th>
-                      <th style={{ textAlign: "right" }}>Pay Now</th>
+                      <th style={{ textAlign: "right" }}>Take Out Now</th>
+                      <th style={{ textAlign: "right" }}>Balance After</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {openLines.map((l) => (
+                    {visibleLines.map((l) => (
                       <tr key={l.id}>
                         <td><strong>{l.declaration_number}</strong></td>
                         <td>{l.branch_name}</td>
+                        <td>{l.period_start ? `${String(l.period_start).slice(0, 10)} to ${String(l.period_end).slice(0, 10)}` : "—"}</td>
+                        <td style={{ textAlign: "right" }}>{Number(l.share_percentage || 0).toFixed(2)}%</td>
                         <td style={{ textAlign: "right" }}>PKR {Number(l.declared_amount).toLocaleString()}</td>
                         <td style={{ textAlign: "right" }}>PKR {Number(l.paid_amount).toLocaleString()}</td>
                         <td style={{ textAlign: "right", color: "#f59e0b", fontWeight: 700 }}>
@@ -322,6 +365,7 @@ export function PartnerDividendPayoutModal({
                             style={{ width: "7rem", textAlign: "right" }}
                           />
                         </td>
+                        <td style={{ textAlign: "right" }}>PKR {Math.max(0, round2(Number(l.remaining_payable || 0) - Number(l.appliedAmount || 0))).toLocaleString()}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -336,7 +380,9 @@ export function PartnerDividendPayoutModal({
                 <ul className="small">
                   {historyEvents.filter((event) => String(event.event_type || "").startsWith("dividend_paid")).slice(-5).reverse().map((event) => (
                     <li key={event.id}>
-                      {event.created_at} — {event.voucher_number || "No voucher"} — PKR {Number(event.amount || 0).toLocaleString()}
+                      {String(event.created_at || "").slice(0, 10)} — {event.voucher_number || "No voucher"} — taken out PKR {Number(event.amount || 0).toLocaleString()}
+                      {event.consolidated_payable_after !== undefined && event.consolidated_payable_after !== null
+                        ? ` — balance after PKR ${Number(event.consolidated_payable_after).toLocaleString()}` : ""}
                     </li>
                   ))}
                 </ul>
