@@ -65,18 +65,3 @@ export function summarizeSalaryRows(rows) {
   };
 }
 
-// Profit view totals over filtered rows; margin from the same rows.
-export function summarizeProfitRows(rows, { revenue, cost, profit, units } = {}) {
-  const list = Array.isArray(rows) ? rows : [];
-  const totalRevenue = sumReportField(list, revenue);
-  const totalCost = sumReportField(list, cost);
-  const totalProfit = sumReportField(list, profit);
-  return {
-    count: list.length,
-    totalRevenue,
-    totalCost,
-    totalProfit,
-    totalUnits: units ? sumReportField(list, units) : list.length,
-    marginPct: totalRevenue > 0 ? ((totalProfit / totalRevenue) * 100).toFixed(2) : "0.00"
-  };
-}

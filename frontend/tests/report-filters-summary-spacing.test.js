@@ -7,8 +7,7 @@ import {
   filterReportRows,
   summarizeBalanceRows,
   summarizeSalesRows,
-  summarizeSalaryRows,
-  summarizeProfitRows
+  summarizeSalaryRows
 } from "../src/utils/reportFilters.js";
 import { summarizeInventory } from "../src/utils/inventorySummary.js";
 
@@ -47,7 +46,7 @@ test("receivables: 6,600 total, party filter 1,600 everywhere, clear restores", 
   assert.equal(cleared.totalBalance, 6600);
 });
 
-test("payables/sales/salaries/profit/inventory summaries follow the filter", () => {
+test("payables/sales/salaries/inventory summaries follow the filter", () => {
   const payables = [
     { vendor_name: "Vendor A", balance_amount: 2000 },
     { vendor_name: "Vendor B", balance_amount: 3000 }
@@ -73,16 +72,6 @@ test("payables/sales/salaries/profit/inventory summaries follow the filter", () 
   // Page salary summary must read the filtered set, not salaryReport.
   assert.match(reportsPage, /for \(const s of filteredSalaryReport\)/);
 
-  const invoices = [
-    { invoice_number: "I1", customer_name: "Ali", sale_amount: 4000, total_cogs: 2500, gross_profit: 1500 },
-    { invoice_number: "I2", customer_name: "Bilal", sale_amount: 3000, total_cogs: 2000, gross_profit: 1000 }
-  ];
-  const invFiltered = filterReportRows(invoices, "Ali", ["invoice_number", "customer_name"]);
-  const profit = summarizeProfitRows(invFiltered, { revenue: "sale_amount", cost: "total_cogs", profit: "gross_profit" });
-  assert.equal(profit.totalRevenue, 4000);
-  assert.equal(profit.totalProfit, 1500);
-  assert.equal(profit.marginPct, "37.50");
-
   const inventory = [
     { branch_name: "Main", company: "Samsung", model_name: "A15", quantity: 2, stock_value: 40000, retail_value: 50000 },
     { branch_name: "Main", company: "Apple", model_name: "iPhone", quantity: 1, stock_value: 44800, retail_value: null }
@@ -93,11 +82,11 @@ test("payables/sales/salaries/profit/inventory summaries follow the filter", () 
 });
 
 test("every report export uses its filtered set; no inline row-only filters remain", () => {
-  for (const name of ["filteredInventory", "filteredReceivables", "filteredPayables", "filteredSales", "filteredExpenses", "filteredSalaryReport", "filteredProfitInvoices", "filteredProfitProducts", "filteredProfitDaily"]) {
+  for (const name of ["filteredInventory", "filteredReceivables", "filteredPayables", "filteredSales", "filteredExpenses", "filteredSalaryReport"]) {
     assert.match(reportsPage, new RegExp(name), name);
   }
   assert.doesNotMatch(reportsPage, /(receivablesReport|payablesReport|salesReport|inventoryReport)\s*\n\s*\.filter/);
-  assert.doesNotMatch(reportsPage, /profitData\.(invoices|productProfitability|dailyTrend)\s*\n\s*\.filter/);
+  assert.doesNotMatch(reportsPage, /profitData/);
   // Filtered indicator with clear action; search clears on tab change.
   assert.match(reportsPage, /report-filtered-indicator/);
   assert.match(reportsPage, /Clear filter/);

@@ -21,7 +21,7 @@ async function makeRequest(server, path, options = {}) {
   return { status: res.status, data };
 }
 
-test("Company Admin Profit Calculation & Profit Report Suite", async (t) => {
+test("Company Admin Profit Calculation & P&L Suite", async (t) => {
   await runMigrations();
   let server;
   await new Promise((resolve) => {
@@ -97,59 +97,32 @@ test("Company Admin Profit Calculation & Profit Report Suite", async (t) => {
     });
   }
 
-  await t.test("GET /api/reports/profit returns comprehensive profit report data", async () => {
-    const res = await makeRequest(server, `/api/reports/profit?period=this_month`, {
+  await t.test("GET /api/reports/pnl returns P&L financials; Profit Report endpoint removed", async () => {
+    const res = await makeRequest(server, `/api/reports/pnl?period=this_month`, {
       headers: { Authorization: `Bearer ${adminToken}` }
     });
     assert.equal(res.status, 200);
     assert.ok(res.data.financials, "Should contain financials summary");
-    assert.ok(Array.isArray(res.data.invoices), "Should contain invoices array");
-    assert.ok(Array.isArray(res.data.productProfitability), "Should contain productProfitability array");
-    assert.ok(Array.isArray(res.data.dailyTrend), "Should contain dailyTrend array");
-
     const fin = res.data.financials;
     assert.equal(typeof fin.grossSales, "number");
     assert.equal(typeof fin.totalCogs, "number");
     assert.equal(typeof fin.grossProfit, "number");
     assert.equal(typeof fin.totalExpenses, "number");
     assert.equal(typeof fin.netProfit, "number");
-    assert.equal(typeof fin.grossMarginPct, "string");
-    assert.equal(typeof fin.netMarginPct, "string");
-
-    // Mathematical identity check
     assert.equal(fin.grossProfit, fin.adjustedRevenue - fin.totalCogs);
     assert.equal(fin.netProfit, fin.grossProfit - fin.totalExpenses);
 
-    // Check invoice profitability fields if invoices exist
-    if (res.data.invoices.length > 0) {
-      const firstInv = res.data.invoices[0];
-      assert.ok("invoice_number" in firstInv);
-      assert.ok("sale_amount" in firstInv);
-      assert.ok("total_cogs" in firstInv);
-      assert.ok("gross_profit" in firstInv);
-      assert.ok("margin_pct" in firstInv);
-      assert.equal(firstInv.gross_profit, Number((firstInv.sale_amount - firstInv.total_cogs).toFixed(2)));
-    }
-
-    // Check product profitability fields if products exist
-    if (res.data.productProfitability.length > 0) {
-      const firstProd = res.data.productProfitability[0];
-      assert.ok("item_name" in firstProd);
-      assert.ok("units_sold" in firstProd);
-      assert.ok("total_revenue" in firstProd);
-      assert.ok("total_cost" in firstProd);
-      assert.ok("gross_profit" in firstProd);
-      assert.ok("margin_pct" in firstProd);
-      assert.equal(firstProd.gross_profit, Number((firstProd.total_revenue - firstProd.total_cost).toFixed(2)));
-    }
-  });
-
-  await t.test("GET /api/reports/profit respects custom date ranges", async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    const res = await makeRequest(server, `/api/reports/profit?period=custom&startDate=${today}&endDate=${today}`, {
+    const removed = await makeRequest(server, `/api/reports/profit?period=this_month`, {
       headers: { Authorization: `Bearer ${adminToken}` }
     });
+    assert.equal(removed.status, 404, "separate Profit Report endpoint must be gone");
+  });
 
+  await t.test("GET /api/reports/pnl respects custom date ranges", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const res = await makeRequest(server, `/api/reports/pnl?period=custom&startDate=${today}&endDate=${today}`, {
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
     assert.equal(res.status, 200);
     assert.ok(res.data.financials);
     assert.equal(res.data.period.startDate, today);
