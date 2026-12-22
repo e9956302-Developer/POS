@@ -235,9 +235,13 @@ export const api = {
     request(`/admin/users/${id}/permissions`, { method: "PUT", body: JSON.stringify({ permissions }) }),
   notifications: (branchId) => request(`/notifications${branchId ? `?branchId=${branchId}` : ""}`),
   markNotificationRead: (id) => request(`/notifications/${id}/read`, { method: "POST" }),
-  reportInventory: () => request("/reports/inventory"),
-  reportReceivables: () => request("/reports/receivables"),
-  reportPayables: () => request("/reports/payables"),
+  // branchId omitted (or "all") = all outlets the user can access.
+  reportInventory: (branchId) =>
+    request(`/reports/inventory${branchId && branchId !== "all" ? `?branchId=${encodeURIComponent(branchId)}` : ""}`),
+  reportReceivables: (branchId) =>
+    request(`/reports/receivables${branchId && branchId !== "all" ? `?branchId=${encodeURIComponent(branchId)}` : ""}`),
+  reportPayables: (branchId) =>
+    request(`/reports/payables${branchId && branchId !== "all" ? `?branchId=${encodeURIComponent(branchId)}` : ""}`),
   reportDividends: (query = "") => request(`/reports/dividends${query}`),
   reportPnL: (query = "") => request(`/reports/pnl${query}`),
   reportProfit: (query = "") => request(`/reports/profit${query}`),

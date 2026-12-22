@@ -4,6 +4,13 @@ import { SectionCard } from "../components/SectionCard.jsx";
 import { BarChart, DonutChart } from "../components/Charts.jsx";
 import { exportToCSV } from "../utils/export.js";
 import { summarizeInventory } from "../utils/inventorySummary.js";
+import {
+  reportBalanceAmount,
+  resolveReportPeriodRange,
+  buildSalesReportQuery,
+  pnlDiscountAmount,
+  pnlRepairRefundsAmount
+} from "../utils/reportFigures.js";
 import { openWhatsAppReminder } from "../utils/whatsapp.js";
 import { SalaryVoucherModal } from "../components/SalaryVoucherModal.jsx";
 import { PartnerDividendsPanel } from "../components/PartnerDividendsPanel.jsx";
@@ -110,9 +117,9 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     if (activeTab === "dividends") return dividendData?.period?.label || "Current Period";
     if (activeTab === "salaries") return salaryTimeScope === "month" ? `Month: ${salaryMonthFilter}` : "All Historical Months";
     if (activeTab === "expenses") return pnlData?.period?.label || (reportPeriod === "this_month" ? "This Month" : reportPeriod);
-    if (activeTab === "sales") return "Recent Turnover Trajectory";
+    if (activeTab === "sales") return resolveReportPeriodRange(reportPeriod, customStart, customEnd).label;
     return `As of ${new Date().toLocaleDateString(undefined, { year: "numeric", month: "short", day: "2-digit" })}`;
-  }, [activeTab, pnlData, dividendData, salaryTimeScope, salaryMonthFilter, reportPeriod]);
+  }, [activeTab, pnlData, dividendData, salaryTimeScope, salaryMonthFilter, reportPeriod, customStart, customEnd]);
 
   const exportMeta = {
     companyName,
@@ -148,10 +155,11 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     try {
       const q = new URLSearchParams();
       if (reportBranchId && reportBranchId !== "all") q.append("branchId", String(reportBranchId));
-      const resolvedPeriod = rangeOverride ? "custom" : reportPeriod;
+      const hasRangeOverride = typeof rangeOverride?.startDate === "string" || typeof rangeOverride?.endDate === "string";
+      const resolvedPeriod = hasRangeOverride ? "custom" : reportPeriod;
       if (resolvedPeriod) q.append("period", resolvedPeriod);
-      const startDate = rangeOverride?.startDate || customStart;
-      const endDate = rangeOverride?.endDate || customEnd;
+      const startDate = (hasRangeOverride && rangeOverride.startDate) || customStart;
+      const endDate = (hasRangeOverride && rangeOverride.endDate) || customEnd;
       if (resolvedPeriod === "custom" && startDate) q.append("startDate", startDate);
       if (resolvedPeriod === "custom" && endDate) q.append("endDate", endDate);
 
@@ -172,16 +180,23 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
         const data = await api.expenses(`?${expQuery.toString()}`);
         setExpenseList(Array.isArray(data) ? data : []);
       } else if (activeTab === "inventory") {
-        const data = await api.reportInventory();
+        const data = await api.reportInventory(reportBranchId);
         setInventoryReport(Array.isArray(data) ? data : (data.rows || []));
       } else if (activeTab === "receivables") {
-        const data = await api.reportReceivables();
+        const data = await api.reportReceivables(reportBranchId);
         setReceivablesReport(Array.isArray(data) ? data : (data.rows || []));
       } else if (activeTab === "payables") {
-        const data = await api.reportPayables();
+        const data = await api.reportPayables(reportBranchId);
         setPayablesReport(Array.isArray(data) ? data : (data.rows || []));
       } else if (activeTab === "sales") {
-        const data = await api.sales("?limit=100");
+        const data = await api.sales(
+          buildSalesReportQuery({
+            branchId: reportBranchId,
+            period: resolvedPeriod,
+            customStart: startDate,
+            customEnd: endDate
+          })
+        );
         setSalesReport(data.data || (Array.isArray(data) ? data : []));
       } else if (activeTab === "salaries") {
         const salParams = new URLSearchParams();
@@ -209,7 +224,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     const today = new Date().toISOString().slice(0, 10);
 
     for (const r of receivablesReport) {
-      const bal = Number(r.balance_due || r.balance || 0);
+      const bal = reportBalanceAmount(r);
       totalBalance += bal;
       if (r.due_date && r.due_date < today) {
         overdueCount++;
@@ -223,7 +238,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
   const paySummary = useMemo(() => {
     let totalPayable = 0;
     for (const p of payablesReport) {
-      totalPayable += Number(p.balance_due || p.balance || 0);
+      totalPayable += reportBalanceAmount(p);
     }
     return { totalPayable, totalVendors: payablesReport.length };
   }, [payablesReport]);
@@ -231,15 +246,15 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
   // --- SALES TREND DATA ---
   const salesChartData = useMemo(() => {
     const dayMap = {};
-    for (const s of salesReport.slice(0, 40)) {
-      const day = (s.sale_date || "").slice(5); // MM-DD
+    for (const s of salesReport) {
+      const day = String(s.sale_date || "").slice(0, 10); // YYYY-MM-DD
       if (day) {
         dayMap[day] = (dayMap[day] || 0) + Number(s.final_total || s.total_amount || 0);
       }
     }
     return Object.entries(dayMap)
-      .map(([label, value]) => ({ label, value }))
-      .slice(-10);
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, value]) => ({ label, value }));
   }, [salesReport]);
 
   function triggerPrint() {
@@ -251,8 +266,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     const fin = pnlData.financials;
     const rows = [
       { LineItem: "Gross Sales Revenue", Amount: Math.round(fin.grossSales) },
+      { LineItem: "Less: Discount", Amount: -Math.round(pnlDiscountAmount(fin)) },
       { LineItem: "Less: Customer Sale Returns / Refunds", Amount: -Math.round(fin.saleRefunds) },
       { LineItem: "Add: Delivered Repair Service Income", Amount: Math.round(fin.repairRevenue) },
+      { LineItem: "Less: Repair Refunds", Amount: -Math.round(pnlRepairRefundsAmount(fin)) },
       { LineItem: "Net Operating Trading Revenue", Amount: Math.round(fin.adjustedRevenue) },
       { LineItem: "Less: Cost of Goods Sold (COGS)", Amount: -Math.round(fin.totalCogs) },
       { LineItem: "Gross Trading Profit", Amount: Math.round(fin.grossProfit) },
@@ -699,6 +716,15 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   </tr>
                   <tr>
                     <td className="accounting-indent-1 negative-amount">
+                      Less: Discount
+                    </td>
+                    <td className="num-cell negative-amount">
+                      (Rs. {Math.round(pnlDiscountAmount(pnlData?.financials)).toLocaleString()})
+                    </td>
+                    <td className="num-cell muted">—</td>
+                  </tr>
+                  <tr>
+                    <td className="accounting-indent-1 negative-amount">
                       Less: Customer Sale Returns / Refunds
                     </td>
                     <td className="num-cell negative-amount">
@@ -712,6 +738,15 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     </td>
                     <td className="num-cell positive-amount">
                       +Rs. {Math.round(pnlData?.financials?.repairRevenue || 0).toLocaleString()}
+                    </td>
+                    <td className="num-cell muted">—</td>
+                  </tr>
+                  <tr>
+                    <td className="accounting-indent-1 negative-amount">
+                      Less: Repair Refunds
+                    </td>
+                    <td className="num-cell negative-amount">
+                      (Rs. {Math.round(pnlRepairRefundsAmount(pnlData?.financials)).toLocaleString()})
                     </td>
                     <td className="num-cell muted">—</td>
                   </tr>
@@ -1585,7 +1620,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                         );
                       })
                       .map((row, idx) => {
-                        const bal = Number(row.balance_due || row.balance || 0);
+                        const bal = reportBalanceAmount(row);
                         const isOverdue = row.due_date && row.due_date < new Date().toISOString().slice(0, 10);
                         const name = row.customer_name || row.party_name || "Customer";
                         const phone = row.phone || row.customer_phone || "";
@@ -1760,7 +1795,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                           <td style={{ fontFamily: "var(--font-mono, monospace)", fontSize: "0.85rem" }}>{row.phone || "—"}</td>
                           <td style={{ fontFamily: "var(--font-mono, monospace)", fontWeight: "600" }}>{row.invoice_number || `#${row.id}`}</td>
                           <td className="num-cell negative-amount" style={{ fontWeight: "700" }}>
-                            Rs. {Number(row.balance_due || row.balance || 0).toLocaleString()}
+                            Rs. {reportBalanceAmount(row).toLocaleString()}
                           </td>
                           <td>{row.due_date || "—"}</td>
                         </tr>
@@ -1798,7 +1833,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
               <AccountingSummaryRibbon
                 items={[
                   {
-                    label: "Audited Turnover Sample",
+                    label: "Total Sales Turnover",
                     value: `Rs. ${Math.round(totalSalesRev).toLocaleString()}`,
                     aux: "Gross POS Volume"
                   },
@@ -1839,7 +1874,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 }
               >
                 <div style={{ padding: "10px 0" }}>
-                  <BarChart data={salesChartData} height={220} color="#3b82f6" title="Recent Turnover Trend (Rs.)" />
+                  <BarChart data={salesChartData} height={220} color="#3b82f6" title="Daily Turnover Trend (Rs.)" />
                 </div>
               </SectionCard>
             </div>
@@ -1847,7 +1882,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
 
           <SectionCard
             title="Sales Revenue & Point-of-Sale Turnover Ledger"
-            subtitle="Itemized audit of recent sales orders, payment channels, invoice reference numbers, and billed totals."
+            subtitle="Itemized audit of sales orders in the selected period, payment channels, invoice reference numbers, and billed totals."
             action={
               <div style={{ display: "flex", gap: "8px" }} className="no-print">
                 <button
@@ -1901,7 +1936,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   {salesReport.length === 0 ? (
                     <tr>
                       <td colSpan={6} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
-                        No sales transactions recorded on file.
+                        No sales transactions in the selected period.
                       </td>
                     </tr>
                   ) : (
@@ -1916,7 +1951,6 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                           (sale.payment_method && sale.payment_method.toLowerCase().includes(q))
                         );
                       })
-                      .slice(0, 50)
                       .map((sale, idx) => {
                         const amount = Number(sale.final_total || sale.total_amount || 0);
                         return (
@@ -1946,10 +1980,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 <tfoot>
                   <tr className="accounting-grand-total-row">
                     <td colSpan={5} style={{ fontWeight: "800" }}>
-                      GRAND TOTAL SAMPLED SALES REVENUE ({salesReport.slice(0, 50).length} Orders)
+                      GRAND TOTAL SALES REVENUE ({salesReport.length} Orders)
                     </td>
                     <td className="num-cell" style={{ fontWeight: "900", fontSize: "1.05rem" }}>
-                      Rs. {Math.round(salesReport.slice(0, 50).reduce((s, r) => s + Number(r.final_total || r.total_amount || 0), 0)).toLocaleString()}
+                      Rs. {Math.round(salesReport.reduce((s, r) => s + Number(r.final_total || r.total_amount || 0), 0)).toLocaleString()}
                     </td>
                   </tr>
                 </tfoot>

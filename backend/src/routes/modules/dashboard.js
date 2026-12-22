@@ -4,6 +4,7 @@ import { query } from "../../db/pool.js";
 import { todayString, badRequest } from "../../utils/http.js";
 import { assertBranchAccess, businessScopeCondition, businessScopeParams, isBusinessAdmin } from "../../middleware/auth.js";
 import { countedCondition } from "../../services/voidEffects.js";
+import { computeBranchProfitBreakdown, round2 } from "../../services/partnerEquity.js";
 
 export const dashboardRouter = Router();
 
@@ -55,7 +56,14 @@ dashboardRouter.get(
 
     const canViewProfit = isBusinessAdmin(req.user) || req.user.role_name === "top_admin";
     const monthStart = `${dateTo.slice(0, 7)}-01`;
-    const mtdParams = { ...params, monthStart };
+
+    // Branch the opening-balance dues are scoped to: the selected branch,
+    // else a branch user's own branch, else all branches.
+    const openingBranchId = branchId ?? (!isBusinessAdmin(req.user) ? req.user.branch_id : null);
+    const openingBranchCondition = openingBranchId
+      ? "AND (p.branch_id = :openingBranchId OR p.branch_id IS NULL)"
+      : "";
+    if (openingBranchId) params.openingBranchId = openingBranchId;
 
     const [
       [purchases],
@@ -64,14 +72,8 @@ dashboardRouter.get(
       [receivables],
       [payables],
       notifications,
-      cogsResult,
-      refundsResult,
-      repairsResult,
-      mtdSalesResult,
-      mtdCogsResult,
-      mtdRefundsResult,
-      mtdRepairsResult,
-      mtdExpensesResult
+      [openingReceivables],
+      [openingPayables]
     ] = await Promise.all([
       query(
         `SELECT COALESCE(SUM(total_amount), 0) AS totalPurchases,
@@ -132,179 +134,102 @@ dashboardRouter.get(
          ORDER BY n.created_at DESC LIMIT 10`,
         params
       ),
-      // --- Profit queries (only if authorized) ---
-      canViewProfit
-        ? query(
-            `SELECT COALESCE(SUM(CASE 
-               WHEN soi.mobile_unit_id IS NOT NULL THEN COALESCE(mu.cost_price, 0)
-               WHEN soi.product_id IS NOT NULL THEN COALESCE(p.cost_price, 0) * COALESCE(soi.quantity, 1)
-               ELSE 0
-             END), 0) AS totalCogs
-             FROM sale_order_items soi
-             JOIN sale_orders so ON so.id = soi.sale_order_id
-             JOIN branches b ON b.id = so.branch_id
-             LEFT JOIN mobile_units mu ON mu.id = soi.mobile_unit_id
-             LEFT JOIN products p ON p.id = soi.product_id
-             WHERE so.sale_date >= :dateFrom AND so.sale_date <= :dateTo
-               AND COALESCE(so.is_deleted, 0) = 0
-               AND ${businessScopeCondition(req.user, "b")}${branchFilter}`,
-            params
-          )
-        : Promise.resolve([{ totalCogs: 0 }]),
-      canViewProfit
-        ? query(
-            `SELECT COALESCE(SUM(r.total_refund_amount), 0) AS totalRefunds,
-                    COUNT(r.id) AS returnCount
-             FROM order_returns r
-             JOIN branches b ON b.id = r.branch_id
-             WHERE r.return_date >= :dateFrom AND r.return_date <= :dateTo
-               AND r.return_type = 'customer_return'
-               AND ${businessScopeCondition(req.user, "b")}${branchFilter}`,
-            params
-          )
-        : Promise.resolve([{ totalRefunds: 0, returnCount: 0 }]),
-      canViewProfit
-        ? query(
-            `SELECT COALESCE(SUM(rt.actual_cost), 0) AS repairRevenue,
-                    COUNT(rt.id) AS repairCount
-             FROM repair_tickets rt
-             JOIN branches b ON b.id = rt.branch_id
-             WHERE rt.status = 'delivered'
-               AND (
-                 (rt.delivered_date IS NOT NULL AND rt.delivered_date >= :dateFrom AND rt.delivered_date <= :dateTo)
-                 OR (rt.delivered_date IS NULL AND rt.received_date >= :dateFrom AND rt.received_date <= :dateTo)
-               )
-               AND ${businessScopeCondition(req.user, "b")}${branchFilter}`,
-            params
-          )
-        : Promise.resolve([{ repairRevenue: 0, repairCount: 0 }]),
-      // --- Month to Date (MTD) Profit queries ---
-      canViewProfit
-        ? query(
-            `SELECT COALESCE(SUM(so.total_amount), 0) AS totalSales,
-                    COUNT(DISTINCT so.id) AS orderCount
-             FROM sale_orders so
-             JOIN branches b ON b.id = so.branch_id
-             WHERE so.sale_date >= :monthStart AND so.sale_date <= :dateTo
-               AND COALESCE(so.is_deleted, 0) = 0
-               AND ${businessScopeCondition(req.user, "b")}${branchFilter}`,
-            mtdParams
-          )
-        : Promise.resolve([{ totalSales: 0, orderCount: 0 }]),
-      canViewProfit
-        ? query(
-            `SELECT COALESCE(SUM(CASE 
-               WHEN soi.mobile_unit_id IS NOT NULL THEN COALESCE(mu.cost_price, 0)
-               WHEN soi.product_id IS NOT NULL THEN COALESCE(p.cost_price, 0) * COALESCE(soi.quantity, 1)
-               ELSE 0
-             END), 0) AS totalCogs
-             FROM sale_order_items soi
-             JOIN sale_orders so ON so.id = soi.sale_order_id
-             JOIN branches b ON b.id = so.branch_id
-             LEFT JOIN mobile_units mu ON mu.id = soi.mobile_unit_id
-             LEFT JOIN products p ON p.id = soi.product_id
-             WHERE so.sale_date >= :monthStart AND so.sale_date <= :dateTo
-               AND COALESCE(so.is_deleted, 0) = 0
-               AND ${businessScopeCondition(req.user, "b")}${branchFilter}`,
-            mtdParams
-          )
-        : Promise.resolve([{ totalCogs: 0 }]),
-      canViewProfit
-        ? query(
-            `SELECT COALESCE(SUM(r.total_refund_amount), 0) AS totalRefunds
-             FROM order_returns r
-             JOIN branches b ON b.id = r.branch_id
-             WHERE r.return_date >= :monthStart AND r.return_date <= :dateTo
-               AND r.return_type = 'customer_return'
-               AND ${businessScopeCondition(req.user, "b")}${branchFilter}`,
-            mtdParams
-          )
-        : Promise.resolve([{ totalRefunds: 0 }]),
-      canViewProfit
-        ? query(
-            `SELECT COALESCE(SUM(rt.actual_cost), 0) AS repairRevenue
-             FROM repair_tickets rt
-             JOIN branches b ON b.id = rt.branch_id
-             WHERE rt.status = 'delivered'
-               AND (
-                 (rt.delivered_date IS NOT NULL AND rt.delivered_date >= :monthStart AND rt.delivered_date <= :dateTo)
-                 OR (rt.delivered_date IS NULL AND rt.received_date >= :monthStart AND rt.received_date <= :dateTo)
-               )
-               AND ${businessScopeCondition(req.user, "b")}${branchFilter}`,
-            mtdParams
-          )
-        : Promise.resolve([{ repairRevenue: 0 }]),
-      canViewProfit
-        ? query(
-            `SELECT COALESCE(SUM(amount), 0) AS totalExpenses
-             FROM expenses e
-             JOIN branches b ON b.id = e.branch_id
-             WHERE e.expense_date >= :monthStart AND e.expense_date <= :dateTo
-               AND COALESCE(e.is_deleted, 0) = 0
-               AND ${businessScopeCondition(req.user, "b")}${branchFilter}`,
-            mtdParams
-          )
-        : Promise.resolve([{ totalExpenses: 0 }])
+      // F5: opening balances are part of pending dues, exactly as in the
+      // receivables/payables reports. A NULL-branch party is company-level
+      // and counts in every branch view (same rule as the reports).
+      query(
+        `SELECT COALESCE(SUM(GREATEST(0, p.opening_balance - COALESCE(p.opening_balance_paid, 0))), 0) AS pendingReceivables,
+                COALESCE(SUM(CASE WHEN p.opening_balance_date >= :dateFrom AND p.opening_balance_date <= :dateTo
+                                  THEN GREATEST(0, p.opening_balance - COALESCE(p.opening_balance_paid, 0)) ELSE 0 END), 0) AS dueToday,
+                COALESCE(SUM(CASE WHEN p.opening_balance_date < :dateFrom
+                                  THEN GREATEST(0, p.opening_balance - COALESCE(p.opening_balance_paid, 0)) ELSE 0 END), 0) AS overdue
+         FROM parties p
+         WHERE p.business_id = :businessId
+           AND p.opening_balance > 0
+           AND GREATEST(0, p.opening_balance - COALESCE(p.opening_balance_paid, 0)) > 0
+           AND (p.opening_balance_type = 'receivable' OR (p.opening_balance_type IS NULL AND p.party_type = 'customer'))
+           ${openingBranchCondition}`,
+        params
+      ),
+      query(
+        `SELECT COALESCE(SUM(GREATEST(0, p.opening_balance - COALESCE(p.opening_balance_paid, 0))), 0) AS pendingPayables
+         FROM parties p
+         WHERE p.business_id = :businessId
+           AND p.opening_balance > 0
+           AND GREATEST(0, p.opening_balance - COALESCE(p.opening_balance_paid, 0)) > 0
+           AND (p.opening_balance_type = 'payable' OR (p.opening_balance_type IS NULL AND p.party_type = 'vendor'))
+           ${openingBranchCondition}`,
+        params
+      )
     ]);
 
+    // F5: dashboard dues = invoice dues + opening-balance dues (reports agree).
+    receivables.pendingReceivables = round2(
+      Number(receivables.pendingReceivables || 0) + Number(openingReceivables?.pendingReceivables || 0)
+    );
+    receivables.dueToday = round2(
+      Number(receivables.dueToday || 0) + Number(openingReceivables?.dueToday || 0)
+    );
+    receivables.overdue = round2(
+      Number(receivables.overdue || 0) + Number(openingReceivables?.overdue || 0)
+    );
+    payables.pendingPayables = round2(
+      Number(payables.pendingPayables || 0) + Number(openingPayables?.pendingPayables || 0)
+    );
+
+    // F2: profit from the one shared calculation (same as P&L, Profit
+    // Report and partner dividends); the old duplicate formula overstated it.
     let profit = null;
     if (canViewProfit) {
-      const cogsRow = cogsResult[0] || {};
-      const refundsRow = refundsResult[0] || {};
-      const repairsRow = repairsResult[0] || {};
-      const mtdSalesRow = mtdSalesResult[0] || {};
-      const mtdCogsRow = mtdCogsResult[0] || {};
-      const mtdRefundsRow = mtdRefundsResult[0] || {};
-      const mtdRepairsRow = mtdRepairsResult[0] || {};
-      const mtdExpensesRow = mtdExpensesResult[0] || {};
-
-      const dailyGrossSales = Number(sales.totalSales || 0);
-      const dailyRefunds = Number(refundsRow?.totalRefunds || 0);
-      const dailyRepairs = Number(repairsRow?.repairRevenue || 0);
-      const dailyNetTurnover = Math.max(0, dailyGrossSales - dailyRefunds) + dailyRepairs;
-      const dailyCogs = Number(cogsRow?.totalCogs || 0);
-      const dailyGrossProfit = dailyNetTurnover - dailyCogs;
-      const dailyExpenses = Number(expenses.totalExpenses || 0);
-      const dailyNetProfit = dailyGrossProfit - dailyExpenses;
-      const dailyGrossMarginPct = dailyNetTurnover > 0 ? ((dailyGrossProfit / dailyNetTurnover) * 100).toFixed(2) : "0.00";
-      const dailyNetMarginPct = dailyNetTurnover > 0 ? ((dailyNetProfit / dailyNetTurnover) * 100).toFixed(2) : "0.00";
-
-      const mtdSales = Number(mtdSalesRow?.totalSales || 0);
-      const mtdRefunds = Number(mtdRefundsRow?.totalRefunds || 0);
-      const mtdRepairs = Number(mtdRepairsRow?.repairRevenue || 0);
-      const mtdNetTurnover = Math.max(0, mtdSales - mtdRefunds) + mtdRepairs;
-      const mtdCogs = Number(mtdCogsRow?.totalCogs || 0);
-      const mtdGrossProfit = mtdNetTurnover - mtdCogs;
-      const mtdExpenses = Number(mtdExpensesRow?.totalExpenses || 0);
-      const mtdNetProfit = mtdGrossProfit - mtdExpenses;
-      const mtdGrossMarginPct = mtdNetTurnover > 0 ? ((mtdGrossProfit / mtdNetTurnover) * 100).toFixed(2) : "0.00";
-      const mtdNetMarginPct = mtdNetTurnover > 0 ? ((mtdNetProfit / mtdNetTurnover) * 100).toFixed(2) : "0.00";
+      const profitBranchId = branchId ? Number(branchId) : null;
+      const [breakdown, mtdBreakdown] = await Promise.all([
+        computeBranchProfitBreakdown(req.user.business_id, profitBranchId, dateFrom, dateTo),
+        computeBranchProfitBreakdown(req.user.business_id, profitBranchId, monthStart, dateTo)
+      ]);
+      const shape = (b) => {
+        const netTurnover = round2(b.netSales + b.netRepairRevenue);
+        return {
+          netTurnover,
+          grossMarginPct: netTurnover > 0 ? ((b.grossProfit / netTurnover) * 100).toFixed(2) : "0.00",
+          netMarginPct: netTurnover > 0 ? ((b.netProfit / netTurnover) * 100).toFixed(2) : "0.00"
+        };
+      };
+      const daily = shape(breakdown);
+      const mtd = shape(mtdBreakdown);
 
       profit = {
-        grossSales: dailyGrossSales,
-        saleRefunds: dailyRefunds,
-        repairRevenue: dailyRepairs,
-        netTurnover: dailyNetTurnover,
-        totalCogs: dailyCogs,
-        grossProfit: dailyGrossProfit,
-        grossMarginPct: dailyGrossMarginPct,
-        totalExpenses: dailyExpenses,
-        netProfit: dailyNetProfit,
-        netMarginPct: dailyNetMarginPct,
-        isProfitable: dailyNetProfit >= 0,
+        grossSales: breakdown.grossSales,
+        totalDiscounts: breakdown.totalDiscounts,
+        netSales: breakdown.netSales,
+        saleRefunds: breakdown.saleRefunds,
+        repairRevenue: breakdown.repairRevenue,
+        repairRefunds: breakdown.repairRefunds,
+        netRepairRevenue: breakdown.netRepairRevenue,
+        netTurnover: daily.netTurnover,
+        totalCogs: breakdown.totalCogs,
+        grossProfit: breakdown.grossProfit,
+        grossMarginPct: daily.grossMarginPct,
+        totalExpenses: breakdown.totalExpenses,
+        netProfit: breakdown.netProfit,
+        netMarginPct: daily.netMarginPct,
+        isProfitable: breakdown.netProfit > 0,
         mtd: {
           monthStart,
-          sales: mtdSales,
-          refunds: mtdRefunds,
-          repairs: mtdRepairs,
-          netTurnover: mtdNetTurnover,
-          totalCogs: mtdCogs,
-          grossProfit: mtdGrossProfit,
-          grossMarginPct: mtdGrossMarginPct,
-          expenses: mtdExpenses,
-          netProfit: mtdNetProfit,
-          netMarginPct: mtdNetMarginPct,
-          isProfitable: mtdNetProfit >= 0
+          sales: mtdBreakdown.grossSales,
+          totalDiscounts: mtdBreakdown.totalDiscounts,
+          netSales: mtdBreakdown.netSales,
+          refunds: mtdBreakdown.saleRefunds,
+          repairs: mtdBreakdown.repairRevenue,
+          repairRefunds: mtdBreakdown.repairRefunds,
+          netRepairRevenue: mtdBreakdown.netRepairRevenue,
+          netTurnover: mtd.netTurnover,
+          totalCogs: mtdBreakdown.totalCogs,
+          grossProfit: mtdBreakdown.grossProfit,
+          grossMarginPct: mtd.grossMarginPct,
+          expenses: mtdBreakdown.totalExpenses,
+          netProfit: mtdBreakdown.netProfit,
+          netMarginPct: mtd.netMarginPct,
+          isProfitable: mtdBreakdown.netProfit > 0
         }
       };
     }

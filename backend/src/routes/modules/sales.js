@@ -6,13 +6,26 @@ import { assertBranchAccess, businessScopeCondition, businessScopeParams, requir
 import { buildInvoiceNumber } from "../../utils/invoice.js";
 import { createAuditLog } from "../../services/audit.js";
 import { requireVoidReason, assertNoAllocatedVoucherPayments, assertNoReturns, reverseInitialBillPayment } from "../../services/voidEffects.js";
+import { resolvePeriod } from "../../utils/period.js";
 
 export const salesRouter = Router();
 
 salesRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    const { branchId, search, status, from, to } = req.query;
+    const { search, status, period } = req.query;
+    // F3: honour the branch/period the caller asked for. Date aliases:
+    // from/startDate/dateFrom and to/endDate/dateTo; `period` (this_month,
+    // last_month, this_quarter, last_quarter, this_year, custom) resolves
+    // the same way as the report endpoints when no explicit dates are sent.
+    const branchId = req.query.branchId ?? req.query.branch_id;
+    let from = req.query.from ?? req.query.startDate ?? req.query.dateFrom;
+    let to = req.query.to ?? req.query.endDate ?? req.query.dateTo;
+    if (period && !from && !to) {
+      const resolved = resolvePeriod(period, req.query.startDate, req.query.endDate);
+      from = resolved.startDate;
+      to = resolved.endDate;
+    }
     let sql = `
       SELECT so.*, p.name AS customer_name, p.phone AS customer_phone, p.cnic AS customer_cnic, b.name AS branch_name,
              (SELECT COUNT(*) FROM sale_order_items soi WHERE soi.sale_order_id = so.id) AS total_items
@@ -23,13 +36,16 @@ salesRouter.get(
     `;
     const params = businessScopeParams(req.user);
 
-    if (branchId) {
+    if (branchId && branchId !== "all") {
       sql += ` AND so.branch_id = :branchId`;
       params.branchId = branchId;
     }
-    if (status === "deleted") {
+    // Voided (soft-deleted) sales are excluded by default; they are only
+    // returned when explicitly requested with status=deleted|voided, or
+    // status=all for everything.
+    if (status === "deleted" || status === "voided" || status === "void") {
       sql += ` AND so.is_deleted = 1`;
-    } else if (status === "active") {
+    } else if (status !== "all") {
       sql += ` AND COALESCE(so.is_deleted, 0) = 0`;
     }
     if (search) {
@@ -46,6 +62,16 @@ salesRouter.get(
     }
 
     sql += ` ORDER BY so.sale_date DESC, so.id DESC`;
+
+    // Honour limit/offset safely: validated integers only, clamped.
+    const rawLimit = Number.parseInt(req.query.limit, 10);
+    if (Number.isFinite(rawLimit) && rawLimit > 0) {
+      const limit = Math.min(rawLimit, 1000);
+      const rawOffset = Number.parseInt(req.query.offset, 10);
+      const offset = Number.isFinite(rawOffset) && rawOffset > 0 ? rawOffset : 0;
+      sql += ` LIMIT ${limit} OFFSET ${offset}`;
+    }
+
     const rows = await query(sql, params);
     res.json(rows);
   })
