@@ -25,9 +25,16 @@ export function getPeriodCaption(from, to, today) {
   return `Showing figures for ${formatDisplayDate(from)} \u2013 ${formatDisplayDate(to)}`;
 }
 
+// The Stock Value card is hidden in the Manager portal only (owner ruling,
+// 22 Dec 2026); every other portal/role keeps it exactly as before.
+export function shouldShowStockValue(role) {
+  return role !== "manager";
+}
+
 export function DashboardPage({ context, onNavigate }) {
   const role = context.session?.role_name || context.session?.roleName || context.user?.role_name || context.user?.roleName;
   const isCompanyAdmin = ["business_super_admin", "admin"].includes(role);
+  const showStockValue = shouldShowStockValue(role);
 
   const today = getTodayDateStringPK();
   const [branchId, setBranchId] = useState(context.session.branch_id || context.session.branchId || "");
@@ -331,7 +338,9 @@ export function DashboardPage({ context, onNavigate }) {
             <StatCard label="Payments Made" value={`PKR ${Number(summary.purchases.paidOut).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} />
             <StatCard label="Total Expenses" value={`PKR ${Number(summary.expenses.totalExpenses).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} tone="warning" />
             <StatCard label="Inventory In Hand" value={`${summary.stock.inHandCount} units`} />
-            <StatCard label="Stock Value" value={`PKR ${Number(summary.stock.stockValue).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} />
+            {showStockValue && (
+              <StatCard label="Stock Value" value={`PKR ${Number(summary.stock.stockValue).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} />
+            )}
             <StatCard label="Pending Receivables" value={`PKR ${Number(summary.receivables.pendingReceivables).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} tone="positive" />
             <StatCard label="Pending Payables" value={`PKR ${Number(summary.payables.pendingPayables).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} tone="warning" />
             <StatCard label="Due Today" value={`PKR ${Number(summary.receivables.dueToday).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} tone="warning" />
