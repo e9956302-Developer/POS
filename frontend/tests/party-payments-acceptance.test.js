@@ -575,6 +575,11 @@ test("E2E Acceptance Checks 1-9 + Permissions + Responsive Allocation Table Matr
   assert.match(check3Totals.totalsText, /20/);
   assert.match(check3Totals.bannerText, /150 will be received.*130 applied to 2 transactions.*20 kept as advance/i);
 
+  // Explicit advance confirmation is required before saving unapplied amount
+  await page.evaluate(() => {
+    const box = document.querySelector(".party-payment-modal input[type='checkbox']");
+    if (box && !box.checked) box.click();
+  });
   await clickButtonByText(page, /Save Payment/i, ".party-payment-modal");
   await page.waitForFunction(() => !document.querySelector(".party-payment-modal"), { timeout: 5000 });
 

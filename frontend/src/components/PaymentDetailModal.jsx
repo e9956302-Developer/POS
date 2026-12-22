@@ -47,11 +47,11 @@ export function PaymentDetailModal({
     setIsDeleting(true);
     setError("");
     try {
-      await api.deletePayment(payment.id, deleteReason.trim() || undefined);
+      await api.reversePayment(payment.id, deleteReason.trim());
       if (onPaymentDeleted) onPaymentDeleted();
       onClose();
     } catch (err) {
-      setError(err.message || "Failed to delete payment");
+      setError(err.message || "Failed to reverse payment");
     } finally {
       setIsDeleting(false);
     }
@@ -225,13 +225,13 @@ export function PaymentDetailModal({
               {/* Delete / Reversal Confirmation */}
               {confirmDelete && (
                 <div className="alert warning no-print" style={{ display: "flex", flexDirection: "column", gap: "0.5rem", margin: 0 }}>
-                  <strong>Delete / Reverse Payment {payment.paymentNumber}?</strong>
+                  <strong>Reverse Payment {payment.paymentNumber}?</strong>
                   <span style={{ fontSize: "0.82rem" }}>
-                    This atomically reverses all allocations, restores transaction balances/statuses, and adjusts the cash/bank account back.
+                    This reverses all allocations, restores every bill balance and status, and adjusts cash/bank back. The voucher stays visible as Reversed for audit.
                   </span>
                   <input
                     type="text"
-                    placeholder="Reason for reversal (optional)..."
+                    placeholder="Reason for reversal (required)..."
                     value={deleteReason}
                     onChange={(e) => setDeleteReason(e.target.value)}
                     style={{ width: "100%", padding: "0.4rem 0.6rem", borderRadius: "0.375rem", border: "1px solid var(--border)" }}
@@ -240,7 +240,7 @@ export function PaymentDetailModal({
                     <button type="button" className="ghost-btn btn-sm" onClick={() => setConfirmDelete(false)} disabled={isDeleting}>
                       Cancel
                     </button>
-                    <button type="button" className="danger-btn btn-sm" onClick={handleDelete} disabled={isDeleting}>
+                    <button type="button" className="danger-btn btn-sm" onClick={handleDelete} disabled={isDeleting || !deleteReason.trim()}>
                       {isDeleting ? "Reversing..." : "Confirm Reverse"}
                     </button>
                   </div>
@@ -252,9 +252,9 @@ export function PaymentDetailModal({
 
         <div className="modal-footer no-print" style={{ padding: "0.75rem 1.25rem", borderTop: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
           <div>
-            {canDeletePayment && payment && !confirmDelete && (
+            {canDeletePayment && payment && payment.status !== "reversed" && !confirmDelete && (
               <button type="button" className="danger-btn btn-sm" onClick={() => setConfirmDelete(true)}>
-                🗑️ Reverse / Delete
+                ↩️ Reverse Payment
               </button>
             )}
           </div>

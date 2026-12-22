@@ -4,6 +4,7 @@ import { badRequest, todayString } from "../../utils/http.js";
 import { withTransaction, query } from "../../db/pool.js";
 import { assertBranchAccess, dateValue, isBusinessAdmin, hasPermission } from "../../middleware/auth.js";
 import { createAuditLog } from "../../services/audit.js";
+import { validateVoucher, isWholeRupees } from "../../services/paymentAllocation.js";
 
 export const paymentsRouter = Router();
 
@@ -95,7 +96,7 @@ paymentsRouter.get(
     if (dir === "in") {
       // Customer credit sales
       const sales = await query(
-        `SELECT so.id, so.invoice_number, so.sale_date, so.total_amount, so.paid_amount, so.balance_amount, so.branch_id
+        `SELECT so.id, so.invoice_number, so.sale_date, so.due_date, so.total_amount, so.paid_amount, so.balance_amount, so.branch_id
          FROM sale_orders so
          WHERE so.customer_id = :partyId
            AND COALESCE(so.is_deleted, 0) = 0
@@ -113,6 +114,7 @@ paymentsRouter.get(
           referenceId: s.id,
           transactionNumber: s.invoice_number || `Sale #${s.id}`,
           date: dateValue(s.sale_date) || "",
+          dueDate: dateValue(s.due_date) || "",
           totalAmount: round2(s.total_amount || 0),
           alreadyPaid: round2(s.paid_amount || 0),
           balanceDue: round2(s.balance_amount || 0)
@@ -121,7 +123,7 @@ paymentsRouter.get(
     } else {
       // Vendor credit purchases
       const purchases = await query(
-        `SELECT po.id, po.invoice_number, po.purchase_date, po.total_amount, po.paid_amount, po.balance_amount, po.branch_id
+        `SELECT po.id, po.invoice_number, po.purchase_date, po.due_date, po.total_amount, po.paid_amount, po.balance_amount, po.branch_id
          FROM purchase_orders po
          WHERE po.vendor_id = :partyId
            AND COALESCE(po.is_deleted, 0) = 0
@@ -139,11 +141,28 @@ paymentsRouter.get(
           referenceId: p.id,
           transactionNumber: p.invoice_number || `Purchase #${p.id}`,
           date: dateValue(p.purchase_date) || "",
+          dueDate: dateValue(p.due_date) || "",
           totalAmount: round2(p.total_amount || 0),
           alreadyPaid: round2(p.paid_amount || 0),
           balanceDue: round2(p.balance_amount || 0)
         });
       }
+    }
+
+    const disputes = await query(
+      `SELECT id, reference_type, reference_id, reason, created_at
+       FROM bill_disputes
+       WHERE business_id = :businessId AND party_id = :partyId AND status = 'active'`,
+      { businessId: req.user.business_id, partyId }
+    ).catch(() => []);
+    for (const tx of openTransactions) {
+      const d = disputes.find(
+        (row) => row.reference_type === tx.referenceType &&
+          (tx.referenceType === "opening_balance" || Number(row.reference_id) === Number(tx.referenceId))
+      );
+      tx.disputed = Boolean(d);
+      tx.disputeId = d ? d.id : null;
+      tx.disputeReason = d ? d.reason : "";
     }
 
     res.json({
@@ -180,6 +199,7 @@ paymentsRouter.post(
       notes,
       branchId,
       allocations,
+      confirmAdvance,
       // Legacy single order fields:
       referenceType,
       referenceId
@@ -266,6 +286,22 @@ paymentsRouter.post(
 
       const advanceAmount = round2(Math.max(0, paymentAmount - totalApplied));
 
+      // Spec validation, all errors together: whole rupees, reference for
+      // bank/cheque, and advance only when explicitly confirmed.
+      const voucherCheck = validateVoucher({
+        amount: paymentAmount,
+        allocations: allocList.map((item) => ({
+          referenceNumber: item.referenceNumber || item.referenceType,
+          appliedAmount: item.appliedAmount ?? item.amount ?? 0
+        })),
+        confirmAdvance: confirmAdvance === true,
+        paymentMethod,
+        referenceNumber
+      });
+      if (voucherCheck.errors.length) {
+        throw badRequest(voucherCheck.errors.join(". "));
+      }
+
       const result = await withTransaction(async (connection) => {
         // Idempotency check if key provided
         if (idempotencyKey) {
@@ -322,6 +358,18 @@ paymentsRouter.post(
           const refType = item.referenceType;
           const refId = item.referenceId ? Number(item.referenceId) : null;
           let refNumber = item.referenceNumber || "";
+          let balanceBefore = null;
+          let balanceAfter = null;
+
+          const [disputeRows] = await connection.execute(
+            `SELECT id, reason FROM bill_disputes
+             WHERE business_id = ? AND party_id = ? AND reference_type = ?
+               AND (reference_id <=> ?) AND status = 'active' LIMIT 1`,
+            [req.user.business_id, partyId, refType, refId]
+          ).catch(() => [[]]);
+          if (disputeRows.length) {
+            throw badRequest(`${refNumber || refType} — this bill is Disputed/Hold (${disputeRows[0].reason}) and cannot be allocated until the dispute is cleared`);
+          }
 
           if (refType === "opening_balance") {
             const [pRow] = await connection.execute(
@@ -338,6 +386,8 @@ paymentsRouter.post(
               throw badRequest(`Opening Balance — applied amount (${appliedVal}) cannot be more than its balance of ${obDue}`);
             }
 
+            balanceBefore = obDue;
+            balanceAfter = round2(obDue - appliedVal);
             const nextObPaid = round2(obPaid + appliedVal);
             await connection.execute(
               `UPDATE parties SET opening_balance_paid = ? WHERE id = ?`,
@@ -371,6 +421,8 @@ paymentsRouter.post(
             const nextPaid = round2(Number(sale.paid_amount || 0) + appliedVal);
             const nextBal = round2(Math.max(0, Number(sale.total_amount || 0) - nextPaid));
             const newStatus = nextBal <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
+            balanceBefore = curBal;
+            balanceAfter = nextBal;
 
             await connection.execute(
               `UPDATE sale_orders SET paid_amount = ?, balance_amount = ? WHERE id = ?`,
@@ -408,6 +460,8 @@ paymentsRouter.post(
             const nextPaid = round2(Number(po.paid_amount || 0) + appliedVal);
             const nextBal = round2(Math.max(0, Number(po.total_amount || 0) - nextPaid));
             const newStatus = nextBal <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
+            balanceBefore = curBal;
+            balanceAfter = nextBal;
 
             await connection.execute(
               `UPDATE purchase_orders SET paid_amount = ?, balance_amount = ? WHERE id = ?`,
@@ -425,9 +479,9 @@ paymentsRouter.post(
           // Insert allocation line
           const [allocRes] = await connection.execute(
             `INSERT INTO payment_allocations
-             (payment_id, reference_type, reference_id, reference_number, applied_amount)
-             VALUES (?, ?, ?, ?, ?)`,
-            [paymentId, refType, refId, refNumber, appliedVal]
+             (payment_id, reference_type, reference_id, reference_number, applied_amount, balance_before, balance_after)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [paymentId, refType, refId, refNumber, appliedVal, balanceBefore, balanceAfter]
           );
 
           savedAllocations.push({
@@ -435,7 +489,9 @@ paymentsRouter.post(
             referenceType: refType,
             referenceId: refId,
             referenceNumber: refNumber,
-            appliedAmount: appliedVal
+            appliedAmount: appliedVal,
+            balanceBefore,
+            balanceAfter
           });
         }
 
@@ -605,6 +661,504 @@ paymentsRouter.post(
   })
 );
 
+
+// GET: Voucher list with search, filters, paging and visible count
+paymentsRouter.get(
+  "/",
+  asyncHandler(async (req, res) => {
+    const canView =
+      isBusinessAdmin(req.user) ||
+      hasPermission(req.user, "invoices", "view") ||
+      hasPermission(req.user, "invoices", "payment") ||
+      hasPermission(req.user, "parties", "view");
+    if (!canView) throw forbidden("You do not have permission to view payment vouchers");
+
+    const { search = "", direction, partyId, paymentMethod, account, status, dateFrom, dateTo } = req.query;
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize) || 20));
+    const where = ["b.business_id = :businessId"];
+    const params = { businessId: req.user.business_id };
+    if (search) {
+      where.push("(p.payment_number LIKE :search OR pt.name LIKE :search OR pt.phone LIKE :search OR p.reference_number LIKE :search)");
+      params.search = `%${search}%`;
+    }
+    if (direction) { where.push("p.direction = :direction"); params.direction = direction; }
+    if (partyId) { where.push("p.party_id = :partyId"); params.partyId = Number(partyId); }
+    if (paymentMethod) { where.push("p.payment_method = :paymentMethod"); params.paymentMethod = paymentMethod; }
+    if (account) { where.push("COALESCE(p.account, p.payment_method) = :account"); params.account = account; }
+    if (status) { where.push("COALESCE(p.status, 'posted') = :status"); params.status = status; }
+    if (dateFrom) { where.push("p.payment_date >= :dateFrom"); params.dateFrom = dateFrom; }
+    if (dateTo) { where.push("p.payment_date <= :dateTo"); params.dateTo = dateTo; }
+    if (!isBusinessAdmin(req.user) && req.user.branch_id) {
+      where.push("p.branch_id = :branchId");
+      params.branchId = req.user.branch_id;
+    }
+    const whereSql = where.join(" AND ");
+    const [countRow] = await query(
+      `SELECT COUNT(*) AS total FROM payments p
+       JOIN branches b ON b.id = p.branch_id
+       LEFT JOIN parties pt ON pt.id = p.party_id
+       WHERE ${whereSql}`,
+      params
+    );
+    const rows = await query(
+      `SELECT p.id, p.payment_number, p.direction, p.voucher_kind, p.status, p.party_id,
+              pt.name AS party_name, pt.phone AS party_phone, p.branch_id, b.name AS branch_name,
+              p.payment_date, p.amount, p.applied_amount, p.advance_amount,
+              p.payment_method, p.account, p.reference_number
+       FROM payments p
+       JOIN branches b ON b.id = p.branch_id
+       LEFT JOIN parties pt ON pt.id = p.party_id
+       WHERE ${whereSql}
+       ORDER BY p.payment_date DESC, p.id DESC
+       LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
+      params
+    );
+    res.json({
+      total: Number(countRow?.total || 0),
+      page,
+      pageSize,
+      vouchers: rows.map((r) => ({
+        id: r.id,
+        paymentNumber: r.payment_number || `PAY-${r.id}`,
+        direction: r.direction,
+        voucherKind: r.voucher_kind || "payment",
+        status: r.status || "posted",
+        partyId: r.party_id,
+        partyName: r.party_name || "",
+        partyPhone: r.party_phone || "",
+        branchId: r.branch_id,
+        branchName: r.branch_name || "",
+        paymentDate: dateValue(r.payment_date) || "",
+        amount: round2(r.amount),
+        appliedAmount: round2(r.applied_amount || 0),
+        advanceAmount: round2(r.advance_amount || 0),
+        paymentMethod: r.payment_method,
+        account: r.account || r.payment_method,
+        referenceNumber: r.reference_number || ""
+      }))
+    });
+  })
+);
+
+// POST: Mark a bill Disputed/Hold with a mandatory reason
+paymentsRouter.post(
+  "/disputes",
+  asyncHandler(async (req, res) => {
+    const { partyId, referenceType, referenceId, referenceNumber, reason, branchId } = req.body;
+    const canMark =
+      isBusinessAdmin(req.user) ||
+      hasPermission(req.user, "invoices", "payment") ||
+      hasPermission(req.user, "parties", "edit") ||
+      hasPermission(req.user, "parties", "create");
+    if (!canMark) throw forbidden("You do not have permission to mark bills disputed");
+    if (!partyId || !referenceType) throw badRequest("partyId and referenceType are required");
+    if (!reason || !String(reason).trim()) throw badRequest("Dispute reason is required");
+
+    const [party] = await query(
+      `SELECT * FROM parties WHERE id = :partyId AND business_id = :businessId`,
+      { partyId, businessId: req.user.business_id }
+    );
+    if (!party) throw badRequest("Party not found");
+    const effectiveBranchId = branchId || party.branch_id || req.user.branch_id;
+    if (effectiveBranchId) await assertBranchAccess(req.user, effectiveBranchId);
+
+    const [existing] = await query(
+      `SELECT id FROM bill_disputes
+       WHERE business_id = ? AND party_id = ? AND reference_type = ?
+         AND (reference_id <=> ?) AND status = 'active' LIMIT 1`,
+      [req.user.business_id, partyId, referenceType, referenceId ? Number(referenceId) : null]
+    );
+    if (existing) throw badRequest("This bill is already Disputed/Hold");
+
+    const result = await withTransaction(async (connection) => {
+      const [ins] = await connection.execute(
+        `INSERT INTO bill_disputes
+         (business_id, branch_id, party_id, reference_type, reference_id, reference_number, reason, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [req.user.business_id, effectiveBranchId || null, partyId, referenceType,
+         referenceId ? Number(referenceId) : null, referenceNumber || null, String(reason).trim(), req.user.id]
+      );
+      await createAuditLog(connection, {
+        userId: req.user.id,
+        actionType: "mark_bill_disputed",
+        entityType: referenceType,
+        entityId: referenceId || partyId,
+        details: { partyId, referenceNumber, reason: String(reason).trim() }
+      });
+      return { id: ins.insertId };
+    });
+    res.status(201).json({ id: result.id, disputed: true, reason: String(reason).trim() });
+  })
+);
+
+// POST: Clear a dispute with a mandatory reason
+paymentsRouter.post(
+  "/disputes/:id/clear",
+  asyncHandler(async (req, res) => {
+    const reason = req.body?.reason ? String(req.body.reason).trim() : "";
+    if (!reason) throw badRequest("Clearing a dispute requires a reason");
+    const canClear =
+      isBusinessAdmin(req.user) ||
+      hasPermission(req.user, "invoices", "payment") ||
+      hasPermission(req.user, "parties", "edit");
+    if (!canClear) throw forbidden("You do not have permission to clear disputes");
+
+    const [dispute] = await query(
+      `SELECT * FROM bill_disputes WHERE id = ? AND business_id = ?`,
+      [req.params.id, req.user.business_id]
+    );
+    if (!dispute) throw badRequest("Dispute not found");
+    if (dispute.status !== "active") throw badRequest("This dispute is already cleared");
+    if (dispute.branch_id) await assertBranchAccess(req.user, dispute.branch_id);
+
+    await withTransaction(async (connection) => {
+      await connection.execute(
+        `UPDATE bill_disputes
+         SET status = 'cleared', cleared_by = ?, cleared_reason = ?, cleared_at = NOW()
+         WHERE id = ?`,
+        [req.user.id, reason, dispute.id]
+      );
+      await createAuditLog(connection, {
+        userId: req.user.id,
+        actionType: "clear_bill_dispute",
+        entityType: dispute.reference_type,
+        entityId: dispute.reference_id || dispute.party_id,
+        details: { disputeId: dispute.id, reason }
+      });
+    });
+    res.json({ id: dispute.id, disputed: false });
+  })
+);
+
+// POST: Apply an existing party advance to open bills (no cash/bank entry)
+paymentsRouter.post(
+  "/apply-advance",
+  asyncHandler(async (req, res) => {
+    const { partyId, direction, amount, paymentDate, branchId, allocations, notes } = req.body;
+    const idempotencyKey = (req.headers["idempotency-key"] || req.body.idempotencyKey || "").toString().trim() || null;
+    const canApply =
+      isBusinessAdmin(req.user) ||
+      hasPermission(req.user, "invoices", "payment") ||
+      hasPermission(req.user, "parties", "create");
+    if (!canApply) throw forbidden("You do not have permission to apply advance");
+    if (!partyId) throw badRequest("Party is required");
+    if (!direction || !["in", "out"].includes(direction)) throw badRequest("Direction must be 'in' or 'out'");
+    const applyAmount = round2(amount);
+    if (!(applyAmount > 0)) throw badRequest("Amount must be greater than zero");
+    if (!isWholeRupees(applyAmount)) throw badRequest("Amount must be in whole rupees");
+    const date = paymentDate || todayString();
+    if (String(date).slice(0, 10) > todayString()) throw badRequest("Payment date cannot be in the future");
+
+    const allocList = (Array.isArray(allocations) ? allocations : []).filter(
+      (a) => round2(a.appliedAmount ?? a.amount ?? 0) > 0
+    );
+    const totalApplied = round2(allocList.reduce((s, a) => s + round2(a.appliedAmount ?? a.amount ?? 0), 0));
+    if (totalApplied !== applyAmount) {
+      throw badRequest(`Allocations (${totalApplied}) must equal the advance amount being applied (${applyAmount})`);
+    }
+
+    const [party] = await query(
+      `SELECT * FROM parties WHERE id = :partyId AND business_id = :businessId`,
+      { partyId, businessId: req.user.business_id }
+    );
+    if (!party) throw badRequest("Party not found");
+    const effectiveBranchId = branchId || party.branch_id || req.user.branch_id;
+    await assertBranchAccess(req.user, effectiveBranchId);
+
+    const result = await withTransaction(async (connection) => {
+      if (idempotencyKey) {
+        const [existing] = await connection.execute(
+          `SELECT id, payment_number FROM payments WHERE created_by = ? AND idempotency_key = ? LIMIT 1`,
+          [req.user.id, idempotencyKey]
+        );
+        if (existing.length) {
+          return { id: existing[0].id, paymentNumber: existing[0].payment_number, duplicate: true };
+        }
+      }
+      const [pRow] = await connection.execute(
+        `SELECT advance_balance FROM parties WHERE id = ? AND business_id = ? FOR UPDATE`,
+        [partyId, req.user.business_id]
+      );
+      const advanceBalance = round2(pRow[0]?.advance_balance || 0);
+      if (applyAmount > advanceBalance) {
+        throw badRequest(`Advance balance is Rs ${advanceBalance}; cannot apply Rs ${applyAmount}`);
+      }
+
+      const paymentNumber = await generatePaymentNumber(connection, direction, date);
+      const [payResult] = await connection.execute(
+        `INSERT INTO payments
+         (payment_number, reference_type, reference_id, direction, branch_id, party_id,
+          payment_method, account, amount, applied_amount, advance_amount, voucher_kind,
+          payment_date, idempotency_key, notes, created_by)
+         VALUES (?, 'party', ?, ?, ?, ?, 'advance', 'advance', ?, ?, 0, 'advance_application', ?, ?, ?, ?)`,
+        [paymentNumber, partyId, direction, effectiveBranchId, partyId,
+         applyAmount, totalApplied, date, idempotencyKey, notes || null, req.user.id]
+      );
+      const paymentId = payResult.insertId;
+      const savedAllocations = [];
+
+      for (const item of allocList) {
+        const appliedVal = round2(item.appliedAmount ?? item.amount ?? 0);
+        const refType = item.referenceType;
+        const refId = item.referenceId ? Number(item.referenceId) : null;
+        let refNumber = item.referenceNumber || "";
+        let balanceBefore = null;
+        let balanceAfter = null;
+
+        const [disputeRows] = await connection.execute(
+          `SELECT id, reason FROM bill_disputes
+           WHERE business_id = ? AND party_id = ? AND reference_type = ?
+             AND (reference_id <=> ?) AND status = 'active' LIMIT 1`,
+          [req.user.business_id, partyId, refType, refId]
+        ).catch(() => [[]]);
+        if (disputeRows.length) {
+          throw badRequest(`${refNumber || refType} — this bill is Disputed/Hold and cannot be allocated until the dispute is cleared`);
+        }
+
+        if (refType === "opening_balance") {
+          const [obRow] = await connection.execute(
+            `SELECT opening_balance, opening_balance_paid FROM parties WHERE id = ? FOR UPDATE`,
+            [partyId]
+          );
+          const obDue = round2(Math.max(0, Number(obRow[0].opening_balance || 0) - Number(obRow[0].opening_balance_paid || 0)));
+          if (appliedVal > obDue) throw badRequest(`Opening Balance — applied amount (${appliedVal}) cannot be more than its balance of ${obDue}`);
+          balanceBefore = obDue;
+          balanceAfter = round2(obDue - appliedVal);
+          await connection.execute(
+            `UPDATE parties SET opening_balance_paid = COALESCE(opening_balance_paid, 0) + ? WHERE id = ?`,
+            [appliedVal, partyId]
+          );
+          refNumber = "Opening Balance";
+        } else if (refType === "sale" || refType === "purchase") {
+          const isSale = refType === "sale";
+          if (isSale && direction !== "in") throw badRequest("Sales can only be allocated in a customer receipt");
+          if (!isSale && direction !== "out") throw badRequest("Purchases can only be allocated in a supplier payment");
+          const orderTable = isSale ? "sale_orders" : "purchase_orders";
+          const ledgerTable = isSale ? "receivables" : "payables";
+          const partyCol = isSale ? "customer_id" : "vendor_id";
+          const [rows] = await connection.execute(
+            `SELECT o.id, o.${partyCol} AS party_id, o.invoice_number, o.total_amount, o.paid_amount, o.balance_amount
+             FROM ${orderTable} o JOIN branches b ON b.id = o.branch_id
+             WHERE o.id = ? AND b.business_id = ? AND COALESCE(o.is_deleted, 0) = 0 FOR UPDATE`,
+            [refId, req.user.business_id]
+          );
+          if (!rows.length) throw badRequest(`${refType} #${refId} not found or is voided`);
+          const order = rows[0];
+          if (Number(order.party_id) !== Number(partyId)) throw badRequest(`${order.invoice_number} does not belong to this party`);
+          const curBal = round2(order.balance_amount || 0);
+          refNumber = order.invoice_number || `${refType} #${refId}`;
+          if (appliedVal > curBal) throw badRequest(`${refNumber} — applied amount (${appliedVal}) cannot be more than its balance of ${curBal}`);
+          const nextPaid = round2(Number(order.paid_amount || 0) + appliedVal);
+          const nextBal = round2(Math.max(0, Number(order.total_amount || 0) - nextPaid));
+          const newStatus = nextBal <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
+          balanceBefore = curBal;
+          balanceAfter = nextBal;
+          await connection.execute(`UPDATE ${orderTable} SET paid_amount = ?, balance_amount = ? WHERE id = ?`, [nextPaid, nextBal, refId]);
+          await connection.execute(
+            `UPDATE ${ledgerTable} SET paid_amount = ?, balance_amount = ?, status = ? WHERE ${isSale ? "sale_order_id" : "purchase_order_id"} = ?`,
+            [nextPaid, nextBal, newStatus, refId]
+          );
+        } else {
+          throw badRequest(`Unknown allocation reference type: ${refType}`);
+        }
+
+        await connection.execute(
+          `INSERT INTO payment_allocations
+           (payment_id, reference_type, reference_id, reference_number, applied_amount, balance_before, balance_after)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [paymentId, refType, refId, refNumber, appliedVal, balanceBefore, balanceAfter]
+        );
+        savedAllocations.push({ referenceType: refType, referenceId: refId, referenceNumber: refNumber, appliedAmount: appliedVal, balanceBefore, balanceAfter });
+      }
+
+      // Reduce party advance and mark source vouchers' advance as applied (FIFO)
+      await connection.execute(
+        `UPDATE parties SET advance_balance = GREATEST(0, ROUND(COALESCE(advance_balance, 0) - ?, 2)) WHERE id = ?`,
+        [applyAmount, partyId]
+      );
+      let remainingToMark = applyAmount;
+      const [sources] = await connection.execute(
+        `SELECT id, advance_amount, advance_applied_amount FROM payments
+         WHERE party_id = ? AND advance_amount > COALESCE(advance_applied_amount, 0)
+           AND COALESCE(status, 'posted') = 'posted' AND COALESCE(voucher_kind, 'payment') = 'payment'
+         ORDER BY payment_date ASC, id ASC FOR UPDATE`,
+        [partyId]
+      );
+      for (const src of sources) {
+        if (remainingToMark <= 0) break;
+        const available = round2(Number(src.advance_amount) - Number(src.advance_applied_amount || 0));
+        const mark = round2(Math.min(available, remainingToMark));
+        await connection.execute(
+          `UPDATE payments SET advance_applied_amount = COALESCE(advance_applied_amount, 0) + ? WHERE id = ?`,
+          [mark, src.id]
+        );
+        remainingToMark = round2(remainingToMark - mark);
+      }
+
+      await createAuditLog(connection, {
+        userId: req.user.id,
+        actionType: "apply_advance",
+        entityType: "payment",
+        entityId: paymentId,
+        details: { paymentNumber, partyId, direction, amount: applyAmount, allocationsCount: savedAllocations.length }
+      });
+      return { id: paymentId, paymentNumber, partyId, direction, amount: applyAmount, appliedAmount: totalApplied, advanceAmount: 0, voucherKind: "advance_application", allocations: savedAllocations };
+    });
+    res.status(201).json(result);
+  })
+);
+
+// Reverse a voucher: original stays visible as Reversed with allocations
+// intact; every bill, advance and derived ledger/cash effect is restored.
+async function reversePaymentVoucher(req, paymentId, reason) {
+  return withTransaction(async (connection) => {
+    const [payRows] = await connection.execute(
+      `SELECT p.* FROM payments p
+       LEFT JOIN branches b ON b.id = p.branch_id
+       WHERE p.id = ? AND (p.branch_id IS NULL OR b.business_id = ?)
+       FOR UPDATE`,
+      [paymentId, req.user.business_id]
+    );
+    if (!payRows.length) throw badRequest("Payment record not found");
+    const payment = payRows[0];
+    if ((payment.status || "posted") === "reversed") {
+      throw badRequest(`${payment.payment_number || paymentId} is already reversed`);
+    }
+    if (payment.branch_id) await assertBranchAccess(req.user, payment.branch_id, connection);
+
+    const advanceVal = round2(payment.advance_amount || 0);
+    const advanceApplied = round2(payment.advance_applied_amount || 0);
+    if (advanceApplied > 0) {
+      throw badRequest(
+        `Rs ${advanceApplied} of this voucher's advance has already been applied to a bill. Reverse that advance application first, then reverse ${payment.payment_number || "this voucher"}`
+      );
+    }
+
+    const [allocations] = await connection.execute(
+      `SELECT * FROM payment_allocations WHERE payment_id = ? ORDER BY id ASC`,
+      [paymentId]
+    );
+    for (const alloc of allocations) {
+      const appliedVal = round2(alloc.applied_amount || 0);
+      if (appliedVal <= 0) continue;
+      if (alloc.reference_type === "opening_balance") {
+        if (payment.party_id) {
+          await connection.execute(
+            `UPDATE parties SET opening_balance_paid = GREATEST(0, ROUND(COALESCE(opening_balance_paid, 0) - ?, 2)) WHERE id = ?`,
+            [appliedVal, payment.party_id]
+          );
+        }
+      } else if ((alloc.reference_type === "sale" || alloc.reference_type === "purchase") && alloc.reference_id) {
+        const isSale = alloc.reference_type === "sale";
+        const orderTable = isSale ? "sale_orders" : "purchase_orders";
+        const ledgerTable = isSale ? "receivables" : "payables";
+        const [rows] = await connection.execute(
+          `SELECT id, total_amount, paid_amount, balance_amount FROM ${orderTable} WHERE id = ? FOR UPDATE`,
+          [alloc.reference_id]
+        );
+        if (rows.length) {
+          const order = rows[0];
+          const nextPaid = round2(Math.max(0, Number(order.paid_amount || 0) - appliedVal));
+          const nextBal = round2(Math.min(Number(order.total_amount || 0), Number(order.balance_amount || 0) + appliedVal));
+          const status = nextBal <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
+          await connection.execute(`UPDATE ${orderTable} SET paid_amount = ?, balance_amount = ? WHERE id = ?`, [nextPaid, nextBal, alloc.reference_id]);
+          await connection.execute(
+            `UPDATE ${ledgerTable} SET paid_amount = ?, balance_amount = ?, status = ? WHERE ${isSale ? "sale_order_id" : "purchase_order_id"} = ?`,
+            [nextPaid, nextBal, status, alloc.reference_id]
+          );
+        }
+      }
+    }
+
+    if (payment.voucher_kind === "advance_application") {
+      // Restore the advance balance and un-mark source vouchers (newest first)
+      const amount = round2(payment.amount || 0);
+      if (payment.party_id) {
+        await connection.execute(
+          `UPDATE parties SET advance_balance = COALESCE(advance_balance, 0) + ? WHERE id = ?`,
+          [amount, payment.party_id]
+        );
+        let remaining = amount;
+        const [sources] = await connection.execute(
+          `SELECT id, advance_applied_amount FROM payments
+           WHERE party_id = ? AND COALESCE(advance_applied_amount, 0) > 0
+           ORDER BY payment_date DESC, id DESC FOR UPDATE`,
+          [payment.party_id]
+        );
+        for (const src of sources) {
+          if (remaining <= 0) break;
+          const unmark = round2(Math.min(Number(src.advance_applied_amount || 0), remaining));
+          await connection.execute(
+            `UPDATE payments SET advance_applied_amount = GREATEST(0, COALESCE(advance_applied_amount, 0) - ?) WHERE id = ?`,
+            [unmark, src.id]
+          );
+          remaining = round2(remaining - unmark);
+        }
+      }
+    } else if (advanceVal > 0 && payment.party_id) {
+      await connection.execute(
+        `UPDATE parties SET advance_balance = GREATEST(0, ROUND(COALESCE(advance_balance, 0) - ?, 2)) WHERE id = ?`,
+        [advanceVal, payment.party_id]
+      );
+    }
+
+    await connection.execute(
+      `UPDATE payments
+       SET status = 'reversed', reversed_by = ?, reversed_at = NOW(), reversal_reason = ?
+       WHERE id = ?`,
+      [req.user.id, reason, paymentId]
+    );
+    await createAuditLog(connection, {
+      userId: req.user.id,
+      actionType: "reverse_payment",
+      entityType: "payment",
+      entityId: paymentId,
+      details: {
+        paymentNumber: payment.payment_number,
+        amount: payment.amount,
+        partyId: payment.party_id,
+        direction: payment.direction,
+        allocationsRestored: allocations.length,
+        reason
+      }
+    });
+    return {
+      success: true,
+      id: Number(paymentId),
+      paymentNumber: payment.payment_number,
+      status: "reversed",
+      allocationsRestored: allocations.length,
+      message: "Payment reversed; all allocations restored"
+    };
+  });
+}
+
+function canReversePayment(user) {
+  return (
+    isBusinessAdmin(user) ||
+    hasPermission(user, "invoices", "delete") ||
+    hasPermission(user, "parties", "delete") ||
+    hasPermission(user, "sales", "delete") ||
+    hasPermission(user, "purchases", "delete") ||
+    hasPermission(user, "cash_register", "delete")
+  );
+}
+
+// POST: Reverse a voucher with a mandatory reason
+paymentsRouter.post(
+  "/:id/reverse",
+  asyncHandler(async (req, res) => {
+    const reason = req.body?.reason ? String(req.body.reason).trim() : "";
+    if (!reason) throw badRequest("Reversal reason is required");
+    if (!canReversePayment(req.user)) {
+      throw forbidden("Permission denied: You do not have permission to reverse payment records");
+    }
+    const result = await reversePaymentVoucher(req, req.params.id, reason);
+    res.json(result);
+  })
+);
+
 // GET: Single payment detail view with full header & allocation breakdown
 paymentsRouter.get(
   "/:id",
@@ -689,8 +1243,8 @@ paymentsRouter.get(
         transactionDate: txDate,
         totalAmount: currentTotal,
         appliedAmount: appliedAmt,
-        balanceBefore: round2(currentBalance + appliedAmt),
-        balanceAfter: currentBalance,
+        balanceBefore: a.balance_before != null ? round2(a.balance_before) : round2(currentBalance + appliedAmt),
+        balanceAfter: a.balance_after != null ? round2(a.balance_after) : currentBalance,
         statusAfter: currentBalance <= 0 ? "Paid" : currentPaid > 0 ? "Partially Paid" : "Unpaid"
       });
     }
@@ -712,6 +1266,10 @@ paymentsRouter.get(
       account: payment.account || payment.payment_method || "cash",
       paymentMethod: payment.payment_method || "cash",
       referenceNumber: payment.reference_number || "",
+      status: payment.status || "posted",
+      voucherKind: payment.voucher_kind || "payment",
+      reversalReason: payment.reversal_reason || "",
+      reversedAt: payment.reversed_at || null,
       notes: payment.notes || "",
       createdByName: payment.created_by_name || "System",
       createdAt: payment.created_at,
@@ -720,194 +1278,16 @@ paymentsRouter.get(
   })
 );
 
-// DELETE: Delete a payment and reverse all allocations atomically
+// DELETE: legacy route kept for existing screens; now reverses the voucher
+// and retains it for audit instead of hard-deleting it.
 paymentsRouter.delete(
   "/:id",
   asyncHandler(async (req, res) => {
-    const paymentId = req.params.id;
-    const reason = req.body?.reason ? String(req.body.reason).trim() : null;
-
-    // Check user permission
-    const canDelete =
-      isBusinessAdmin(req.user) ||
-      hasPermission(req.user, "invoices", "delete") ||
-      hasPermission(req.user, "parties", "delete") ||
-      hasPermission(req.user, "sales", "delete") ||
-      hasPermission(req.user, "purchases", "delete") ||
-      hasPermission(req.user, "cash_register", "delete");
-
-    if (!canDelete) {
-      throw forbidden("Permission denied: You do not have permission to delete payment records");
+    if (!canReversePayment(req.user)) {
+      throw forbidden("Permission denied: You do not have permission to reverse payment records");
     }
-
-    const result = await withTransaction(async (connection) => {
-      const [payRows] = await connection.execute(
-        `SELECT p.*
-         FROM payments p
-         LEFT JOIN branches b ON b.id = p.branch_id
-         WHERE p.id = ? AND (p.branch_id IS NULL OR b.business_id = ?)
-         FOR UPDATE`,
-        [paymentId, req.user.business_id]
-      );
-      if (!payRows.length) {
-        throw badRequest("Payment record not found");
-      }
-      const payment = payRows[0];
-
-      if (payment.branch_id) {
-        await assertBranchAccess(req.user, payment.branch_id, connection);
-      }
-
-      // Fetch allocations for this payment
-      const [allocations] = await connection.execute(
-        `SELECT * FROM payment_allocations WHERE payment_id = ?`,
-        [paymentId]
-      );
-
-      if (allocations.length > 0) {
-        // Reverse each allocation
-        for (const alloc of allocations) {
-          const appliedVal = round2(alloc.applied_amount || 0);
-          if (appliedVal <= 0) continue;
-
-          if (alloc.reference_type === "opening_balance") {
-            if (payment.party_id) {
-              await connection.execute(
-                `UPDATE parties
-                 SET opening_balance_paid = GREATEST(0, ROUND(COALESCE(opening_balance_paid, 0) - ?, 2))
-                 WHERE id = ?`,
-                [appliedVal, payment.party_id]
-              );
-            }
-          } else if (alloc.reference_type === "sale" && alloc.reference_id) {
-            const [soRow] = await connection.execute(
-              `SELECT id, total_amount, paid_amount, balance_amount
-               FROM sale_orders WHERE id = ? FOR UPDATE`,
-              [alloc.reference_id]
-            );
-            if (soRow.length) {
-              const so = soRow[0];
-              const nextPaid = round2(Math.max(0, Number(so.paid_amount || 0) - appliedVal));
-              const nextBal = round2(Math.min(Number(so.total_amount || 0), Number(so.balance_amount || 0) + appliedVal));
-              const status = nextBal <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
-
-              await connection.execute(
-                `UPDATE sale_orders SET paid_amount = ?, balance_amount = ? WHERE id = ?`,
-                [nextPaid, nextBal, alloc.reference_id]
-              );
-              await connection.execute(
-                `UPDATE receivables SET paid_amount = ?, balance_amount = ?, status = ? WHERE sale_order_id = ?`,
-                [nextPaid, nextBal, status, alloc.reference_id]
-              );
-            }
-          } else if (alloc.reference_type === "purchase" && alloc.reference_id) {
-            const [poRow] = await connection.execute(
-              `SELECT id, total_amount, paid_amount, balance_amount
-               FROM purchase_orders WHERE id = ? FOR UPDATE`,
-              [alloc.reference_id]
-            );
-            if (poRow.length) {
-              const po = poRow[0];
-              const nextPaid = round2(Math.max(0, Number(po.paid_amount || 0) - appliedVal));
-              const nextBal = round2(Math.min(Number(po.total_amount || 0), Number(po.balance_amount || 0) + appliedVal));
-              const status = nextBal <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
-
-              await connection.execute(
-                `UPDATE purchase_orders SET paid_amount = ?, balance_amount = ? WHERE id = ?`,
-                [nextPaid, nextBal, alloc.reference_id]
-              );
-              await connection.execute(
-                `UPDATE payables SET paid_amount = ?, balance_amount = ?, status = ? WHERE purchase_order_id = ?`,
-                [nextPaid, nextBal, status, alloc.reference_id]
-              );
-            }
-          }
-        }
-
-        // Reverse advance amount on party
-        const advanceVal = round2(payment.advance_amount || 0);
-        if (advanceVal > 0 && payment.party_id) {
-          await connection.execute(
-            `UPDATE parties
-             SET advance_balance = GREATEST(0, ROUND(COALESCE(advance_balance, 0) - ?, 2))
-             WHERE id = ?`,
-            [advanceVal, payment.party_id]
-          );
-        }
-
-        // Delete allocations
-        await connection.execute(
-          `DELETE FROM payment_allocations WHERE payment_id = ?`,
-          [paymentId]
-        );
-      } else {
-        // Legacy single payment or pure advance party payment reversal
-        const advanceVal = round2(payment.advance_amount || 0);
-        if (payment.reference_type === "party" && advanceVal > 0 && payment.party_id) {
-          await connection.execute(
-            `UPDATE parties
-             SET advance_balance = GREATEST(0, ROUND(COALESCE(advance_balance, 0) - ?, 2))
-             WHERE id = ?`,
-            [advanceVal, payment.party_id]
-          );
-        }
-
-        const refType = payment.reference_type;
-        const refId = payment.reference_id;
-        const pAmount = round2(payment.amount || 0);
-
-        if (refType === "sale" && refId) {
-          const [soRow] = await connection.execute(
-            `SELECT id, total_amount, paid_amount, balance_amount FROM sale_orders WHERE id = ? FOR UPDATE`,
-            [refId]
-          );
-          if (soRow.length) {
-            const so = soRow[0];
-            const nextPaid = round2(Math.max(0, Number(so.paid_amount || 0) - pAmount));
-            const nextBal = round2(Math.min(Number(so.total_amount || 0), Number(so.balance_amount || 0) + pAmount));
-            const status = nextBal <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
-
-            await connection.execute(`UPDATE sale_orders SET paid_amount = ?, balance_amount = ? WHERE id = ?`, [nextPaid, nextBal, refId]);
-            await connection.execute(`UPDATE receivables SET paid_amount = ?, balance_amount = ?, status = ? WHERE sale_order_id = ?`, [nextPaid, nextBal, status, refId]);
-          }
-        } else if (refType === "purchase" && refId) {
-          const [poRow] = await connection.execute(
-            `SELECT id, total_amount, paid_amount, balance_amount FROM purchase_orders WHERE id = ? FOR UPDATE`,
-            [refId]
-          );
-          if (poRow.length) {
-            const po = poRow[0];
-            const nextPaid = round2(Math.max(0, Number(po.paid_amount || 0) - pAmount));
-            const nextBal = round2(Math.min(Number(po.total_amount || 0), Number(po.balance_amount || 0) + pAmount));
-            const status = nextBal <= 0 ? "paid" : nextPaid > 0 ? "partial" : "pending";
-
-            await connection.execute(`UPDATE purchase_orders SET paid_amount = ?, balance_amount = ? WHERE id = ?`, [nextPaid, nextBal, refId]);
-            await connection.execute(`UPDATE payables SET paid_amount = ?, balance_amount = ?, status = ? WHERE purchase_order_id = ?`, [nextPaid, nextBal, status, refId]);
-          }
-        }
-      }
-
-      // Delete payment record
-      await connection.execute(`DELETE FROM payments WHERE id = ?`, [paymentId]);
-
-      // Audit Log
-      await createAuditLog(connection, {
-        userId: req.user.id,
-        actionType: "delete_payment",
-        entityType: "payment",
-        entityId: paymentId,
-        details: {
-          paymentNumber: payment.payment_number,
-          amount: payment.amount,
-          partyId: payment.party_id,
-          direction: payment.direction,
-          ...(reason ? { reason } : {})
-        }
-      });
-
-      return { success: true, message: "Payment deleted and reversed successfully" };
-    });
-
+    const reason = req.body?.reason ? String(req.body.reason).trim() : "Reversed from payment detail";
+    const result = await reversePaymentVoucher(req, req.params.id, reason);
     res.json(result);
   })
 );

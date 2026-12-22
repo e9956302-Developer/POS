@@ -60,6 +60,9 @@ export function PartyPaymentModal({
   const [submitError, setSubmitError] = useState("");
   const [amountError, setAmountError] = useState("");
   const [rowErrors, setRowErrors] = useState({});
+  const [confirmAdvance, setConfirmAdvance] = useState(false);
+  const [disputeBusyId, setDisputeBusyId] = useState(null);
+  const idempotencyKeyRef = useRef(null);
 
   const initialTxAppliedRef = useRef(false);
 
@@ -76,12 +79,16 @@ export function PartyPaymentModal({
       setSubmitError("");
       setAmountError("");
       setRowErrors({});
+      setConfirmAdvance(false);
+      idempotencyKeyRef.current = null;
       setOpenTransactions([]);
       return;
     }
     setSelectedPartyId(preselectedPartyId ? String(preselectedPartyId) : "");
     setSelectedBranchId(defaultBranchId ? String(defaultBranchId) : branches[0]?.id ? String(branches[0].id) : "");
     setDirection(initialDirection || "in");
+    setConfirmAdvance(false);
+    idempotencyKeyRef.current = `pay-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     if (initialTransaction && initialTransaction.balanceDue) {
       setAmountInput(String(initialTransaction.balanceDue));
     } else {
@@ -97,7 +104,7 @@ export function PartyPaymentModal({
 
     let manualSum = 0;
     for (const r of currentRows) {
-      if (r.isManual) {
+      if (r.isManual && !r.disputed) {
         manualSum = round2(manualSum + Math.max(0, Number(r.appliedAmount || 0)));
       }
     }
@@ -105,6 +112,9 @@ export function PartyPaymentModal({
     let remainingForUntouched = round2(Math.max(0, totalPayment - manualSum));
 
     return currentRows.map((row) => {
+      if (row.disputed) {
+        return { ...row, appliedAmount: 0, appliedText: "0" };
+      }
       if (row.isManual) {
         return row; // Never override user-edited rows
       }
@@ -269,6 +279,36 @@ export function PartyPaymentModal({
     });
   };
 
+  const handleToggleDispute = async (row) => {
+    const reason = window.prompt(
+      row.disputed
+        ? `Clear dispute on ${row.transactionNumber}? Enter the reason:`
+        : `Mark ${row.transactionNumber} Disputed/Hold? Enter the reason:`
+    );
+    if (!reason || !reason.trim()) return;
+    setDisputeBusyId(row.id);
+    setSubmitError("");
+    try {
+      if (row.disputed && row.disputeId) {
+        await api.clearBillDispute(row.disputeId, reason.trim());
+      } else {
+        await api.markBillDisputed({
+          partyId: Number(selectedPartyId),
+          branchId: selectedBranchId ? Number(selectedBranchId) : undefined,
+          referenceType: row.referenceType,
+          referenceId: row.referenceId,
+          referenceNumber: row.transactionNumber,
+          reason: reason.trim()
+        });
+      }
+      await fetchOpenTransactions(selectedPartyId, direction, selectedBranchId, amountInput, null);
+    } catch (err) {
+      setSubmitError(err.message || "Failed to update dispute");
+    } finally {
+      setDisputeBusyId(null);
+    }
+  };
+
   // Calculations for Totals Area
   const rawPaymentNum = Number(amountInput);
   const paymentAmountNum = !isNaN(rawPaymentNum) && rawPaymentNum > 0 ? round2(rawPaymentNum) : 0;
@@ -355,6 +395,14 @@ export function PartyPaymentModal({
       }
     }
 
+    if (unappliedAmount > 0 && !confirmAdvance) {
+      setSubmitError(`Unallocated amount is PKR ${unappliedAmount.toLocaleString()}. Allocate it, reduce the amount, or tick Confirm Advance.`);
+      return;
+    }
+    if ((paymentMethod === "bank_transfer" || paymentMethod === "cheque") && !referenceNumber.trim()) {
+      setSubmitError("Reference Number is required for Bank Transfer and Cheque.");
+      return;
+    }
     if (hasRowErrors) {
       const firstErr = Object.values(rowErrors)[0];
       setSubmitError(firstErr || "Please fix allocation errors before saving.");
@@ -382,7 +430,9 @@ export function PartyPaymentModal({
         referenceNumber: referenceNumber.trim() || undefined,
         notes: notes.trim(),
         branchId: selectedBranchId ? Number(selectedBranchId) : partyInfo?.branchId || undefined,
-        allocations: allocationsPayload
+        allocations: allocationsPayload,
+        confirmAdvance,
+        idempotencyKey: idempotencyKeyRef.current || undefined
       };
 
       const res = await api.createPayment(payload);
@@ -411,6 +461,7 @@ export function PartyPaymentModal({
 
   const saveBlocked =
     isSubmitting ||
+    (unappliedAmount > 0 && !confirmAdvance) ||
     !selectedPartyId ||
     paymentAmountNum <= 0 ||
     Boolean(amountError) ||
@@ -555,8 +606,8 @@ export function PartyPaymentModal({
               <input
                 type="number"
                 name="amount"
-                min="0.01"
-                step="any"
+                min="1"
+                step="1"
                 required
                 placeholder="0.00"
                 value={amountInput}
@@ -620,10 +671,10 @@ export function PartyPaymentModal({
               </select>
             </div>
 
-            {/* 6. Reference Number (Optional) */}
+            {/* 6. {paymentMethod === "bank_transfer" || paymentMethod === "cheque" ? "Reference Number *" : "Reference Number (Optional)"} */}
             <div style={{ minWidth: 0 }}>
               <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
-                Reference Number (Optional)
+                {paymentMethod === "bank_transfer" || paymentMethod === "cheque" ? "Reference Number *" : "Reference Number (Optional)"}
               </label>
               <input
                 type="text"
@@ -767,6 +818,11 @@ export function PartyPaymentModal({
                                 (Manual)
                               </span>
                             )}
+                            {row.disputed && (
+                              <span style={{ marginLeft: "0.35rem", color: "#ef4444", fontWeight: 700 }}>
+                                (Disputed/Hold{row.disputeReason ? `: ${row.disputeReason}` : ""})
+                              </span>
+                            )}
                             {isInitialSelected && !row.isManual && (
                               <span style={{ marginLeft: "0.35rem", color: "var(--primary)", fontWeight: 700 }}>
                                 (Selected)
@@ -778,6 +834,15 @@ export function PartyPaymentModal({
                               {rowErrors[row.id]}
                             </div>
                           )}
+                          <button
+                            type="button"
+                            className="ghost-btn btn-sm"
+                            disabled={disputeBusyId === row.id}
+                            onClick={() => handleToggleDispute(row)}
+                            style={{ fontSize: "0.72rem", padding: "0.15rem 0.45rem", marginTop: "0.25rem" }}
+                          >
+                            {row.disputed ? "Clear Dispute" : "Mark Disputed"}
+                          </button>
                         </td>
 
                         {/* Date Column */}
@@ -806,8 +871,9 @@ export function PartyPaymentModal({
                             aria-label={`Apply for ${row.transactionNumber}`}
                             min="0"
                             max={row.balanceDue}
-                            step="any"
+                            step="1"
                             value={row.appliedText !== undefined ? row.appliedText : String(row.appliedAmount ?? 0)}
+                            disabled={Boolean(row.disputed)}
                             onFocus={(e) => e.target.select()}
                             onChange={(e) => handleRowApplyChange(row.id, e.target.value)}
                             title={`Apply amount up to ${Number(row.balanceDue).toLocaleString()}`}
@@ -920,6 +986,23 @@ export function PartyPaymentModal({
             <div className="alert danger" role="alert" style={{ padding: "0.55rem 0.85rem", fontSize: "0.84rem", margin: 0 }}>
               ⚠️ Total Applied (PKR {totalApplied.toLocaleString()}) cannot exceed the Payment Amount (PKR {paymentAmountNum.toLocaleString()}).
             </div>
+          )}
+
+          <div className="muted small" aria-label="Status legend">
+            Legend: <span style={{ color: "#10b981", fontWeight: 700 }}>Paid</span> ·{" "}
+            <span style={{ color: "#f59e0b", fontWeight: 700 }}>Partially Paid</span> ·{" "}
+            <span style={{ color: "#ef4444", fontWeight: 700 }}>Disputed/Hold</span> · Reversed vouchers stay visible in history
+          </div>
+
+          {unappliedAmount > 0 && paymentAmountNum > 0 && (
+            <label style={{ display: "flex", gap: "0.5rem", alignItems: "center", fontSize: "0.85rem" }}>
+              <input
+                type="checkbox"
+                checked={confirmAdvance}
+                onChange={(e) => setConfirmAdvance(e.target.checked)}
+              />
+              Confirm Advance: keep PKR {unappliedAmount.toLocaleString()} as advance on account
+            </label>
           )}
 
           {/* Section 5: Confirmation Banner in Plain Words */}
