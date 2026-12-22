@@ -8,22 +8,16 @@ const here = dirname(fileURLToPath(import.meta.url));
 const reportsPage = readFileSync(join(here, "../src/pages/ReportsPage.jsx"), "utf8");
 const styles = readFileSync(join(here, "../src/styles.css"), "utf8");
 
-test("letterhead hidden on screen only for P&L, Salaries & Payroll, Partner Dividends", () => {
-  assert.match(
-    reportsPage,
-    /SCREEN_HEADER_HIDDEN_TABS = \["pnl", "salaries", "dividends"\]/
-  );
-  assert.match(
-    reportsPage,
-    /SCREEN_HEADER_HIDDEN_TABS\.includes\(activeTab\) \? "report-letterhead-print-only"/
-  );
-  // No other report tab is in the hidden list.
-  for (const tab of ["profit", "sales", "expenses", "inventory", "receivables", "payables"]) {
-    assert.doesNotMatch(
-      reportsPage,
-      new RegExp(`SCREEN_HEADER_HIDDEN_TABS = \\[[^\\]]*"${tab}"`)
-    );
+test("letterhead hidden on screen for every report tab, no per-tab condition", () => {
+  // All nine report tabs are present.
+  for (const tab of ["pnl", "profit", "sales", "expenses", "inventory", "receivables", "payables", "salaries", "dividends"]) {
+    assert.match(reportsPage, new RegExp(`key: "${tab}"`));
   }
+  // The letterhead wrapper is unconditionally print-only.
+  assert.match(reportsPage, /<div className="report-letterhead-print-only">\s*<ReportLetterhead/);
+  // No tab list or activeTab condition gates the hiding.
+  assert.doesNotMatch(reportsPage, /SCREEN_HEADER_HIDDEN_TABS/);
+  assert.doesNotMatch(reportsPage, /includes\(activeTab\) \? "report-letterhead-print-only"/);
 });
 
 test("hide rule is screen-only, print keeps the letterhead", () => {
