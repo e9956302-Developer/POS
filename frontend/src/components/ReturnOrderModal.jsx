@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../api.js";
 import { ReceiptModal } from "./ReceiptModal.jsx";
 import { stripTrailingZeros } from "../utils/numberFormat.js";
+import { X } from "lucide-react";
 
 export function ReturnOrderModal({ isOpen, onClose, defaultType = "customer_return", referenceOrder = null, onReturnCreated }) {
   const [returnType, setReturnType] = useState(defaultType); // "customer_return" (Sale Return) | "vendor_return" (Purchase Return)
@@ -160,8 +161,8 @@ export function ReturnOrderModal({ isOpen, onClose, defaultType = "customer_retu
           alignItems: "center"
         }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: "1.2rem", fontWeight: "700" }}>
-              {isSaleReturn ? "↩️ Process Sale Return (Customer Refund)" : "↪️ Process Purchase Return (Return to Vendor)"}
+            <h3 style={{ margin: 0, fontSize: "1.2rem", fontWeight: 600 }}>
+              {isSaleReturn ? "Process Sale Return (Customer Refund)" : "Process Purchase Return (Return to Vendor)"}
             </h3>
             {referenceOrder && (
               <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "var(--muted)" }}>
@@ -169,23 +170,23 @@ export function ReturnOrderModal({ isOpen, onClose, defaultType = "customer_retu
               </p>
             )}
           </div>
-          <button onClick={onClose} className="close-btn" style={{ fontSize: "1.2rem", padding: "4px 10px" }}>✕</button>
+          <button aria-label="Close" onClick={onClose} className="close-btn" style={{ fontSize: "1.2rem", padding: "4px 8px" }}><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
         </div>
 
         {/* Content */}
         <div style={{ padding: "24px", overflowY: "auto" }}>
           {error && <div className="alert-banner alert-error" style={{ marginBottom: "16px" }}>{error}</div>}
 
-          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
               {/* Type Switcher */}
-              <div style={{ display: "flex", gap: "10px" }}>
+              <div style={{ display: "flex", gap: "8px" }}>
                 <button
                   type="button"
                   className={isSaleReturn ? "primary-btn" : "ghost-btn"}
                   onClick={() => setReturnType("customer_return")}
                   style={{ flex: 1, padding: "8px" }}
                 >
-                  ↩️ Sale Return (Customer)
+                  Sale Return (Customer)
                 </button>
                 <button
                   type="button"
@@ -193,7 +194,7 @@ export function ReturnOrderModal({ isOpen, onClose, defaultType = "customer_retu
                   onClick={() => setReturnType("vendor_return")}
                   style={{ flex: 1, padding: "8px" }}
                 >
-                  ↪️ Purchase Return (Vendor)
+                  Purchase Return (Vendor)
                 </button>
               </div>
 
@@ -287,7 +288,7 @@ export function ReturnOrderModal({ isOpen, onClose, defaultType = "customer_retu
               </div>
 
               {/* Form Grid */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
                   <label className="input-label">Item Condition</label>
                   <select
@@ -328,7 +329,7 @@ export function ReturnOrderModal({ isOpen, onClose, defaultType = "customer_retu
 
               {/* Total Refund Summary */}
               <div style={{
-                padding: "14px",
+                padding: "12px",
                 background: "var(--surface-strong)",
                 border: "1px solid var(--border)",
                 borderRadius: "8px",
@@ -338,11 +339,11 @@ export function ReturnOrderModal({ isOpen, onClose, defaultType = "customer_retu
               }}>
                 <div>
                   <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>Total Refund Amount:</span>
-                  <div style={{ fontSize: "1.4rem", fontWeight: "800", color: isSaleReturn ? "var(--danger)" : "var(--positive)" }}>
+                  <div style={{ fontSize: "1.4rem", fontWeight: 600, color: isSaleReturn ? "var(--danger)" : "var(--positive)" }}>
                     Rs. {totalRefund.toLocaleString()}
                   </div>
                 </div>
-                <div style={{ display: "flex", gap: "10px" }}>
+                <div style={{ display: "flex", gap: "8px" }}>
                   <button type="button" onClick={onClose} className="ghost-btn" disabled={submitting}>Cancel</button>
                   <button type="submit" className="primary-btn" disabled={submitting || totalRefund <= 0}>
                     {submitting ? "Processing..." : `Confirm ${isSaleReturn ? "Sale Return" : "Purchase Return"}`}

@@ -8,6 +8,7 @@ import {
   TableActionCell,
   TableActionButton
 } from "../components/TableActionColumn.jsx";
+import { Check, CircleCheck, CircleX, Clock, CreditCard, Hourglass, Lock, Pencil, RefreshCw, Search, Trash2, TriangleAlert, X } from "lucide-react";
 
 export function TopPaymentsPage({ initialStatus = "all" }) {
   const [payments, setPayments] = useState([]);
@@ -285,7 +286,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
             setShowLogPaymentModal(true);
           }}
         >
-          ➕ Record / Submit Payment
+          Record / Submit Payment
         </button>
       </div>
 
@@ -312,7 +313,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
             setPagination((p) => ({ ...p, page: 1 }));
           }}
         >
-          ⏳ Awaiting Verification
+          <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Awaiting Verification
         </button>
         <button
           type="button"
@@ -322,7 +323,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
             setPagination((p) => ({ ...p, page: 1 }));
           }}
         >
-          ✅ Verified Payments
+          <CircleCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Verified Payments
         </button>
         <button
           type="button"
@@ -332,7 +333,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
             setPagination((p) => ({ ...p, page: 1 }));
           }}
         >
-          ❌ Rejected Payments
+          <CircleX size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Rejected Payments
         </button>
         <button
           type="button"
@@ -342,7 +343,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
             setPagination((p) => ({ ...p, page: 1 }));
           }}
         >
-          ⚠️ Overdue Subscriptions
+          <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Overdue Subscriptions
         </button>
       </div>
 
@@ -363,7 +364,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
         {/* Filtering Toolbar */}
         <div className="table-filter-bar wrap">
           <div className="search-field">
-            <span className="search-icon">🔍</span>
+            <span className="search-icon"><Search size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <input
               type="text"
               placeholder="Search reference, business, branch, method..."
@@ -380,7 +381,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                   setTimeout(loadPayments, 0);
                 }}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             )}
           </div>
@@ -495,7 +496,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                         <span>{p.payment_method || "Bank Wire"}</span>
                         {p.evidence_reference ? (
                           <p className="font-mono small text-muted font-bold" title="Payment reference / slip #">
-                            📄 {p.evidence_reference}
+                            {p.evidence_reference}
                           </p>
                         ) : (
                           <p className="small muted">No reference</p>
@@ -549,14 +550,14 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                           <>
                             <TableActionButton
                               variant="extend"
-                              icon="✓"
+                              icon={<Check size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                               label="Approve"
                               onClick={() => setActiveApproveModal(p)}
                               title="Approve payment and extend subscription"
                             />
                             <TableActionButton
                               variant="cancel"
-                              icon="✕"
+                              icon={<X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                               label="Reject"
                               onClick={() => {
                                 setRejectionReason("");
@@ -569,7 +570,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                         {p.status === "rejected" && (
                           <TableActionButton
                             variant="extend"
-                            icon="🔄"
+                            icon={<RefreshCw size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label="Re-Verify"
                             onClick={() => setActiveApproveModal(p)}
                             title="Re-verify payment and extend subscription"
@@ -577,14 +578,14 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                         )}
                         <TableActionButton
                           variant="edit"
-                          icon="✏️"
+                          icon={<Pencil size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                           label="Edit"
                           onClick={() => openEditModal(p)}
                           title="Edit payment details (amount, reference, notes, dates)"
                         />
                         <TableActionButton
                           variant="delete"
-                          icon="🗑️"
+                          icon={<Trash2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                           label="Delete"
                           onClick={() => setPaymentToDelete(p)}
                           title="Delete this payment record"
@@ -607,7 +608,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
           </div>
         ) : (
           <div className="empty-state-card">
-            <span className="empty-icon">💳</span>
+            <span className="empty-icon"><CreditCard size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <p>No subscription payment records match your filters.</p>
           </div>
         )}
@@ -630,7 +631,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                 disabled={isSubmitting}
                 onClick={() => setActiveApproveModal(null)}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
 
@@ -672,7 +673,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
               </div>
 
               <div className="calculation-preview-box">
-                <h4>🧮 Extension Calculation Rule:</h4>
+                <h4>Extension Calculation Rule:</h4>
                 <p className="small">
                   • <strong>Fair Unused Period Preservation:</strong> If the branch subscription is currently active with days remaining, the extension adds {activeApproveModal.duration_value || 1} {activeApproveModal.duration_unit || "month"}(s) directly to the existing expiry date.
                 </p>
@@ -722,7 +723,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                   disabled={isSubmitting}
                   onClick={() => setActiveRejectModal(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -780,7 +781,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                   disabled={isSubmitting}
                   onClick={() => setShowLogPaymentModal(false)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -842,7 +843,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                         <span>Assigned Package (Fixed for Branch)</span>
                         <div
                           style={{
-                            padding: "0.75rem 0.9rem",
+                            padding: "0.75rem 1rem",
                             background: "var(--surface-strong)",
                             border: "1px solid var(--border)",
                             borderRadius: "12px",
@@ -852,12 +853,12 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                             gap: "0.5rem"
                           }}
                         >
-                          <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                            <span>🔒</span>
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                            <span><Lock size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                             <strong>{assignedPlan ? assignedPlan.name : "Default Package"}</strong>
                           </div>
                           <span className="status-pill status-info" style={{ fontSize: "0.72rem" }}>
-                            ⏱️ {assignedPlan?.duration_value || 1} {assignedPlan?.duration_unit || "month"}(s)
+                            <Clock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {assignedPlan?.duration_value || 1} {assignedPlan?.duration_unit || "month"}(s)
                           </span>
                         </div>
                         <span className="small muted" style={{ display: "block", marginTop: "0.25rem" }}>
@@ -876,7 +877,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                             style={{
                               background: "var(--surface-strong)",
                               cursor: "not-allowed",
-                              fontWeight: 700,
+                              fontWeight: 600,
                               color: "var(--text)"
                             }}
                           />
@@ -891,7 +892,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                               fontWeight: 600
                             }}
                           >
-                            🔒 Fixed Price
+                            <Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Fixed Price
                           </span>
                         </div>
                         <span className="small muted" style={{ display: "block", marginTop: "0.25rem" }}>
@@ -943,12 +944,12 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
 
                   return (
                     <div>
-                      <span className="field-label" style={{ display: "block", marginBottom: "0.3rem", fontSize: "0.85rem" }}>
+                      <span className="field-label" style={{ display: "block", marginBottom: "0.25rem", fontSize: "0.85rem" }}>
                         Duration Granted (Fixed)
                       </span>
                       <div
                         style={{
-                          padding: "0.75rem 0.9rem",
+                          padding: "0.75rem 1rem",
                           background: "var(--surface-strong)",
                           border: "1px solid var(--border)",
                           borderRadius: "12px",
@@ -960,10 +961,10 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                         }}
                       >
                         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                          <span>⏱️</span>
+                          <span><Clock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                           <span>{val} {unit}(s)</span>
                         </div>
-                        <span className="small muted">🔒 Locked to Package</span>
+                        <span className="small muted"><Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Locked to Package</span>
                       </div>
                     </div>
                   );
@@ -985,9 +986,9 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                   const nextDueStr = !isNaN(nextDue.getTime()) ? nextDue.toISOString().slice(0, 10) : "";
 
                   return (
-                    <div className="full-span" style={{ background: "rgba(99, 102, 241, 0.08)", border: "1px solid rgba(99, 102, 241, 0.25)", borderRadius: "8px", padding: "0.75rem", fontSize: "0.85rem" }}>
+                    <div className="full-span" style={{ background: "var(--info-border)", border: "1px solid var(--info-border)", borderRadius: "8px", padding: "0.75rem", fontSize: "0.85rem" }}>
                       <div>
-                        📅 <strong>Calculated Expiry & Next Due Date:</strong> <span style={{ color: "var(--primary)", fontWeight: 700 }}>{nextDueStr || "N/A"}</span>
+                         <strong>Calculated Expiry & Next Due Date:</strong> <span style={{ color: "var(--primary)", fontWeight: 600 }}>{nextDueStr || "N/A"}</span>
                       </div>
                       <div className="muted small" style={{ marginTop: "0.25rem" }}>
                         Payment covers <strong>{val} {unit}(s)</strong> of access
@@ -1045,7 +1046,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                   disabled={isSubmitting}
                   onClick={() => setEditingPayment(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -1163,7 +1164,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
                 disabled={isSubmitting}
                 onClick={() => setPaymentToDelete(null)}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
 
@@ -1178,7 +1179,7 @@ export function TopPaymentsPage({ initialStatus = "all" }) {
 
               {paymentToDelete.status === "verified" && (
                 <div className="alert error" style={{ marginTop: "1rem" }}>
-                  ⚠️ <strong>Warning:</strong> This payment was already verified. Deleting it will recalculate and revert the branch subscription validity accordingly.
+                  <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> <strong>Warning:</strong> This payment was already verified. Deleting it will recalculate and revert the branch subscription validity accordingly.
                 </div>
               )}
 

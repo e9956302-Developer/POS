@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useLanguage } from "../context/LanguageContext.jsx";
+import { CircleHelp, TriangleAlert, X } from "lucide-react";
 
 export function ConfirmModal({
   isOpen,
@@ -70,10 +71,10 @@ export function ConfirmModal({
         style={{
           maxWidth: "440px",
           width: "100%",
-          background: "var(--surface, #1e293b)",
-          border: "1px solid var(--border, #334155)",
+          background: "var(--surface)",
+          border: "1px solid var(--border)",
           borderRadius: "14px",
-          boxShadow: "0 20px 40px rgba(0, 0, 0, 0.4)",
+          boxShadow: "var(--shadow-lg)",
           overflow: "hidden"
         }}
         dir={isRtl ? "rtl" : "ltr"}
@@ -85,12 +86,12 @@ export function ConfirmModal({
             alignItems: "center",
             justifyContent: "space-between",
             padding: "1rem 1.25rem",
-            borderBottom: "1px solid var(--border, #334155)"
+            borderBottom: "1px solid var(--border)"
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <span style={{ fontSize: "1.3rem" }}>{isDanger ? "⚠️" : "❓"}</span>
-            <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "var(--text, #f8fafc)" }}>
+            <span style={{ fontSize: "1.3rem" }}>{isDanger ? <TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <CircleHelp size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}</span>
+            <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 600, color: "var(--text)" }}>
               {title || defaultTitle}
             </h3>
           </div>
@@ -102,13 +103,13 @@ export function ConfirmModal({
             style={{
               background: "transparent",
               border: "none",
-              color: "var(--text-muted, #94a3b8)",
+              color: "var(--text-muted)",
               fontSize: "1.2rem",
               cursor: "pointer",
-              padding: "0.2rem"
+              padding: "0.25rem"
             }}
           >
-            ✕
+            <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
           </button>
         </div>
 
@@ -117,7 +118,7 @@ export function ConfirmModal({
           style={{
             padding: "1.5rem 1.25rem",
             fontSize: "0.95rem",
-            color: "var(--text, #f1f5f9)",
+            color: "var(--text)",
             lineHeight: 1.5
           }}
         >
@@ -132,7 +133,7 @@ export function ConfirmModal({
             justifyContent: "flex-end",
             gap: "0.75rem",
             padding: "1rem 1.25rem",
-            borderTop: "1px solid var(--border, #334155)",
+            borderTop: "1px solid var(--border)",
             background: "rgba(0, 0, 0, 0.1)"
           }}
         >
@@ -140,7 +141,7 @@ export function ConfirmModal({
             type="button"
             className="secondary-btn"
             onClick={onCancel}
-            style={{ padding: "0.5rem 1.1rem", fontSize: "0.9rem" }}
+            style={{ padding: "0.5rem 1rem", fontSize: "0.9rem" }}
           >
             {cancelText || defaultCancelText}
           </button>
@@ -154,7 +155,7 @@ export function ConfirmModal({
               padding: "0.5rem 1.25rem",
               fontSize: "0.9rem",
               fontWeight: 600,
-              ...(isDanger ? { background: "#ef4444", borderColor: "#dc2626" } : {})
+              ...(isDanger ? { background: "var(--danger)", borderColor: "var(--danger)" } : {})
             }}
           >
             {confirmText || defaultConfirmText}

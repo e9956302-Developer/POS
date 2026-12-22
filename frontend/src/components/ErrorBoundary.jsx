@@ -1,4 +1,5 @@
 import React from "react";
+import { TriangleAlert } from "lucide-react";
 
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -43,18 +44,18 @@ export class ErrorBoundary extends React.Component {
               width: "100%",
               textAlign: "center",
               padding: "2.5rem 2rem",
-              background: "var(--surface, #1e293b)",
-              border: "1px solid var(--border, #334155)",
+              background: "var(--surface)",
+              border: "1px solid var(--border)",
               borderRadius: "14px",
-              boxShadow: "0 10px 30px rgba(0, 0, 0, 0.25)"
+              boxShadow: "var(--shadow-md)"
             }}
           >
-            <div style={{ fontSize: "3rem", marginBottom: "1rem" }}>⚠️</div>
+            <div style={{ fontSize: "3rem", marginBottom: "1rem" }}><TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></div>
             <h2
               style={{
                 fontSize: "1.35rem",
-                fontWeight: 700,
-                color: "var(--text, #f8fafc)",
+                fontWeight: 600,
+                color: "var(--text)",
                 margin: "0 0 0.75rem 0"
               }}
             >
@@ -64,7 +65,7 @@ export class ErrorBoundary extends React.Component {
               className="muted"
               style={{
                 fontSize: "0.95rem",
-                color: "var(--text-muted, #94a3b8)",
+                color: "var(--text-muted)",
                 margin: "0 0 1.75rem 0",
                 lineHeight: 1.5
               }}
@@ -76,7 +77,7 @@ export class ErrorBoundary extends React.Component {
                 type="button"
                 className="primary-btn"
                 onClick={this.handleBackToDashboard}
-                style={{ padding: "0.65rem 1.5rem", fontSize: "0.95rem", fontWeight: 600 }}
+                style={{ padding: "0.75rem 1.5rem", fontSize: "0.95rem", fontWeight: 600 }}
               >
                 Back to Dashboard
               </button>

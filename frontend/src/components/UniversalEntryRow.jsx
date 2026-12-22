@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { IMEI_MIN_LENGTH, IMEI_MAX_LENGTH, isImeiFormat } from "../utils/imei.js";
 import { stripTrailingZeros } from "../utils/numberFormat.js";
+import { Check, ScanLine, Smartphone, TriangleAlert, X } from "lucide-react";
 
 /**
  * UniversalEntryRow: Shared line-item entry row component used across
@@ -182,7 +183,7 @@ export function UniversalEntryRow({
         {str.slice(0, idx)}
         <mark
           style={{
-            background: "rgba(245, 158, 11, 0.35)",
+            background: "var(--warning-bg)",
             color: "inherit",
             padding: "0 2px",
             borderRadius: "2px"
@@ -611,7 +612,7 @@ export function UniversalEntryRow({
               existingInInventory = lookup;
             }
           } catch (e) {
-            // Not in inventory -> valid new handset to purchase!
+            // Not in inventory -> valid new handset to purchase
           }
         }
         if (existingInInventory) {
@@ -1358,23 +1359,23 @@ export function UniversalEntryRow({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "0.6rem 0.9rem",
+            padding: "0.5rem 1rem",
             marginBottom: "0.5rem",
             borderRadius: "8px",
-            background: "rgba(56, 189, 248, 0.12)",
-            border: "1px solid var(--primary, #38bdf8)",
-            color: "var(--text, #f8fafc)",
+            background: "var(--primary-subtle)",
+            border: "1px solid var(--primary)",
+            color: "var(--text)",
             flexWrap: "wrap",
             gap: "0.5rem"
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.88rem", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "1.1rem" }}>📱</span>
+            <span style={{ fontSize: "1.1rem" }}><Smartphone size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <span>
               {isUrdu ? "ماڈل منتخب:" : "Model Selected:"} <strong>{awaitingPhoneModel.name}</strong>
             </span>
-            <span style={{ margin: "0 0.3rem", opacity: 0.5 }}>|</span>
-            <span style={{ color: "var(--primary, #38bdf8)", fontWeight: 600 }}>
+            <span style={{ margin: "0 0.25rem", opacity: 0.5 }}>|</span>
+            <span style={{ color: "var(--primary)", fontWeight: 600 }}>
               {isUrdu
                 ? `اب اس فون کا ${IMEI_MIN_LENGTH}-${IMEI_MAX_LENGTH} ہندسوں کا IMEI بارکوڈ یا QR اسکین کریں`
                 : `Now scan ${IMEI_MIN_LENGTH}-${IMEI_MAX_LENGTH} digit IMEI barcode or QR tag`}
@@ -1388,9 +1389,9 @@ export function UniversalEntryRow({
               setAwaitingPhoneModel(null);
               setTimeout(() => scanFieldRef.current?.focus(), 50);
             }}
-            style={{ padding: "2px 8px", fontSize: "0.8rem", color: "#ef4444" }}
+            style={{ padding: "2px 8px", fontSize: "0.8rem", color: "var(--danger)" }}
           >
-            ✕ {isUrdu ? "منسوخ کریں" : "Cancel"}
+            {isUrdu ? "منسوخ کریں" : "Cancel"}
           </button>
         </div>
       )}
@@ -1403,27 +1404,27 @@ export function UniversalEntryRow({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "0.55rem 0.9rem",
+            padding: "0.5rem 1rem",
             marginBottom: "0.5rem",
             borderRadius: "8px",
-            background: "rgba(239, 68, 68, 0.15)",
-            border: "1px solid #ef4444",
-            color: "#fca5a5",
+            background: "var(--danger-bg)",
+            border: "1px solid var(--danger)",
+            color: "var(--danger-fg)",
             fontSize: "0.88rem",
             fontWeight: 600
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <span>⚠️</span>
+            <span><TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <span>{inlineError}</span>
           </div>
-          <button
+          <button aria-label="Dismiss"
             type="button"
             className="ghost-btn btn-sm"
             onClick={clearError}
-            style={{ color: "#ef4444", fontWeight: 700, padding: "2px 6px" }}
+            style={{ color: "var(--danger)", fontWeight: 600, padding: "2px 4px" }}
           >
-            ✕
+            <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
           </button>
         </div>
       )}
@@ -1467,12 +1468,12 @@ export function UniversalEntryRow({
               ? { flex: "3.2 1 clamp(14rem, 24%, 18rem)", minWidth: "clamp(14rem, 24%, 18rem)", position: "relative" }
               : mode === "purchase"
               ? { flex: "3.2 1 clamp(14rem, 24%, 18rem)", minWidth: "clamp(14rem, 24%, 18rem)", position: "relative" }
-              : { display: "flex", flexDirection: "column", gap: "0.3rem", position: "relative" }
+              : { display: "flex", flexDirection: "column", gap: "0.25rem", position: "relative" }
           }
         >
           {mode !== "sale" && mode !== "purchase" && (
-            <label style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted, #94a3b8)" }}>
-              ⚡ {isUrdu ? "یونیورسل اسکینر" : "Universal Scan Field"}
+            <label style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted)" }}>
+              {isUrdu ? "یونیورسل اسکینر" : "Universal Scan Field"}
             </label>
           )}
           <div style={{ position: "relative", width: "100%" }}>
@@ -1570,7 +1571,7 @@ export function UniversalEntryRow({
                 fontSize: "0.9rem"
               }}
             >
-              ⚡
+              <ScanLine size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
             </span>
             {scanInput && (
               <button
@@ -1589,14 +1590,14 @@ export function UniversalEntryRow({
                   transform: "translateY(-50%)",
                   background: "none",
                   border: "none",
-                  color: "var(--text-muted, #94a3b8)",
+                  color: "var(--text-muted)",
                   fontSize: "1rem",
                   cursor: "pointer",
-                  padding: "0.2rem"
+                  padding: "0.25rem"
                 }}
                 title="Clear"
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             )}
           </div>
@@ -1611,12 +1612,12 @@ export function UniversalEntryRow({
                 left: 0,
                 zIndex: 1000,
                 fontSize: "0.75rem",
-                color: "var(--text-muted, #94a3b8)",
-                background: "var(--surface, #1e293b)",
-                border: "1px solid var(--border, #334155)",
+                color: "var(--text-muted)",
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
                 borderRadius: "4px",
                 padding: "2px 8px",
-                boxShadow: "0 4px 10px rgba(0,0,0,0.2)",
+                boxShadow: "var(--shadow-sm)",
                 whiteSpace: "nowrap"
               }}
             >
@@ -1636,10 +1637,10 @@ export function UniversalEntryRow({
                 width: "max-content",
                 maxWidth: "min(92vw, 42rem)",
                 zIndex: 1000,
-                background: "var(--surface, #1e293b)",
-                border: "1px solid var(--border, #334155)",
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
                 borderRadius: "8px",
-                boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3)",
+                boxShadow: "var(--shadow-md)",
                 maxHeight: "320px",
                 overflowY: "auto"
               }}
@@ -1654,9 +1655,9 @@ export function UniversalEntryRow({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    padding: "0.55rem 0.8rem",
-                    borderBottom: idx < scanSuggestions.length - 1 ? "1px solid var(--border, rgba(255,255,255,0.06))" : "none",
-                    background: idx === scanHighlightedIndex ? "rgba(56, 189, 248, 0.15)" : "transparent",
+                    padding: "0.5rem 0.75rem",
+                    borderBottom: idx < scanSuggestions.length - 1 ? "1px solid var(--border)" : "none",
+                    background: idx === scanHighlightedIndex ? "var(--primary-subtle)" : "transparent",
                     cursor: item.inStock || mode === "purchase" ? "pointer" : "not-allowed",
                     opacity: item.inStock || mode === "purchase" ? 1 : 0.45,
                     transition: "background 0.15s ease"
@@ -1669,17 +1670,17 @@ export function UniversalEntryRow({
                   }}
                 >
                   <div style={{ display: "flex", flexDirection: "column", gap: "2px", overflow: "hidden", paddingRight: "0.5rem" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}>
-                      <span style={{ fontSize: "0.9rem" }}>{item.itemType === "phone_model" ? "📱" : "📦"}</span>
-                      <strong style={{ fontSize: "0.86rem", color: item.inStock || mode === "purchase" ? "var(--text, #f8fafc)" : "var(--text-muted, #94a3b8)" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                      <span style={{ fontSize: "0.9rem" }}>{item.itemType === "phone_model" ? <Smartphone size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <Package size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}</span>
+                      <strong style={{ fontSize: "0.86rem", color: item.inStock || mode === "purchase" ? "var(--text)" : "var(--text-muted)" }}>
                         {highlightMatch(item.name, scanInput)}
                       </strong>
                     </div>
-                    {item.secondaryText && <span style={{ fontSize: "0.74rem", color: "var(--text-muted, #94a3b8)" }}>{item.secondaryText}</span>}
+                    {item.secondaryText && <span style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>{item.secondaryText}</span>}
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "2px", whiteSpace: "nowrap" }}>
-                    {item.salePrice && <span style={{ fontSize: "0.84rem", fontWeight: 700, color: "var(--primary, #38bdf8)" }}>{item.salePrice}</span>}
-                    <span style={{ fontSize: "0.74rem", fontWeight: 600, color: item.inStock || mode === "purchase" ? "#10b981" : "#ef4444" }}>{item.stockLabel}</span>
+                    {item.salePrice && <span style={{ fontSize: "0.84rem", fontWeight: 600, color: "var(--primary)" }}>{item.salePrice}</span>}
+                    <span style={{ fontSize: "0.74rem", fontWeight: 600, color: item.inStock || mode === "purchase" ? "var(--positive)" : "var(--danger)" }}>{item.stockLabel}</span>
                   </div>
                 </div>
               ))}
@@ -1695,12 +1696,12 @@ export function UniversalEntryRow({
               ? { flex: "5 1 clamp(16.5rem, 32%, 24rem)", minWidth: "clamp(16.5rem, 32%, 24rem)", position: "relative" }
               : mode === "purchase"
               ? { flex: "5 1 clamp(15rem, 28%, 22rem)", minWidth: "clamp(15rem, 28%, 22rem)", position: "relative" }
-              : { display: "flex", flexDirection: "column", gap: "0.3rem", position: "relative" }
+              : { display: "flex", flexDirection: "column", gap: "0.25rem", position: "relative" }
           }
         >
           {mode !== "sale" && mode !== "purchase" && (
-            <label style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted, #94a3b8)" }}>
-              📦 {isUrdu ? "پروڈکٹ / فون ماڈل" : "Product / Phone Model"}
+            <label style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted)" }}>
+              {isUrdu ? "پروڈکٹ / فون ماڈل" : "Product / Phone Model"}
             </label>
           )}
           <div style={{ position: "relative", width: "100%" }}>
@@ -1713,7 +1714,7 @@ export function UniversalEntryRow({
                 width: "100%",
                 paddingRight: selectedEntryItem || dropdownQuery ? "2rem" : "0.75rem",
                 fontWeight: selectedEntryItem ? 600 : "normal",
-                color: selectedEntryItem ? "var(--primary, #38bdf8)" : "inherit",
+                color: selectedEntryItem ? "var(--primary)" : "inherit",
                 height: mode === "sale" || mode === "purchase" ? "36px" : undefined,
                 boxSizing: "border-box"
               }}
@@ -1810,14 +1811,14 @@ export function UniversalEntryRow({
                   transform: "translateY(-50%)",
                   background: "none",
                   border: "none",
-                  color: "var(--text-muted, #94a3b8)",
+                  color: "var(--text-muted)",
                   fontSize: "1rem",
                   cursor: "pointer",
-                  padding: "0.2rem"
+                  padding: "0.25rem"
                 }}
                 title="Clear selection"
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             )}
           </div>
@@ -1834,10 +1835,10 @@ export function UniversalEntryRow({
                 width: "max-content",
                 maxWidth: "min(92vw, 45rem)",
                 zIndex: 1000,
-                background: "var(--surface, #1e293b)",
-                border: "1px solid var(--border, #334155)",
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
                 borderRadius: "8px",
-                boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3)",
+                boxShadow: "var(--shadow-md)",
                 maxHeight: "360px",
                 overflowY: "auto"
               }}
@@ -1845,9 +1846,9 @@ export function UniversalEntryRow({
               {productDropdownItems.length === 0 ? (
                 <div
                   style={{
-                    padding: "0.85rem 1rem",
+                    padding: "0.75rem 1rem",
                     textAlign: "center",
-                    color: "var(--text-muted, #94a3b8)",
+                    color: "var(--text-muted)",
                     fontSize: "0.88rem"
                   }}
                 >
@@ -1870,13 +1871,13 @@ export function UniversalEntryRow({
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
-                      padding: "0.6rem 0.85rem",
+                      padding: "0.5rem 0.75rem",
                       borderBottom:
                         idx < productDropdownItems.length - 1
-                          ? "1px solid var(--border, rgba(255,255,255,0.06))"
+                          ? "1px solid var(--border)"
                           : "none",
                       background:
-                        idx === highlightedIndex ? "rgba(56, 189, 248, 0.15)" : "transparent",
+                        idx === highlightedIndex ? "var(--primary-subtle)" : "transparent",
                       cursor:
                         item.inStock || mode === "purchase" ? "pointer" : "not-allowed",
                       opacity: item.inStock || mode === "purchase" ? 1 : 0.45,
@@ -1902,12 +1903,12 @@ export function UniversalEntryRow({
                         style={{
                           display: "flex",
                           alignItems: "center",
-                          gap: "0.4rem",
+                          gap: "0.5rem",
                           flexWrap: "wrap"
                         }}
                       >
                         <span style={{ fontSize: "0.95rem" }}>
-                          {item.itemType === "phone_model" ? "📱" : "📦"}
+                          {item.itemType === "phone_model" ? <Smartphone size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <Package size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                         </span>
                         <span
                           style={{
@@ -1915,8 +1916,8 @@ export function UniversalEntryRow({
                             fontSize: "0.9rem",
                             color:
                               item.inStock || mode === "purchase"
-                                ? "var(--text, #f8fafc)"
-                                : "var(--text-muted, #94a3b8)"
+                                ? "var(--text)"
+                                : "var(--text-muted)"
                           }}
                         >
                           {highlightMatch(item.name, dropdownQuery)}
@@ -1925,18 +1926,18 @@ export function UniversalEntryRow({
                           <span
                             style={{
                               fontSize: "0.7rem",
-                              fontWeight: 700,
-                              padding: "1px 6px",
+                              fontWeight: 600,
+                              padding: "1px 4px",
                               borderRadius: "4px",
-                              background: "#10b981",
-                              color: "#ffffff"
+                              background: "var(--positive)",
+                              color: "var(--primary-contrast)"
                             }}
                           >
                             {isUrdu ? "بارکوڈ میچ" : "Barcode match"}
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: "0.78rem", color: "var(--text-muted, #94a3b8)" }}>
+                      <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
                         {item.secondaryText}
                       </div>
                     </div>
@@ -1954,8 +1955,8 @@ export function UniversalEntryRow({
                         <span
                           style={{
                             fontSize: "0.88rem",
-                            fontWeight: 700,
-                            color: "var(--primary, #38bdf8)"
+                            fontWeight: 600,
+                            color: "var(--primary)"
                           }}
                         >
                           {item.salePrice}
@@ -1966,13 +1967,13 @@ export function UniversalEntryRow({
                           fontSize: "0.78rem",
                           fontWeight: 600,
                           color:
-                            item.inStock || mode === "purchase" ? "#10b981" : "#ef4444"
+                            item.inStock || mode === "purchase" ? "var(--positive)" : "var(--danger)"
                         }}
                       >
                         {item.stockLabel}
                       </span>
                       {(item.inStock || mode === "purchase") && (
-                        <span style={{ fontSize: "0.72rem", color: "var(--primary, #38bdf8)" }}>
+                        <span style={{ fontSize: "0.72rem", color: "var(--primary)" }}>
                           {item.itemType === "phone_model"
                             ? isUrdu
                               ? "منتخب کریں ↵"
@@ -1997,12 +1998,12 @@ export function UniversalEntryRow({
               ? { width: "clamp(5.5rem, 8%, 7rem)", flex: "0 0 clamp(5.5rem, 8%, 7rem)", position: "relative" }
               : mode === "purchase"
               ? { width: "clamp(5.5rem, 8%, 7rem)", flex: "0 0 clamp(5.5rem, 8%, 7rem)", position: "relative" }
-              : { display: "flex", flexDirection: "column", gap: "0.3rem" }
+              : { display: "flex", flexDirection: "column", gap: "0.25rem" }
           }
         >
           {mode !== "sale" && mode !== "purchase" && (
-            <label style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted, #94a3b8)" }}>
-              🔢 {isUrdu ? "تعداد" : "Quantity"}
+            <label style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted)" }}>
+              {isUrdu ? "تعداد" : "Quantity"}
             </label>
           )}
           <input
@@ -2016,7 +2017,7 @@ export function UniversalEntryRow({
               height: mode === "sale" || mode === "purchase" ? "36px" : undefined,
               boxSizing: "border-box",
               textAlign: "center",
-              padding: "0 0.35rem",
+              padding: "0 0.25rem",
               fontWeight: 600,
               opacity: selectedEntryItem?.itemType === "handset" ? 0.65 : 1,
               cursor: selectedEntryItem?.itemType === "handset" ? "not-allowed" : "text",
@@ -2079,9 +2080,9 @@ export function UniversalEntryRow({
                 width: "100%",
                 height: "36px",
                 textAlign: "right",
-                padding: "0 0.45rem",
-                fontWeight: 700,
-                color: "var(--primary, #38bdf8)",
+                padding: "0 0.5rem",
+                fontWeight: 600,
+                color: "var(--primary)",
                 boxSizing: "border-box"
               }}
               placeholder="0"
@@ -2123,7 +2124,7 @@ export function UniversalEntryRow({
               width: "100%",
               height: mode === "sale" || mode === "purchase" ? "36px" : "42px",
               whiteSpace: "nowrap",
-              fontWeight: 700,
+              fontWeight: 600,
               fontSize: mode === "sale" || mode === "purchase" ? "0.88rem" : "0.95rem",
               padding: mode === "sale" || mode === "purchase" ? "0 0.6rem" : undefined
             }}

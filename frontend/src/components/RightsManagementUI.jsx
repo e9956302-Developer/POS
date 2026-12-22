@@ -8,6 +8,7 @@ import {
   CATEGORIES,
   RIGHT_DEFINITIONS
 } from "../services/rightsManagementService.js";
+import { ArrowRight, Check, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Lock, Search, ShieldCheck, TriangleAlert, X } from "lucide-react";
 
 export function RightsManagementUI({
   initialTargetType = "role",
@@ -373,7 +374,7 @@ export function RightsManagementUI({
       >
         <div style={{ display: "flex", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
           <div>
-            <span style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", fontWeight: 700 }}>
+            <span style={{ fontSize: "0.75rem", color: "var(--muted)", fontWeight: 600 }}>
               Configuring Rights For:
             </span>
             <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginTop: "0.25rem" }}>
@@ -383,34 +384,34 @@ export function RightsManagementUI({
                   className={`segment-btn ${targetType === "role" ? "active" : ""}`}
                   onClick={() => handleTargetChange("role", "manager")}
                   style={{
-                    padding: "0.35rem 0.75rem",
+                    padding: "0.25rem 0.75rem",
                     fontSize: "0.85rem",
                     border: "none",
                     borderRadius: "4px",
                     cursor: "pointer",
                     background: targetType === "role" ? "var(--primary)" : "transparent",
-                    color: targetType === "role" ? "#fff" : "var(--text)",
+                    color: targetType === "role" ? "var(--primary-contrast)" : "var(--text)",
                     fontWeight: targetType === "role" ? 600 : 400
                   }}
                 >
-                  🛡️ Company Role
+                  <ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Company Role
                 </button>
                 <button
                   type="button"
                   className={`segment-btn ${targetType === "user" ? "active" : ""}`}
                   onClick={() => handleTargetChange("user", userList[0]?.id || "1")}
                   style={{
-                    padding: "0.35rem 0.75rem",
+                    padding: "0.25rem 0.75rem",
                     fontSize: "0.85rem",
                     border: "none",
                     borderRadius: "4px",
                     cursor: "pointer",
                     background: targetType === "user" ? "var(--primary)" : "transparent",
-                    color: targetType === "user" ? "#fff" : "var(--text)",
+                    color: targetType === "user" ? "var(--primary-contrast)" : "var(--text)",
                     fontWeight: targetType === "user" ? 600 : 400
                   }}
                 >
-                  👤 Individual Staff User
+                  Individual Staff User
                 </button>
               </div>
 
@@ -419,7 +420,7 @@ export function RightsManagementUI({
                   value={targetId}
                   onChange={(e) => handleTargetChange("role", e.target.value)}
                   style={{
-                    padding: "0.4rem 0.75rem",
+                    padding: "0.5rem 0.75rem",
                     borderRadius: "6px",
                     border: "1px solid var(--border)",
                     background: "var(--input-bg)",
@@ -427,16 +428,16 @@ export function RightsManagementUI({
                     fontWeight: 600
                   }}
                 >
-                  <option value="manager">👔 Branch Manager</option>
-                  <option value="cashier">🏷️ Cashier</option>
-                  <option value="technician">🔧 Technician</option>
+                  <option value="manager">Branch Manager</option>
+                  <option value="cashier">Cashier</option>
+                  <option value="technician">Technician</option>
                 </select>
               ) : (
                 <select
                   value={targetId}
                   onChange={(e) => handleTargetChange("user", e.target.value)}
                   style={{
-                    padding: "0.4rem 0.75rem",
+                    padding: "0.5rem 0.75rem",
                     borderRadius: "6px",
                     border: "1px solid var(--border)",
                     background: "var(--input-bg)",
@@ -458,14 +459,14 @@ export function RightsManagementUI({
           <div
             className="target-badge"
             style={{
-              padding: "0.4rem 0.75rem",
+              padding: "0.5rem 0.75rem",
               background: "var(--surface-strong)",
               borderRadius: "6px",
               borderLeft: "3px solid var(--primary)",
               fontSize: "0.85rem"
             }}
           >
-            <span style={{ color: "var(--muted)", marginRight: "0.4rem" }}>Target:</span>
+            <span style={{ color: "var(--muted)", marginRight: "0.5rem" }}>Target:</span>
             <strong>{targetLabel}</strong>
           </div>
         </div>
@@ -477,12 +478,12 @@ export function RightsManagementUI({
             className="secondary-btn btn-sm"
             onClick={() => setShowCopyModal(true)}
             title="Copy all rights from another role or staff member"
-            style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}
+            style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}
           >
-            <span>📋 Copy From...</span>
+            <span>Copy From...</span>
           </button>
           <span className="muted" style={{ fontSize: "0.8rem" }}>
-            📦 {subscriptionPlanName} ({forms.length} entities registered)
+            {subscriptionPlanName} ({forms.length} entities registered)
           </span>
         </div>
       </div>
@@ -497,9 +498,9 @@ export function RightsManagementUI({
           <button
             type="button"
             onClick={() => setStatusMessage(null)}
-            style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", fontWeight: 700 }}
+            style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", fontWeight: 600 }}
           >
-            ✕
+            <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
           </button>
         </div>
       )}
@@ -511,7 +512,7 @@ export function RightsManagementUI({
           background: "var(--surface)",
           border: "1px solid var(--border)",
           borderRadius: "8px",
-          padding: "0.85rem 1rem",
+          padding: "0.75rem 1rem",
           display: "flex",
           flexDirection: "column",
           gap: "0.75rem"
@@ -523,12 +524,12 @@ export function RightsManagementUI({
             <div style={{ position: "relative", width: "100%", maxWidth: "340px" }}>
               <input
                 type="text"
-                placeholder="🔍 Search 50+ forms (e.g. sales, payroll, stock)..."
+                placeholder="Search 50+ forms (e.g. sales, payroll, stock)..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
                   width: "100%",
-                  padding: "0.45rem 2rem 0.45rem 0.75rem",
+                  padding: "0.5rem 2rem 0.5rem 0.75rem",
                   fontSize: "0.88rem",
                   borderRadius: "6px",
                   border: "1px solid var(--border)",
@@ -551,7 +552,7 @@ export function RightsManagementUI({
                     color: "var(--muted)"
                   }}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               )}
             </div>
@@ -560,7 +561,7 @@ export function RightsManagementUI({
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               style={{
-                padding: "0.45rem 0.75rem",
+                padding: "0.5rem 0.75rem",
                 borderRadius: "6px",
                 border: "1px solid var(--border)",
                 background: "var(--input-bg)",
@@ -592,13 +593,13 @@ export function RightsManagementUI({
                 onClick={() => setLayoutMode("matrix")}
                 title="Dense Matrix Table: Form rows with sticky headers and columns"
                 style={{
-                  padding: "0.35rem 0.7rem",
+                  padding: "0.25rem 0.75rem",
                   fontSize: "0.82rem",
                   border: "none",
                   borderRadius: "4px",
                   cursor: "pointer",
                   background: layoutMode === "matrix" ? "var(--primary)" : "transparent",
-                  color: layoutMode === "matrix" ? "#fff" : "var(--text)",
+                  color: layoutMode === "matrix" ? "var(--primary-contrast)" : "var(--text)",
                   fontWeight: layoutMode === "matrix" ? 600 : 400
                 }}
               >
@@ -609,34 +610,34 @@ export function RightsManagementUI({
                 onClick={() => setLayoutMode("cards")}
                 title="Collapsible Cards Grid: Compact box per form with quick toggles"
                 style={{
-                  padding: "0.35rem 0.7rem",
+                  padding: "0.25rem 0.75rem",
                   fontSize: "0.82rem",
                   border: "none",
                   borderRadius: "4px",
                   cursor: "pointer",
                   background: layoutMode === "cards" ? "var(--primary)" : "transparent",
-                  color: layoutMode === "cards" ? "#fff" : "var(--text)",
+                  color: layoutMode === "cards" ? "var(--primary-contrast)" : "var(--text)",
                   fontWeight: layoutMode === "cards" ? 600 : 400
                 }}
               >
-                🗂️ Compact Cards
+                Compact Cards
               </button>
               <button
                 type="button"
                 onClick={() => setLayoutMode("accordion")}
                 title="Grouped Categories: Accordion sections by operational domain"
                 style={{
-                  padding: "0.35rem 0.7rem",
+                  padding: "0.25rem 0.75rem",
                   fontSize: "0.82rem",
                   border: "none",
                   borderRadius: "4px",
                   cursor: "pointer",
                   background: layoutMode === "accordion" ? "var(--primary)" : "transparent",
-                  color: layoutMode === "accordion" ? "#fff" : "var(--text)",
+                  color: layoutMode === "accordion" ? "var(--primary-contrast)" : "var(--text)",
                   fontWeight: layoutMode === "accordion" ? 600 : 400
                 }}
               >
-                📑 Grouped Categories
+                Grouped Categories
               </button>
             </div>
           </div>
@@ -645,7 +646,7 @@ export function RightsManagementUI({
         {/* Bottom row: Category Filter Tabs & Bulk Actions */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
           {/* CATEGORY PILLS */}
-          <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", alignItems: "center" }}>
+          <div style={{ display: "flex", gap: "0.25rem", flexWrap: "wrap", alignItems: "center" }}>
             {CATEGORIES.map((cat) => {
               const count = cat === "All" ? forms.length : forms.filter((f) => f.category === cat).length;
               const isSelected = selectedCategory === cat;
@@ -655,12 +656,12 @@ export function RightsManagementUI({
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
                   style={{
-                    padding: "0.25rem 0.6rem",
+                    padding: "0.25rem 0.5rem",
                     fontSize: "0.78rem",
                     borderRadius: "16px",
                     border: isSelected ? "1px solid var(--primary)" : "1px solid var(--border)",
                     background: isSelected ? "var(--primary)" : "var(--surface-strong)",
-                    color: isSelected ? "#fff" : "var(--text)",
+                    color: isSelected ? "var(--primary-contrast)" : "var(--text)",
                     cursor: "pointer",
                     fontWeight: isSelected ? 600 : 400
                   }}
@@ -672,7 +673,7 @@ export function RightsManagementUI({
           </div>
 
           {/* BULK ACTIONS ACROSS CURRENT FILTER */}
-          <div style={{ display: "flex", gap: "0.35rem", alignItems: "center" }}>
+          <div style={{ display: "flex", gap: "0.25rem", alignItems: "center" }}>
             <span style={{ fontSize: "0.75rem", color: "var(--muted)", marginRight: "0.25rem" }}>
               Bulk ({filteredForms.length}):
             </span>
@@ -681,27 +682,27 @@ export function RightsManagementUI({
               className="btn-sm ghost-btn"
               onClick={handleBulkGrantAll}
               title="Grant all rights across matching forms"
-              style={{ fontSize: "0.75rem", padding: "0.2rem 0.5rem" }}
+              style={{ fontSize: "0.75rem", padding: "0.25rem 0.5rem" }}
             >
-              ✅ Grant All
+              <CircleCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Grant All
             </button>
             <button
               type="button"
               className="btn-sm ghost-btn"
               onClick={handleBulkRevokeAll}
               title="Revoke all rights across matching forms"
-              style={{ fontSize: "0.75rem", padding: "0.2rem 0.5rem" }}
+              style={{ fontSize: "0.75rem", padding: "0.25rem 0.5rem" }}
             >
-              🔒 Revoke All
+              <Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Revoke All
             </button>
             <button
               type="button"
               className="btn-sm ghost-btn"
               onClick={handleBulkInvertAll}
               title="Invert current granted/denied states"
-              style={{ fontSize: "0.75rem", padding: "0.2rem 0.5rem" }}
+              style={{ fontSize: "0.75rem", padding: "0.25rem 0.5rem" }}
             >
-              🔄 Invert
+              Invert
             </button>
             {hasChanges && (
               <button
@@ -709,9 +710,9 @@ export function RightsManagementUI({
                 className="btn-sm ghost-btn"
                 onClick={handleResetToInitial}
                 title="Discard unsaved changes and reset to last saved state"
-                style={{ fontSize: "0.75rem", padding: "0.2rem 0.5rem", color: "var(--warning)" }}
+                style={{ fontSize: "0.75rem", padding: "0.25rem 0.5rem", color: "var(--warning)" }}
               >
-                ↩️ Reset ({changes.length})
+                Reset ({changes.length})
               </button>
             )}
           </div>
@@ -734,7 +735,7 @@ export function RightsManagementUI({
             textAlign: "center"
           }}
         >
-          <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>🔍</div>
+          <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}><Search size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></div>
           <h4 style={{ margin: 0 }}>No matching forms found</h4>
           <p className="muted" style={{ margin: "0.5rem 0 1rem 0" }}>
             Try clearing your search query or selecting a different domain category.
@@ -797,7 +798,7 @@ export function RightsManagementUI({
                   <th
                     key={right.key}
                     style={{
-                      padding: "0.6rem 0.5rem",
+                      padding: "0.5rem 0.5rem",
                       textAlign: "center",
                       borderBottom: "2px solid var(--border)",
                       minWidth: "90px",
@@ -805,7 +806,6 @@ export function RightsManagementUI({
                     }}
                   >
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
-                      <span style={{ fontSize: "0.9rem" }}>{right.icon}</span>
                       <strong style={{ fontSize: "0.8rem", color: right.color }}>{right.label}</strong>
                     </div>
                   </th>
@@ -825,7 +825,7 @@ export function RightsManagementUI({
                     key={form.id}
                     style={{
                       background: formHasModified
-                        ? "rgba(245, 158, 11, 0.05)"
+                        ? "var(--warning-bg)"
                         : index % 2 === 0
                         ? "var(--surface)"
                         : "var(--surface-strong)",
@@ -844,16 +844,15 @@ export function RightsManagementUI({
                           : index % 2 === 0
                           ? "var(--surface)"
                           : "var(--surface-strong)",
-                        padding: "0.6rem 1rem",
+                        padding: "0.5rem 1rem",
                         borderBottom: "1px solid var(--border)",
                         boxShadow: "2px 0 6px rgba(0,0,0,0.06)"
                       }}
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
-                          <span style={{ fontSize: "1.1rem" }}>{form.icon}</span>
                           <div style={{ minWidth: 0 }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", flexWrap: "wrap" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "0.25rem", flexWrap: "wrap" }}>
                               <strong style={{ fontSize: "0.88rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                                 {form.name}
                               </strong>
@@ -862,17 +861,17 @@ export function RightsManagementUI({
                                   className="package-not-allowed-badge"
                                   style={{
                                     fontSize: "0.68rem",
-                                    background: "rgba(239, 68, 68, 0.15)",
+                                    background: "var(--danger-bg)",
                                     color: "var(--danger)",
-                                    border: "1px solid rgba(239, 68, 68, 0.3)",
-                                    padding: "1px 6px",
+                                    border: "1px solid var(--danger-border)",
+                                    padding: "1px 4px",
                                     borderRadius: "10px",
                                     fontWeight: 600,
                                     whiteSpace: "nowrap"
                                   }}
                                   title="Not in your company's subscription package authorized by SaaS Top Admin"
                                 >
-                                  🔒 Not in your package
+                                  <Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Not in your package
                                 </span>
                               ) : formHasModified ? (
                                 <span
@@ -911,7 +910,7 @@ export function RightsManagementUI({
                             onClick={() => setFormAllRights(form, true)}
                             title={isAllowed ? "Grant all available rights for this form" : "Not in your package"}
                             style={{
-                              padding: "2px 6px",
+                              padding: "2px 4px",
                               fontSize: "0.68rem",
                               borderRadius: "3px",
                               border: "1px solid var(--border)",
@@ -929,7 +928,7 @@ export function RightsManagementUI({
                             onClick={() => setFormAllRights(form, false)}
                             title={isAllowed ? "Revoke all rights for this form" : "Not in your package"}
                             style={{
-                              padding: "2px 6px",
+                              padding: "2px 4px",
                               fontSize: "0.68rem",
                               borderRadius: "3px",
                               border: "1px solid var(--border)",
@@ -957,7 +956,7 @@ export function RightsManagementUI({
                         <td
                           key={right.key}
                           style={{
-                            padding: "0.4rem 0.5rem",
+                            padding: "0.5rem 0.5rem",
                             textAlign: "center",
                             borderBottom: "1px solid var(--border)"
                           }}
@@ -974,7 +973,7 @@ export function RightsManagementUI({
                               style={{
                                 width: "68px",
                                 height: "28px",
-                                padding: "2px 6px",
+                                padding: "2px 4px",
                                 borderRadius: "14px",
                                 border: !isAllowed
                                   ? "1px dashed var(--border)"
@@ -986,7 +985,7 @@ export function RightsManagementUI({
                                 background: !isAllowed
                                   ? "var(--surface-strong)"
                                   : isGranted
-                                  ? "rgba(16, 185, 129, 0.15)"
+                                  ? "var(--positive-bg)"
                                   : "var(--surface-strong)",
                                 color: !isAllowed
                                   ? "var(--muted)"
@@ -1001,11 +1000,11 @@ export function RightsManagementUI({
                                 gap: "4px",
                                 fontSize: "0.75rem",
                                 fontWeight: 600,
-                                transition: "all 0.12s ease",
+                                transition: "background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease",
                                 outline: "none"
                               }}
                             >
-                              <span>{!isAllowed ? "🔒" : isGranted ? "✓" : "✕"}</span>
+                              <span>{!isAllowed ? <Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : isGranted ? <Check size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}</span>
                               <span>{!isAllowed ? "LOCK" : isGranted ? "ON" : "OFF"}</span>
                               {isAllowed && isModified && (
                                 <span
@@ -1068,7 +1067,7 @@ export function RightsManagementUI({
                   padding: "0.75rem 1rem",
                   display: "flex",
                   flexDirection: "column",
-                  gap: "0.6rem",
+                  gap: "0.5rem",
                   opacity: isAllowed ? 1 : 0.6,
                   boxShadow: formHasModified && isAllowed ? "0 0 0 1px var(--warning)" : "none",
                   transition: "border 0.15s ease"
@@ -1085,9 +1084,8 @@ export function RightsManagementUI({
                       }))
                     }
                   >
-                    <span style={{ fontSize: "1.2rem" }}>{form.icon}</span>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", flexWrap: "wrap" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.25rem", flexWrap: "wrap" }}>
                         <strong style={{ fontSize: "0.88rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                           {form.name}
                         </strong>
@@ -1095,23 +1093,23 @@ export function RightsManagementUI({
                           <span
                             style={{
                               fontSize: "0.65rem",
-                              background: "rgba(239, 68, 68, 0.15)",
+                              background: "var(--danger-bg)",
                               color: "var(--danger)",
-                              border: "1px solid rgba(239, 68, 68, 0.3)",
-                              padding: "1px 5px",
+                              border: "1px solid var(--danger-border)",
+                              padding: "1px 4px",
                               borderRadius: "4px",
                               fontWeight: 600
                             }}
                           >
-                            🔒 Not in your package
+                            <Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Not in your package
                           </span>
                         ) : formHasModified ? (
                           <span
                             style={{
                               fontSize: "0.65rem",
-                              background: "rgba(245, 158, 11, 0.2)",
+                              background: "var(--warning-bg)",
                               color: "var(--warning)",
-                              padding: "1px 5px",
+                              padding: "1px 4px",
                               borderRadius: "4px",
                               fontWeight: 600
                             }}
@@ -1134,7 +1132,7 @@ export function RightsManagementUI({
                       onClick={() => setFormAllRights(form, true)}
                       title={isAllowed ? "Grant all" : "Not in your package"}
                       style={{
-                        padding: "2px 5px",
+                        padding: "2px 4px",
                         fontSize: "0.68rem",
                         borderRadius: "3px",
                         border: "1px solid var(--border)",
@@ -1152,7 +1150,7 @@ export function RightsManagementUI({
                       onClick={() => setFormAllRights(form, false)}
                       title={isAllowed ? "Revoke all" : "Not in your package"}
                       style={{
-                        padding: "2px 5px",
+                        padding: "2px 4px",
                         fontSize: "0.68rem",
                         borderRadius: "3px",
                         border: "1px solid var(--border)",
@@ -1181,7 +1179,7 @@ export function RightsManagementUI({
                         padding: "2px 4px"
                       }}
                     >
-                      {isCollapsed ? "▼" : "▲"}
+                      {isCollapsed ? <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <ChevronUp size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                     </button>
                   </div>
                 </div>
@@ -1192,8 +1190,8 @@ export function RightsManagementUI({
                     style={{
                       display: "flex",
                       flexWrap: "wrap",
-                      gap: "0.4rem",
-                      paddingTop: "0.4rem",
+                      gap: "0.5rem",
+                      paddingTop: "0.5rem",
                       borderTop: "1px solid var(--border)"
                     }}
                   >
@@ -1215,7 +1213,7 @@ export function RightsManagementUI({
                           onClick={() => toggleRight(form.id, rightKey)}
                           title={!isAllowed ? "Not in your package: Upgrade subscription to grant this permission" : undefined}
                           style={{
-                            padding: "0.3rem 0.6rem",
+                            padding: "0.25rem 0.5rem",
                             borderRadius: "6px",
                             border: !isAllowed
                               ? "1px dashed var(--border)"
@@ -1227,7 +1225,7 @@ export function RightsManagementUI({
                             background: !isAllowed
                               ? "var(--surface-strong)"
                               : isGranted
-                              ? "rgba(16, 185, 129, 0.12)"
+                              ? "var(--positive-bg)"
                               : "var(--surface-strong)",
                             color: !isAllowed
                               ? "var(--muted)"
@@ -1238,15 +1236,15 @@ export function RightsManagementUI({
                             opacity: isAllowed ? 1 : 0.45,
                             display: "inline-flex",
                             alignItems: "center",
-                            gap: "5px",
+                            gap: "4px",
                             fontSize: "0.78rem",
                             fontWeight: isGranted ? 600 : 400,
-                            transition: "all 0.12s ease"
+                            transition: "background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease"
                           }}
                         >
-                          <span>{!isAllowed ? "🔒" : def?.icon}</span>
+                          <span>{!isAllowed ? <Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : null}</span>
                           <span>{def?.label || rightKey}</span>
-                          <span style={{ fontSize: "0.7rem", opacity: 0.8 }}>{!isAllowed ? "LOCK" : isGranted ? "✓" : "✕"}</span>
+                          <span style={{ fontSize: "0.7rem", opacity: 0.8 }}>{!isAllowed ? "Locked" : isGranted ? <Check size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}</span>
                         </button>
                       );
                     })}
@@ -1261,7 +1259,7 @@ export function RightsManagementUI({
         /* OPTION C: GROUPED CATEGORIES ACCORDION VIEW               */
         /* (Forms grouped by domain with category-wide bulk actions) */
         /* ======================================================== */
-        <div className="rights-accordion-stack" style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+        <div className="rights-accordion-stack" style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
           {Object.entries(formsByCategory).map(([categoryName, catForms]) => {
             const isCatCollapsed = Boolean(collapsedCategories[categoryName]);
             const totalRightsInCat = catForms.reduce((sum, f) => sum + f.rights.length, 0);
@@ -1298,8 +1296,8 @@ export function RightsManagementUI({
                     }))
                   }
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                    <span style={{ fontSize: "0.85rem" }}>{isCatCollapsed ? "▶" : "▼"}</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                    <span style={{ fontSize: "0.85rem" }}>{isCatCollapsed ? <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}</span>
                     <strong>{categoryName}</strong>
                     <span style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
                       ({catForms.length} forms • {grantedRightsInCat}/{totalRightsInCat} Rights Active)
@@ -1322,7 +1320,7 @@ export function RightsManagementUI({
                           return next;
                         });
                       }}
-                      style={{ fontSize: "0.72rem", padding: "0.15rem 0.45rem" }}
+                      style={{ fontSize: "0.72rem", padding: "0.15rem 0.5rem" }}
                     >
                       Grant All in {categoryName}
                     </button>
@@ -1340,7 +1338,7 @@ export function RightsManagementUI({
                           return next;
                         });
                       }}
-                      style={{ fontSize: "0.72rem", padding: "0.15rem 0.45rem" }}
+                      style={{ fontSize: "0.72rem", padding: "0.15rem 0.5rem" }}
                     >
                       Revoke All
                     </button>
@@ -1349,7 +1347,7 @@ export function RightsManagementUI({
 
                 {/* CATEGORY CONTENT */}
                 {!isCatCollapsed && (
-                  <div style={{ padding: "0.75rem 1rem", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", gap: "0.6rem" }}>
+                  <div style={{ padding: "0.75rem 1rem", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", gap: "0.5rem" }}>
                     {catForms.map((form) => {
                       const isAllowed = isFormInPackage(form);
                       return (
@@ -1363,17 +1361,17 @@ export function RightsManagementUI({
                             opacity: isAllowed ? 1 : 0.6
                           }}
                         >
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
                             <span style={{ fontSize: "0.82rem", fontWeight: 600, display: "flex", alignItems: "center", gap: "4px" }}>
-                              {form.icon} {form.name}
+                              {form.name}
                               {!isAllowed && (
-                                <span style={{ fontSize: "0.65rem", color: "var(--danger)", background: "rgba(239,68,68,0.15)", padding: "1px 5px", borderRadius: "4px" }}>
-                                  🔒 Not in your package
+                                <span style={{ fontSize: "0.65rem", color: "var(--danger)", background: "rgba(239,68,68,0.15)", padding: "1px 4px", borderRadius: "4px" }}>
+                                  <Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Not in your package
                                 </span>
                               )}
                             </span>
                           </div>
-                          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem" }}>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem" }}>
                             {form.rights.map((r) => {
                               const def = RIGHT_DEFINITIONS.find((rd) => rd.key === r);
                               const k = makePermissionKey(form.id, r);
@@ -1388,17 +1386,17 @@ export function RightsManagementUI({
                                   onClick={() => toggleRight(form.id, r)}
                                   title={!isAllowed ? "Not in your package" : undefined}
                                   style={{
-                                    padding: "0.2rem 0.45rem",
+                                    padding: "0.25rem 0.5rem",
                                     fontSize: "0.72rem",
                                     borderRadius: "4px",
                                     border: isGranted ? "1px solid var(--positive)" : "1px solid var(--border)",
-                                    background: isGranted ? "rgba(16, 185, 129, 0.15)" : "var(--surface)",
+                                    background: isGranted ? "var(--positive-bg)" : "var(--surface)",
                                     color: isGranted ? "var(--positive)" : "var(--muted)",
                                     cursor: isAllowed ? "pointer" : "not-allowed",
                                     opacity: isAllowed ? 1 : 0.45
                                   }}
                                 >
-                                  {def?.icon} {def?.label || r} {isGranted ? "✓" : ""}
+                                  {def?.label || r} {isGranted ? <Check size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : null}
                                 </button>
                               );
                             })}
@@ -1424,7 +1422,7 @@ export function RightsManagementUI({
           background: "var(--surface)",
           border: hasChanges ? "2px solid var(--warning)" : "1px solid var(--border)",
           borderRadius: "8px",
-          padding: "0.85rem 1.25rem",
+          padding: "0.75rem 1.25rem",
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
@@ -1436,7 +1434,7 @@ export function RightsManagementUI({
         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
           {hasChanges ? (
             <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <span style={{ fontSize: "1.2rem" }}>⚠️</span>
+              <span style={{ fontSize: "1.2rem" }}><TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
               <div>
                 <strong style={{ fontSize: "0.9rem", color: "var(--warning)" }}>
                   {changes.length} Unsaved Permission Modification{changes.length === 1 ? "" : "s"}
@@ -1448,7 +1446,7 @@ export function RightsManagementUI({
             </div>
           ) : (
             <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <span style={{ color: "var(--positive)", fontSize: "1.1rem" }}>✓</span>
+              <span style={{ color: "var(--positive)", fontSize: "1.1rem" }}><Check size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
               <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>
                 All rights are saved and in sync for <strong>{targetLabel}</strong>.
               </span>
@@ -1462,7 +1460,7 @@ export function RightsManagementUI({
               type="button"
               className="ghost-btn"
               onClick={handleResetToInitial}
-              style={{ fontSize: "0.85rem", padding: "0.5rem 0.85rem" }}
+              style={{ fontSize: "0.85rem", padding: "0.5rem 0.75rem" }}
             >
               Discard Changes
             </button>
@@ -1479,18 +1477,18 @@ export function RightsManagementUI({
               display: "flex",
               alignItems: "center",
               gap: "0.5rem",
-              boxShadow: hasChanges ? "0 2px 8px rgba(16, 185, 129, 0.3)" : "none"
+              boxShadow: hasChanges ? "var(--shadow-sm)" : "none"
             }}
           >
-            <span>{isSaving ? "Saving..." : "💾 Review & Save Rights"}</span>
+            <span>{isSaving ? "Saving..." : "Review & Save Rights"}</span>
             {hasChanges && (
               <span
                 style={{
                   background: "rgba(255,255,255,0.25)",
-                  padding: "1px 6px",
+                  padding: "1px 4px",
                   borderRadius: "10px",
                   fontSize: "0.75rem",
-                  fontWeight: 700
+                  fontWeight: 600
                 }}
               >
                 {changes.length}
@@ -1530,7 +1528,7 @@ export function RightsManagementUI({
               maxHeight: "85vh",
               display: "flex",
               flexDirection: "column",
-              boxShadow: "0 20px 50px rgba(0,0,0,0.5)"
+              boxShadow: "var(--shadow-lg)"
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -1546,7 +1544,7 @@ export function RightsManagementUI({
             >
               <div>
                 <h3 style={{ margin: 0, fontSize: "1.1rem" }}>
-                  🛡️ Review Permission Modifications
+                  <ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Review Permission Modifications
                 </h3>
                 <p className="muted" style={{ margin: "3px 0 0 0", fontSize: "0.8rem" }}>
                   Please confirm the following modifications for <strong>{targetLabel}</strong> before applying.
@@ -1558,7 +1556,7 @@ export function RightsManagementUI({
                 onClick={() => setShowSummaryModal(false)}
                 style={{ background: "none", border: "none", fontSize: "1.2rem", cursor: "pointer", color: "var(--muted)" }}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
 
@@ -1596,13 +1594,13 @@ export function RightsManagementUI({
                       background: "var(--surface-strong)",
                       border: "1px solid var(--border)",
                       borderRadius: "6px",
-                      padding: "0.5rem 0.85rem",
+                      padding: "0.5rem 0.75rem",
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "center"
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                       <span style={{ fontSize: "1.1rem" }}>{change.formIcon}</span>
                       <div>
                         <strong style={{ fontSize: "0.85rem" }}>{change.formName}</strong>
@@ -1614,17 +1612,17 @@ export function RightsManagementUI({
 
                     <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
                       <span style={{ fontWeight: 600, fontSize: "0.82rem" }}>{change.rightLabel}</span>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", fontSize: "0.78rem" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.25rem", fontSize: "0.78rem" }}>
                         <span style={{ color: change.previousState ? "var(--positive)" : "var(--muted)", textDecoration: "line-through" }}>
                           {change.previousState ? "Granted" : "Denied"}
                         </span>
-                        <span>➔</span>
+                        <span><ArrowRight size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                         <span
                           style={{
-                            fontWeight: 700,
+                            fontWeight: 600,
                             padding: "2px 8px",
                             borderRadius: "10px",
-                            background: change.newState ? "rgba(16, 185, 129, 0.2)" : "rgba(239, 68, 68, 0.2)",
+                            background: change.newState ? "var(--positive-bg)" : "var(--danger-bg)",
                             color: change.newState ? "var(--positive)" : "var(--danger)"
                           }}
                         >
@@ -1640,7 +1638,7 @@ export function RightsManagementUI({
             {/* MODAL ACTIONS */}
             <div
               style={{
-                padding: "0.85rem 1.25rem",
+                padding: "0.75rem 1.25rem",
                 borderTop: "1px solid var(--border)",
                 display: "flex",
                 justifyContent: "flex-end",
@@ -1703,14 +1701,14 @@ export function RightsManagementUI({
             onClick={(e) => e.stopPropagation()}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h3 style={{ margin: 0, fontSize: "1.1rem" }}>📋 Copy Rights Template</h3>
+              <h3 style={{ margin: 0, fontSize: "1.1rem" }}>Copy Rights Template</h3>
               <button
                 type="button"
                 className="close-btn"
                 onClick={() => setShowCopyModal(false)}
                 style={{ background: "none", border: "none", fontSize: "1.2rem", cursor: "pointer", color: "var(--muted)" }}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
 
@@ -1718,13 +1716,13 @@ export function RightsManagementUI({
               Select a role template or existing staff member to duplicate their exact rights matrix into <strong>{targetLabel}</strong>.
             </p>
 
-            <label style={{ display: "flex", flexDirection: "column", gap: "0.4rem", fontSize: "0.85rem" }}>
+            <label style={{ display: "flex", flexDirection: "column", gap: "0.5rem", fontSize: "0.85rem" }}>
               <span>Copy From Source:</span>
               <select
                 value={copySource}
                 onChange={(e) => setCopySource(e.target.value)}
                 style={{
-                  padding: "0.55rem 0.75rem",
+                  padding: "0.5rem 0.75rem",
                   borderRadius: "6px",
                   border: "1px solid var(--border)",
                   background: "var(--input-bg)",
@@ -1733,15 +1731,15 @@ export function RightsManagementUI({
                 }}
               >
                 <optgroup label="Standard Role Templates">
-                  <option value="manager">👔 Branch Manager Default Rights</option>
-                  <option value="cashier">🏷️ Cashier Default Rights</option>
-                  <option value="technician">🔧 Technician Default Rights</option>
+                  <option value="manager">Branch Manager Default Rights</option>
+                  <option value="cashier">Cashier Default Rights</option>
+                  <option value="technician">Technician Default Rights</option>
                 </optgroup>
                 {userList.length > 0 && (
                   <optgroup label="Staff Accounts">
                     {userList.map((u) => (
                       <option key={u.id} value={u.id}>
-                        👤 {u.full_name} ({u.role_name || u.roleName})
+                        {u.full_name} ({u.role_name || u.roleName})
                       </option>
                     ))}
                   </optgroup>
@@ -1750,7 +1748,7 @@ export function RightsManagementUI({
             </label>
 
             <div className="alert info" style={{ fontSize: "0.8rem", margin: 0 }}>
-              💡 Copied rights will be loaded into the workspace as unsaved changes so you can review and adjust them before clicking Save.
+              Copied rights will be loaded into the workspace as unsaved changes so you can review and adjust them before clicking Save.
             </div>
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>

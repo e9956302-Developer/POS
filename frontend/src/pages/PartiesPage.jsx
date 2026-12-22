@@ -8,6 +8,7 @@ import { useLanguage } from "../context/LanguageContext.jsx";
 import { TableActionButton } from "../components/TableActionColumn.jsx";
 import { PartyPaymentModal } from "../components/PartyPaymentModal.jsx";
 import { PartyLedgerModal } from "../components/PartyLedgerModal.jsx";
+import { BookOpen, Download, Eye, Info, Lock, MessageCircle, Pencil, Search, Trash2, TriangleAlert, Upload, User, Users, X } from "lucide-react";
 
 export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
   const { t, isRtl, language } = useLanguage();
@@ -109,7 +110,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
         openingBalanceType: form.openingBalanceType || (form.partyType === "vendor" ? "payable" : "receivable"),
         openingBalanceDate: form.openingBalanceDate || null
       });
-      setSuccess(`Party "${form.name}" registered successfully!`);
+      setSuccess(`Party "${form.name}" registered successfully.`);
       resetForm();
       context.refreshAll();
       setTimeout(() => {
@@ -154,7 +155,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
         openingBalanceType: editForm.openingBalanceType,
         openingBalanceDate: editForm.openingBalanceDate || null
       });
-      setSuccess(`Party "${editForm.name}" updated successfully!`);
+      setSuccess(`Party "${editForm.name}" updated successfully.`);
       setEditingParty(null);
       context.refreshAll();
       setTimeout(() => setSuccess(""), 4000);
@@ -251,7 +252,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                 onClick={() => setError("")}
                 style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", fontSize: "1.1rem" }}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
           )}
@@ -271,7 +272,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                 onClick={() => setSuccess("")}
                 style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", fontSize: "1.1rem" }}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
           )}
@@ -412,7 +413,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
 
           {!canCreate && (
             <div className="alert info" style={{ marginBottom: "1rem" }}>
-              ℹ️ <strong>{language === "ur" ? "کھاتے دار بنانے کی اجازت نہیں ہے:" : "Creation Restricted:"}</strong> {t("parties.creation_restricted", "Your account does not have permission to add new parties.")}
+              <Info size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> <strong>{language === "ur" ? "کھاتے دار بنانے کی اجازت نہیں ہے:" : "Creation Restricted:"}</strong> {t("parties.creation_restricted", "Your account does not have permission to add new parties.")}
             </div>
           )}
 
@@ -429,7 +430,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
               {t("parties.reset_form", "Reset Form")}
             </button>
             <button className="primary-btn" disabled={!canCreate || isSubmitting}>
-              {isSubmitting ? t("parties.saving", "Saving...") : `➕ ${t("parties.save_party_btn", "Save Party")}`}
+              {isSubmitting ? t("parties.saving", "Saving...") : `${t("parties.save_party_btn", "Save Party")}`}
             </button>
           </div>
         </form>
@@ -448,7 +449,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
             onClick={() => exportToCSV("Parties_Directory", list)}
             title="Export all parties to CSV spreadsheet"
           >
-            📥 {t("common.export_csv", "Export CSV")}
+            {t("common.export_csv", "Export CSV")}
           </button>
         }
       >
@@ -463,54 +464,54 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
         >
           <div
             style={{
-              padding: "0.65rem 0.85rem",
-              background: "var(--surface-sunken, rgba(0,0,0,0.1))",
+              padding: "0.75rem 0.75rem",
+              background: "var(--surface-sunken)",
               borderRadius: "10px",
               border: "1px solid var(--border)"
             }}
           >
             <div className="muted small" style={{ fontSize: "0.75rem" }}>{t("parties.all_parties", "Total Parties")}</div>
-            <div style={{ fontSize: "1.25rem", fontWeight: "700" }}>{stats.total}</div>
+            <div style={{ fontSize: "1.25rem", fontWeight: 600 }}>{stats.total}</div>
           </div>
           <div
             style={{
-              padding: "0.65rem 0.85rem",
-              background: "var(--surface-sunken, rgba(0,0,0,0.1))",
+              padding: "0.75rem 0.75rem",
+              background: "var(--surface-sunken)",
               borderRadius: "10px",
               border: "1px solid var(--border)"
             }}
           >
             <div className="muted small" style={{ fontSize: "0.75rem" }}>{t("parties.customers", "Customers")}</div>
-            <div style={{ fontSize: "1.25rem", fontWeight: "700", color: "#38bdf8" }}>{stats.customers}</div>
+            <div style={{ fontSize: "1.25rem", fontWeight: 600, color: "var(--primary)" }}>{stats.customers}</div>
           </div>
           <div
             style={{
-              padding: "0.65rem 0.85rem",
-              background: "var(--surface-sunken, rgba(0,0,0,0.1))",
+              padding: "0.75rem 0.75rem",
+              background: "var(--surface-sunken)",
               borderRadius: "10px",
               border: "1px solid var(--border)"
             }}
           >
             <div className="muted small" style={{ fontSize: "0.75rem" }}>{t("purchases.vendor_profile", "Vendors")}</div>
-            <div style={{ fontSize: "1.25rem", fontWeight: "700", color: "#f59e0b" }}>{stats.vendors}</div>
+            <div style={{ fontSize: "1.25rem", fontWeight: 600, color: "var(--warning)" }}>{stats.vendors}</div>
           </div>
           <div
             style={{
-              padding: "0.65rem 0.85rem",
-              background: "var(--surface-sunken, rgba(0,0,0,0.1))",
+              padding: "0.75rem 0.75rem",
+              background: "var(--surface-sunken)",
               borderRadius: "10px",
               border: "1px solid var(--border)"
             }}
           >
             <div className="muted small" style={{ fontSize: "0.75rem" }}>{t("parties.both", "Both (Dual)")}</div>
-            <div style={{ fontSize: "1.25rem", fontWeight: "700", color: "#a855f7" }}>{stats.both}</div>
+            <div style={{ fontSize: "1.25rem", fontWeight: 600, color: "var(--primary)" }}>{stats.both}</div>
           </div>
         </div>
 
         {/* Search & Filter Toolbar */}
         <div className="table-filter-bar wrap" style={{ marginBottom: "1rem" }}>
           <div className="search-input-wrapper" style={{ flex: "1 1 240px" }}>
-            <span className="search-icon">🔍</span>
+            <span className="search-icon"><Search size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <input
               type="text"
               value={searchQuery}
@@ -529,7 +530,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                   setPage(1);
                 }}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             )}
           </div>
@@ -569,7 +570,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
         <div className="table-container" style={{ overflowX: "auto" }}>
           {paginatedParties.length === 0 ? (
             <div className="empty-state" style={{ padding: "2rem 1rem", textAlign: "center" }}>
-              <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>👥</div>
+              <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}><Users size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></div>
               <p style={{ margin: 0, fontWeight: "600" }}>
                 {filteredParties.length === 0 && list.length > 0
                   ? t("parties.no_match", "No parties match your filter criteria.")
@@ -609,7 +610,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                   return (
                     <tr key={party.id}>
                       <td>
-                        <div style={{ fontWeight: "700" }}>{party.name}</div>
+                        <div style={{ fontWeight: 600 }}>{party.name}</div>
                         {party.notes && (
                           <small className="muted" style={{ fontSize: "0.76rem" }}>
                             {party.notes}
@@ -633,7 +634,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                       </td>
                       <td>
                         {party.phone ? (
-                          <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                             <a
                               href={`tel:${party.phone}`}
                               style={{ color: "var(--primary)", textDecoration: "none" }}
@@ -643,7 +644,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                             <button
                               type="button"
                               className="ghost-btn btn-sm"
-                              style={{ padding: "2px 6px", fontSize: "0.75rem", color: "#10b981", borderColor: "#10b981" }}
+                              style={{ padding: "2px 4px", fontSize: "0.75rem", color: "var(--positive)", borderColor: "var(--positive)" }}
                               onClick={() => {
                                 const phoneNum = party.phone.replace(/[^0-9]/g, "");
                                 if (phoneNum) {
@@ -652,7 +653,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                               }}
                               title="Chat on WhatsApp"
                             >
-                              💬
+                              <MessageCircle size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                             </button>
                           </div>
                         ) : (
@@ -672,8 +673,8 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                           <div>
                             <span
                               style={{
-                                fontWeight: "700",
-                                color: party.opening_balance_type === "payable" ? "#f59e0b" : "#10b981"
+                                fontWeight: 600,
+                                color: party.opening_balance_type === "payable" ? "var(--warning)" : "var(--positive)"
                               }}
                             >
                               PKR {Number(party.opening_balance).toLocaleString()}
@@ -710,7 +711,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                           {canEdit ? (
                             <TableActionButton
                               variant="edit"
-                              icon="✏️"
+                              icon={<Pencil size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                               label="Edit"
                               onClick={() => {
                                 setEditingParty(party);
@@ -733,7 +734,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                           ) : (
                             <TableActionButton
                               variant="edit"
-                              icon="🔒"
+                              icon={<Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                               label="Edit"
                               disabled
                               title="Edit permission required for your role"
@@ -743,7 +744,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                           {/* Details Button */}
                           <TableActionButton
                             variant="details"
-                            icon="👁️"
+                            icon={<Eye size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label="Details"
                             onClick={() => setSelectedParty(party)}
                             title="View full party profile & contact details"
@@ -752,7 +753,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                           {/* Ledger Button */}
                           <TableActionButton
                             variant="details"
-                            icon="📖"
+                            icon={<BookOpen size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label="Ledger"
                             onClick={() => setLedgerParty(party)}
                             title="View account ledger and payment allocation history"
@@ -764,7 +765,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                             Number(party.receivable_due || 0) > 0 && (
                               <TableActionButton
                                 variant="details"
-                                icon="📥"
+                                icon={<Download size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                                 label="Receive"
                                 onClick={() => {
                                   setPaymentModalState({
@@ -783,7 +784,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                             Number(party.payable_due || 0) > 0 && (
                               <TableActionButton
                                 variant="details"
-                                icon="📤"
+                                icon={<Upload size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                                 label="Pay"
                                 onClick={() => {
                                   setPaymentModalState({
@@ -800,7 +801,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                           {canDelete ? (
                             <TableActionButton
                               variant="delete"
-                              icon="🗑️"
+                              icon={<Trash2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                               label="Delete"
                               onClick={() => {
                                 setDeleteError("");
@@ -811,7 +812,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                           ) : (
                             <TableActionButton
                               variant="delete"
-                              icon="🔒"
+                              icon={<Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                               label="Delete"
                               disabled
                               title="Delete permission required for your role"
@@ -852,7 +853,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
           >
             <div className="modal-header">
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <span style={{ fontSize: "1.4rem" }}>👤</span>
+                <span style={{ fontSize: "1.4rem" }}><User size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                 <h3 style={{ margin: 0 }}>Party Details</h3>
               </div>
               <button
@@ -860,7 +861,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                 className="close-btn"
                 onClick={() => setSelectedParty(null)}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
 
@@ -868,7 +869,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
               <div
                 style={{
                   padding: "1rem",
-                  background: "var(--surface-sunken, rgba(0,0,0,0.1))",
+                  background: "var(--surface-sunken)",
                   borderRadius: "12px",
                   marginBottom: "1rem"
                 }}
@@ -889,9 +890,9 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                       {selectedParty.party_type} Party
                     </span>
                   </div>
-                  <div style={{ textAlign: "right" }}>
+                  <div style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                     <span className="muted small">Party ID</span>
-                    <div style={{ fontWeight: "700", fontFamily: "var(--font-mono, monospace)" }}>#{selectedParty.id}</div>
+                    <div style={{ fontWeight: 600, fontFamily: "var(--font-mono, monospace)" }}>#{selectedParty.id}</div>
                   </div>
                 </div>
               </div>
@@ -899,15 +900,15 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
               {/* Opening Balance Card */}
               <div
                 style={{
-                  padding: "0.85rem 1rem",
+                  padding: "0.75rem 1rem",
                   background:
                     selectedParty.opening_balance_type === "payable"
-                      ? "rgba(245, 158, 11, 0.08)"
-                      : "rgba(16, 185, 129, 0.08)",
+                      ? "var(--warning-bg)"
+                      : "var(--positive-bg)",
                   border: `1px solid ${
                     selectedParty.opening_balance_type === "payable"
-                      ? "rgba(245, 158, 11, 0.3)"
-                      : "rgba(16, 185, 129, 0.3)"
+                      ? "var(--warning-border)"
+                      : "var(--positive-border)"
                   }`,
                   borderRadius: "10px",
                   marginBottom: "1rem"
@@ -919,9 +920,9 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                     <div
                       style={{
                         fontSize: "1.25rem",
-                        fontWeight: 800,
+                        fontWeight: 600,
                         color:
-                          selectedParty.opening_balance_type === "payable" ? "#f59e0b" : "#10b981"
+                          selectedParty.opening_balance_type === "payable" ? "var(--warning)" : "var(--positive)"
                       }}
                     >
                       PKR {Number(selectedParty.opening_balance || 0).toLocaleString()}
@@ -948,42 +949,42 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
                 <div>
                   <span className="muted small" style={{ display: "block" }}>Contact Person</span>
-                  <div style={{ fontWeight: "600", marginTop: "0.2rem" }}>
+                  <div style={{ fontWeight: "600", marginTop: "0.25rem" }}>
                     {selectedParty.contact_person || selectedParty.contactPerson || "Not recorded"}
                   </div>
                 </div>
 
                 <div>
                   <span className="muted small" style={{ display: "block" }}>Phone Number</span>
-                  <div style={{ fontWeight: "600", marginTop: "0.2rem" }}>
+                  <div style={{ fontWeight: "600", marginTop: "0.25rem" }}>
                     {selectedParty.phone || "Not recorded"}
                   </div>
                 </div>
 
                 <div>
                   <span className="muted small" style={{ display: "block" }}>CNIC / National ID</span>
-                  <div style={{ fontWeight: "600", fontFamily: "var(--font-mono, monospace)", marginTop: "0.2rem" }}>
+                  <div style={{ fontWeight: "600", fontFamily: "var(--font-mono, monospace)", marginTop: "0.25rem" }}>
                     {selectedParty.cnic || "Not recorded"}
                   </div>
                 </div>
 
                 <div>
                   <span className="muted small" style={{ display: "block" }}>Assigned Branch</span>
-                  <div style={{ fontWeight: "600", marginTop: "0.2rem" }}>
+                  <div style={{ fontWeight: "600", marginTop: "0.25rem" }}>
                     {getBranchName(selectedParty.branch_id)}
                   </div>
                 </div>
 
                 <div>
                   <span className="muted small" style={{ display: "block" }}>Registered Date</span>
-                  <div style={{ fontWeight: "600", marginTop: "0.2rem" }}>
+                  <div style={{ fontWeight: "600", marginTop: "0.25rem" }}>
                     {selectedParty.created_at ? new Date(selectedParty.created_at).toLocaleDateString() : "Active"}
                   </div>
                 </div>
 
                 <div style={{ gridColumn: "1 / -1" }}>
                   <span className="muted small" style={{ display: "block" }}>Address</span>
-                  <div style={{ fontWeight: "500", marginTop: "0.2rem" }}>
+                  <div style={{ fontWeight: "500", marginTop: "0.25rem" }}>
                     {selectedParty.address || "No address recorded."}
                   </div>
                 </div>
@@ -993,11 +994,11 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                     <span className="muted small" style={{ display: "block" }}>Notes & Terms</span>
                     <div
                       style={{
-                        padding: "0.6rem 0.85rem",
+                        padding: "0.5rem 0.75rem",
                         background: "var(--surface)",
                         border: "1px solid var(--border)",
                         borderRadius: "8px",
-                        marginTop: "0.3rem",
+                        marginTop: "0.25rem",
                         fontSize: "0.9rem"
                       }}
                     >
@@ -1014,7 +1015,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                   <button
                     type="button"
                     className="secondary-btn btn-sm"
-                    style={{ color: "#10b981", borderColor: "#10b981" }}
+                    style={{ color: "var(--positive)", borderColor: "var(--positive)" }}
                     onClick={() => {
                       const phoneNum = selectedParty.phone.replace(/[^0-9]/g, "");
                       if (phoneNum) {
@@ -1022,7 +1023,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                       }
                     }}
                   >
-                    💬 WhatsApp
+                    WhatsApp
                   </button>
                 )}
               </div>
@@ -1037,7 +1038,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                   }}
                   title="View full account ledger and payment allocation history"
                 >
-                  📖 View Ledger
+                  View Ledger
                 </button>
 
                 {canRecordPayment &&
@@ -1046,7 +1047,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                     <button
                       type="button"
                       className="primary-btn btn-sm"
-                      style={{ background: "#10b981", borderColor: "#10b981" }}
+                      style={{ background: "var(--positive)", borderColor: "var(--positive)" }}
                       onClick={() => {
                         const pId = selectedParty.id;
                         setSelectedParty(null);
@@ -1058,7 +1059,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                       }}
                       title="Receive payment from customer"
                     >
-                      📥 Receive Payment
+                      Receive Payment
                     </button>
                   )}
 
@@ -1068,7 +1069,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                     <button
                       type="button"
                       className="primary-btn btn-sm"
-                      style={{ background: "#0284c7", borderColor: "#0284c7" }}
+                      style={{ background: "var(--primary)", borderColor: "var(--primary)" }}
                       onClick={() => {
                         const pId = selectedParty.id;
                         setSelectedParty(null);
@@ -1080,7 +1081,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                       }}
                       title="Make payment to supplier"
                     >
-                      📤 Make Payment
+                      Make Payment
                     </button>
                   )}
 
@@ -1105,7 +1106,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                     });
                   }}
                 >
-                  ✏️ Edit Party
+                  Edit Party
                 </button>
                 <button
                   type="button"
@@ -1130,7 +1131,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
           >
             <div className="modal-header">
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <span style={{ fontSize: "1.4rem" }}>✏️</span>
+                <span style={{ fontSize: "1.4rem" }}><Pencil size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                 <h3 style={{ margin: 0 }}>{t("common.edit", "Edit")} #{editingParty.id}</h3>
               </div>
               <button
@@ -1138,7 +1139,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                 className="close-btn"
                 onClick={() => setEditingParty(null)}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
 
@@ -1278,7 +1279,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                   disabled={isSubmitting || !canEdit}
                   title={!canEdit ? "Permission denied: Cannot edit party" : ""}
                 >
-                  {isSubmitting ? t("parties.saving", "Saving...") : `💾 ${t("common.save_changes", "Save Changes")}`}
+                  {isSubmitting ? t("parties.saving", "Saving...") : `${t("common.save_changes", "Save Changes")}`}
                 </button>
               </div>
             </form>
@@ -1291,14 +1292,14 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
         <div className="modal-backdrop" onClick={() => !isDeleting && setDeleteTarget(null)}>
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "440px" }}>
             <div className="modal-header">
-              <h3 style={{ color: "var(--danger, #ef4444)", margin: 0 }}>⚠️ Delete Party</h3>
+              <h3 style={{ color: "var(--danger)", margin: 0 }}><TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Delete Party</h3>
               <button
                 type="button"
                 className="close-btn"
                 disabled={isDeleting}
                 onClick={() => setDeleteTarget(null)}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
             <div className="modal-body" style={{ padding: "1.25rem" }}>
@@ -1322,7 +1323,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
               <button
                 type="button"
                 className="primary-btn"
-                style={{ background: "var(--danger, #ef4444)", borderColor: "#dc2626" }}
+                style={{ background: "var(--danger)", borderColor: "var(--danger)" }}
                 disabled={isDeleting || !canDelete}
                 title={!canDelete ? "Permission denied: Cannot delete party" : ""}
                 onClick={handleConfirmDelete}

@@ -15,6 +15,7 @@ import { openWhatsAppReminder } from "../utils/whatsapp.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import { IMEI_MIN_LENGTH, IMEI_MAX_LENGTH, isImeiFormat } from "../utils/imei.js";
 import { stripTrailingZeros } from "../utils/numberFormat.js";
+import { Banknote, Check, CreditCard, Info, Lock, Pencil, Receipt, ShoppingCart, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 
 // Re-export shared IMEI constants & validator (Pack #18 / Pack #20)
 export { IMEI_MIN_LENGTH, IMEI_MAX_LENGTH, isImeiFormat };
@@ -1236,7 +1237,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
         items: saleItems
       });
 
-      setMessage(`Sale #${saved.invoice_number} completed successfully!`);
+      setMessage(`Sale #${saved.invoice_number} completed successfully.`);
       setLastSavedSale(saved);
       setForm(initialForm(defaultBranchId));
       hasManuallyEditedReceivedRef.current = false;
@@ -1520,9 +1521,9 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 type="button"
                 className="secondary-btn btn-sm"
                 onClick={() => handleOpenReceipt(lastSavedSale)}
-                style={{ background: "#059669", color: "#ffffff", borderColor: "#047857" }}
+                style={{ background: "var(--positive)", color: "var(--primary-contrast)", borderColor: "var(--positive)" }}
               >
-                🧾 {t("sales.print_receipt", "Print Receipt")}
+                {t("sales.print_receipt", "Print Receipt")}
               </button>
               <button
                 type="button"
@@ -1536,7 +1537,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   }
                 }}
               >
-                📋 {t("sales.view_history", "View in History")}
+                {t("sales.view_history", "View in History")}
               </button>
             </div>
           )}
@@ -1557,7 +1558,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 gap: "0.5rem",
                 height: "38px",
                 maxHeight: "48px",
-                marginBottom: "0.35rem",
+                marginBottom: "0.25rem",
                 width: "100%",
                 boxSizing: "border-box"
               }}
@@ -1568,14 +1569,14 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "0.35rem",
+                  gap: "0.25rem",
                   flex: "3.2 1 clamp(16rem, 30%, 26rem)",
                   minWidth: "clamp(16rem, 30%, 26rem)",
                   height: "34px",
                   position: "relative"
                 }}
               >
-                <label htmlFor="sale-customer-select" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted, #94a3b8)", whiteSpace: "nowrap" }}>
+                <label htmlFor="sale-customer-select" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
                   {t("sales.customer_box_title", "Customer")}:
                 </label>
                 <div className="sale-row-input-wrap" style={{ flex: 1, minWidth: 0, position: "relative" }}>
@@ -1606,13 +1607,13 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: "0.35rem",
+                      gap: "0.25rem",
                       flex: "1.5 1 clamp(12rem, 18%, 16rem)",
                       minWidth: "clamp(11rem, 16%, 15rem)",
                       height: "34px"
                     }}
                   >
-                    <label htmlFor="sale-customer-name" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted, #94a3b8)", whiteSpace: "nowrap" }}>
+                    <label htmlFor="sale-customer-name" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
                       {isUrdu ? "نام" : "Name"}:
                     </label>
                     <div className="sale-row-input-wrap" style={{ flex: 1, minWidth: 0 }}>
@@ -1636,7 +1637,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                         style={{
                           width: "100%",
                           height: "32px",
-                          padding: "0.2rem 0.5rem",
+                          padding: "0.25rem 0.5rem",
                           fontSize: "0.82rem",
                           borderRadius: "6px",
                           border: "1px solid var(--border)",
@@ -1653,13 +1654,13 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: "0.35rem",
+                      gap: "0.25rem",
                       flex: "1.2 1 clamp(10rem, 15%, 14rem)",
                       minWidth: "clamp(10rem, 14%, 13rem)",
                       height: "34px"
                     }}
                   >
-                    <label htmlFor="sale-customer-phone" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted, #94a3b8)", whiteSpace: "nowrap" }}>
+                    <label htmlFor="sale-customer-phone" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
                       {isUrdu ? "فون" : "Phone"}:
                     </label>
                     <div className="sale-row-input-wrap" style={{ flex: 1, minWidth: 0 }}>
@@ -1683,7 +1684,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                         style={{
                           width: "100%",
                           height: "32px",
-                          padding: "0.2rem 0.5rem",
+                          padding: "0.25rem 0.5rem",
                           fontSize: "0.82rem",
                           borderRadius: "6px",
                           border: "1px solid var(--border)",
@@ -1707,7 +1708,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 gap: "0.75rem",
                 height: "38px",
                 maxHeight: "48px",
-                marginBottom: "0.35rem",
+                marginBottom: "0.25rem",
                 width: "100%",
                 boxSizing: "border-box"
               }}
@@ -1718,14 +1719,14 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "0.35rem",
+                  gap: "0.25rem",
                   flex: "0 1 clamp(16rem, 40%, 24rem)",
                   width: "clamp(16rem, 40%, 24rem)",
                   minWidth: "clamp(14rem, 34%, 20rem)",
                   height: "34px"
                 }}
               >
-                <label htmlFor="sale-date-input" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted, #94a3b8)", whiteSpace: "nowrap" }}>
+                <label htmlFor="sale-date-input" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
                   {t("sales.sale_date", "Date")}:
                 </label>
                 <div className="sale-row-input-wrap" style={{ flex: 1, minWidth: 0 }}>
@@ -1758,7 +1759,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     style={{
                       width: "100%",
                       height: "32px",
-                      padding: "0.2rem 0.5rem",
+                      padding: "0.25rem 0.5rem",
                       fontSize: "0.82rem",
                       borderRadius: "6px",
                       border: "1px solid var(--border)",
@@ -1776,14 +1777,14 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "0.35rem",
+                  gap: "0.25rem",
                   flex: "0 1 clamp(14rem, 32%, 20rem)",
                   width: "clamp(14rem, 32%, 20rem)",
                   minWidth: "clamp(12rem, 26%, 16rem)",
                   height: "34px"
                 }}
               >
-                <label htmlFor="sale-outlet-select" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted, #94a3b8)", whiteSpace: "nowrap" }}>
+                <label htmlFor="sale-outlet-select" className="sale-row-label" style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
                   {t("app.store_outlet", "Outlet")}:
                 </label>
                 <div className="sale-row-input-wrap" style={{ flex: 1, minWidth: 0 }}>
@@ -1806,7 +1807,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                       style={{
                         width: "100%",
                         height: "32px",
-                        padding: "0.2rem 0.5rem",
+                        padding: "0.25rem 0.5rem",
                         fontSize: "0.82rem",
                         borderRadius: "6px",
                         border: "1px solid var(--border)",
@@ -1835,7 +1836,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                       style={{
                         width: "100%",
                         height: "32px",
-                        padding: "0.2rem 0.5rem",
+                        padding: "0.25rem 0.5rem",
                         fontSize: "0.82rem",
                         borderRadius: "6px",
                         border: "1px solid var(--border)",
@@ -1860,7 +1861,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
             <div
               ref={comboboxContainerRef}
               className="pos-scanner-bar pos-fixed-entry-row"
-              style={{ position: "relative", width: "100%", maxHeight: "48px", marginBottom: "0.35rem" }}
+              style={{ position: "relative", width: "100%", maxHeight: "48px", marginBottom: "0.25rem" }}
             >
               <UniversalEntryRow
                 ref={scannerInputRef}
@@ -1940,19 +1941,19 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
               <div
                 className="pos-validation-error-card"
                 style={{
-                  background: "rgba(239, 68, 68, 0.12)",
-                  border: "2px solid #ef4444",
+                  background: "var(--danger-bg)",
+                  border: "2px solid var(--danger)",
                   borderRadius: "8px",
                   padding: "0.5rem 0.75rem",
-                  marginBottom: "0.35rem",
+                  marginBottom: "0.25rem",
                   color: "var(--text)"
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                    <span style={{ fontSize: "1.1rem" }}>⚠️</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                    <span style={{ fontSize: "1.1rem" }}><TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                     <div>
-                      <strong style={{ color: "#ef4444", fontSize: "0.85rem" }}>
+                      <strong style={{ color: "var(--danger)", fontSize: "0.85rem" }}>
                         {validationErrors.header || `Cannot complete sale — ${validationErrors.list.length} products have issues:`}
                       </strong>
                       <p className="small muted" style={{ margin: "1px 0 0 0", fontSize: "0.75rem" }}>
@@ -1964,16 +1965,16 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     type="button"
                     className="ghost-btn btn-sm"
                     onClick={() => setValidationErrors(null)}
-                    style={{ color: "#ef4444", fontWeight: 700, padding: "0 4px" }}
+                    style={{ color: "var(--danger)", fontWeight: 600, padding: "0 4px" }}
                   >
-                    ✕ {isUrdu ? "بند کریں" : "Dismiss"}
+                    {isUrdu ? "بند کریں" : "Dismiss"}
                   </button>
                 </div>
 
-                <ul style={{ margin: "0.35rem 0 0 0", paddingLeft: isRtl ? "0" : "1.2rem", paddingRight: isRtl ? "1.2rem" : "0", display: "flex", flexDirection: "column", gap: "0.2rem" }}>
+                <ul style={{ margin: "0.25rem 0 0 0", paddingLeft: isRtl ? "0" : "1.2rem", paddingRight: isRtl ? "1.2rem" : "0", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
                   {validationErrors.list.map((err, idx) => (
                     <li key={idx} style={{ fontSize: "0.78rem" }}>
-                      <strong style={{ color: "#f87171" }}>{err.product || "Product"}:</strong>{" "}
+                      <strong style={{ color: "var(--danger)" }}>{err.product || "Product"}:</strong>{" "}
                       <span>{err.issue}</span>
                     </li>
                   ))}
@@ -1997,11 +1998,11 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   boxSizing: "border-box"
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                  <span style={{ fontSize: "0.95rem" }}>🛒</span>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                  <span style={{ fontSize: "0.95rem" }}><ShoppingCart size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                   <strong style={{ fontSize: "0.82rem" }}>{t("sales.cart_title", "Sale Cart")}</strong>
                   {cartCounts.total > 0 && (
-                    <span className="pos-item-badge product" style={{ marginInlineStart: "0.25rem", fontSize: "0.72rem", padding: "1px 6px" }}>
+                    <span className="pos-item-badge product" style={{ marginInlineStart: "0.25rem", fontSize: "0.72rem", padding: "1px 4px" }}>
                       {t("sales.items_in_cart", {
                         total: cartCounts.total,
                         phones: cartCounts.phones,
@@ -2020,7 +2021,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     }}
                     style={{ color: "var(--danger)", padding: "0 4px", fontSize: "0.74rem" }}
                   >
-                    🗑️ {t("sales.clear_cart", "Clear Cart")}
+                    {t("sales.clear_cart", "Clear Cart")}
                   </button>
                 )}
               </div>
@@ -2038,8 +2039,8 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     <tr>
                       <th style={{ textAlign: isRtl ? "right" : "left" }}>{t("sales.table_item", "Item & Identification")}</th>
                       <th style={{ width: "clamp(5.2rem, 8%, 6.5rem)", textAlign: "center" }}>{t("sales.table_qty", "Qty")}</th>
-                      <th style={{ width: "clamp(7.5rem, 13%, 9.5rem)", textAlign: "right" }}>{t("sales.table_unit_price", "Unit Price")}</th>
-                      <th style={{ width: "clamp(7.5rem, 13%, 9.5rem)", textAlign: "right" }}>{t("sales.table_subtotal", "Subtotal")}</th>
+                      <th style={{ width: "clamp(7.5rem, 13%, 9.5rem)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{t("sales.table_unit_price", "Unit Price")}</th>
+                      <th style={{ width: "clamp(7.5rem, 13%, 9.5rem)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{t("sales.table_subtotal", "Subtotal")}</th>
                       <th style={{ width: "clamp(2.25rem, 3.5%, 2.75rem)", textAlign: "center" }}>{t("sales.table_remove", "Remove")}</th>
                     </tr>
                   </thead>
@@ -2051,7 +2052,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                           style={{
                             height: "36px",
                             textAlign: "center",
-                            padding: "0.4rem 0.5rem",
+                            padding: "0.5rem 0.5rem",
                             fontSize: "0.82rem",
                             color: "var(--text-muted)"
                           }}
@@ -2074,8 +2075,8 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                             key={index}
                             style={{
                               height: "36px",
-                              background: matchedError ? "rgba(239, 68, 68, 0.15)" : undefined,
-                              borderBottom: matchedError ? "2px solid #ef4444" : undefined
+                              background: matchedError ? "var(--danger-bg)" : undefined,
+                              borderBottom: matchedError ? "2px solid var(--danger)" : undefined
                             }}
                           >
                             {/* 1. Item & Identification (absorbs extra width, 2 lines) */}
@@ -2085,7 +2086,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                                   style={{
                                     fontWeight: "600",
                                     fontSize: "0.82rem",
-                                    color: matchedError ? "#ef4444" : "var(--text)",
+                                    color: matchedError ? "var(--danger)" : "var(--text)",
                                     whiteSpace: "nowrap",
                                     overflow: "hidden",
                                     textOverflow: "ellipsis"
@@ -2104,9 +2105,9 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                                       overflow: "hidden",
                                       textOverflow: "ellipsis"
                                     }}
-                                    title={`📱 IMEI: ${item.imei || "N/A"}${item.color ? ` • ${item.color}` : ""}${item.storage ? ` ${item.storage}` : ""}`}
+                                    title={`IMEI: ${item.imei || "N/A"}${item.color ? ` • ${item.color}` : ""}${item.storage ? ` ${item.storage}` : ""}`}
                                   >
-                                    {`📱 IMEI: ${item.imei || "N/A"}${item.color ? ` • ${item.color}` : ""}${item.storage ? ` ${item.storage}` : ""}`}
+                                    {`IMEI: ${item.imei || "N/A"}${item.color ? ` • ${item.color}` : ""}${item.storage ? ` ${item.storage}` : ""}`}
                                   </span>
                                 ) : (item.sku && item.sku !== "N/A") ? (
                                   <span
@@ -2118,9 +2119,9 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                                       overflow: "hidden",
                                       textOverflow: "ellipsis"
                                     }}
-                                    title={`📦 SKU: ${item.sku}`}
+                                    title={`SKU: ${item.sku}`}
                                   >
-                                    {`📦 SKU: ${item.sku}`}
+                                    {`SKU: ${item.sku}`}
                                   </span>
                                 ) : null}
                               </div>
@@ -2129,7 +2130,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                             {/* 2. Qty (clamp(5.2rem, 8%, 6.5rem), editable in place) */}
                             <td style={{ width: "clamp(5.2rem, 8%, 6.5rem)", minWidth: "5.2rem", maxWidth: "6.5rem", textAlign: "center", padding: "2px 4px", verticalAlign: "middle" }}>
                               {isPhone ? (
-                                <span className="muted" style={{ fontWeight: "700", fontSize: "0.82rem" }}>
+                                <span className="muted" style={{ fontWeight: 600, fontSize: "0.82rem" }}>
                                   1
                                 </span>
                               ) : (
@@ -2168,7 +2169,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                             </td>
 
                             {/* 3. Unit Price (clamp(7.5rem, 13%, 9.5rem), right-aligned, editable) */}
-                            <td style={{ width: "clamp(7.5rem, 13%, 9.5rem)", minWidth: "7.5rem", maxWidth: "9.5rem", textAlign: "right", padding: "2px 4px", verticalAlign: "middle" }}>
+                            <td style={{ width: "clamp(7.5rem, 13%, 9.5rem)", minWidth: "7.5rem", maxWidth: "9.5rem", textAlign: "right", fontVariantNumeric: "tabular-nums", padding: "2px 4px", verticalAlign: "middle" }}>
                               <input
                                 type="number"
                                 step="any"
@@ -2188,7 +2189,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                                   boxSizing: "border-box",
                                   height: "26px",
                                   textAlign: "right",
-                                  padding: "1px 6px",
+                                  padding: "1px 4px",
                                   fontWeight: "600",
                                   fontSize: "0.82rem",
                                   borderRadius: "4px",
@@ -2201,7 +2202,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                             </td>
 
                             {/* 4. Subtotal (clamp(7.5rem, 13%, 9.5rem), right-aligned) */}
-                            <td style={{ width: "clamp(7.5rem, 13%, 9.5rem)", minWidth: "7.5rem", maxWidth: "9.5rem", textAlign: "right", fontWeight: "700", fontSize: "0.82rem", padding: "2px 6px", verticalAlign: "middle", whiteSpace: "nowrap" }}>
+                            <td style={{ width: "clamp(7.5rem, 13%, 9.5rem)", minWidth: "7.5rem", maxWidth: "9.5rem", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600, fontSize: "0.82rem", padding: "2px 4px", verticalAlign: "middle", whiteSpace: "nowrap" }}>
                               PKR {lineSubtotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                             </td>
 
@@ -2212,7 +2213,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                                 className="ghost-btn"
                                 onClick={() => removeCartItem(index)}
                                 style={{
-                                  color: "var(--danger, #ef4444)",
+                                  color: "var(--danger)",
                                   padding: "2px",
                                   fontSize: "0.85rem",
                                   lineHeight: 1,
@@ -2220,7 +2221,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                                 }}
                                 title={isUrdu ? "حذف کریں" : "Remove item"}
                               >
-                                ✕
+                                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                               </button>
                             </td>
                           </tr>
@@ -2235,15 +2236,15 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
 
           {/* RIGHT COLUMN: STICKY CHECKOUT & SETTLEMENT SIDEBAR starting alongside Customer Info row */}
           <div className="pos-checkout-sidebar">
-            <div className="pos-checkout-card" style={{ display: "flex", flexDirection: "column", height: "100%", padding: "0.55rem 0.75rem", boxSizing: "border-box" }}>
+            <div className="pos-checkout-card" style={{ display: "flex", flexDirection: "column", height: "100%", padding: "0.5rem 0.75rem", boxSizing: "border-box" }}>
               {/* Row 1: Subtotal with count */}
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.25rem" }}>
                 <span className="muted small" style={{ fontSize: "0.8rem" }}>{t("sales.subtotal", "Subtotal")} ({cartCounts.total}):</span>
                 <strong style={{ fontSize: "0.88rem" }}>PKR {cartSubtotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
               </div>
 
               {/* Row 2: Discount Option */}
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem", gap: "0.4rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.25rem", gap: "0.5rem" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
                   <span className="muted small" style={{ fontSize: "0.8rem" }}>{t("sales.discount", "Discount")}:</span>
                   <div style={{ display: "inline-flex", borderRadius: "4px", overflow: "hidden", border: "1px solid var(--border)" }}>
@@ -2254,11 +2255,11 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                         handleDiscountTypeChange("fixed");
                       }}
                       style={{
-                        padding: "1px 5px",
+                        padding: "1px 4px",
                         fontSize: "0.7rem",
                         border: "none",
                         background: form.discountType === "fixed" ? "var(--primary)" : "var(--surface)",
-                        color: form.discountType === "fixed" ? "#fff" : "var(--text-muted)",
+                        color: form.discountType === "fixed" ? "var(--primary-contrast)" : "var(--text-muted)",
                         cursor: "pointer"
                       }}
                     >
@@ -2271,11 +2272,11 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                         handleDiscountTypeChange("percentage");
                       }}
                       style={{
-                        padding: "1px 5px",
+                        padding: "1px 4px",
                         fontSize: "0.7rem",
                         border: "none",
                         background: form.discountType === "percentage" ? "var(--primary)" : "var(--surface)",
-                        color: form.discountType === "percentage" ? "#fff" : "var(--text-muted)",
+                        color: form.discountType === "percentage" ? "var(--primary-contrast)" : "var(--text-muted)",
                         cursor: "pointer"
                       }}
                     >
@@ -2302,19 +2303,19 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   }}
                   title="Discount (F9)"
                   placeholder="0"
-                  style={{ width: "clamp(6.5rem, 45%, 7.5rem)", minWidth: "6.5rem", height: "26px", textAlign: isRtl ? "left" : "right", padding: "1px 6px", fontSize: "0.82rem", boxSizing: "border-box" }}
+                  style={{ width: "clamp(6.5rem, 45%, 7.5rem)", minWidth: "6.5rem", height: "26px", textAlign: isRtl ? "left" : "right", padding: "1px 4px", fontSize: "0.82rem", boxSizing: "border-box" }}
                 />
               </div>
               {cartDiscountAmount > 0 && form.discountType === "percentage" && (
-                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.2rem" }}>
-                  <span style={{ fontSize: "0.72rem", color: "#10b981" }}>
+                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.25rem" }}>
+                  <span style={{ fontSize: "0.72rem", color: "var(--positive)" }}>
                     (-PKR {cartDiscountAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })})
                   </span>
                 </div>
               )}
 
               {/* Row 3: Tax (PKR) input */}
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.35rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.25rem" }}>
                 <span className="muted small" style={{ fontSize: "0.8rem" }}>{t("sales.tax", "Tax (PKR)")}:</span>
                 <input
                   ref={taxInputRef}
@@ -2330,7 +2331,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     }
                   }}
                   placeholder="0"
-                  style={{ width: "clamp(6.5rem, 45%, 7.5rem)", minWidth: "6.5rem", height: "26px", textAlign: isRtl ? "left" : "right", padding: "1px 6px", fontSize: "0.82rem", boxSizing: "border-box" }}
+                  style={{ width: "clamp(6.5rem, 45%, 7.5rem)", minWidth: "6.5rem", height: "26px", textAlign: isRtl ? "left" : "right", padding: "1px 4px", fontSize: "0.82rem", boxSizing: "border-box" }}
                 />
               </div>
 
@@ -2342,28 +2343,28 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   alignItems: "center",
                   justifyContent: "space-between",
                   height: "36px",
-                  padding: "0.25rem 0.6rem",
+                  padding: "0.25rem 0.5rem",
                   borderRadius: "6px",
-                  background: "var(--primary-subtle, rgba(56, 189, 248, 0.12))",
-                  border: "1px solid var(--primary, #38bdf8)",
-                  marginBottom: "0.35rem",
+                  background: "var(--primary-subtle)",
+                  border: "1px solid var(--primary)",
+                  marginBottom: "0.25rem",
                   boxSizing: "border-box"
                 }}
               >
                 <div>
-                  <span className="muted small" style={{ textTransform: "uppercase", fontWeight: "700", fontSize: "0.8rem" }}>
+                  <span className="muted small" style={{ fontWeight: 600, fontSize: "0.8rem" }}>
                     {t("sales.total_payable", "Grand Total")}
                   </span>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                   {cartCounts.phones > 0 && (
                     <div style={{ textAlign: isRtl ? "left" : "right" }}>
-                      <span className="pos-item-badge phone" style={{ fontSize: "0.74rem", padding: "1px 5px" }}>
+                      <span className="pos-item-badge phone" style={{ fontSize: "0.74rem", padding: "1px 4px" }}>
                         {cartCounts.phones} {isUrdu ? "فونز" : "Phones"}
                       </span>
                     </div>
                   )}
-                  <div className="pos-total-amount" style={{ fontWeight: "800", fontSize: "1.05rem", color: "var(--primary, #38bdf8)" }}>
+                  <div className="pos-total-amount" style={{ fontWeight: 600, fontSize: "1.05rem", color: "var(--primary)" }}>
                     PKR {grandTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                   </div>
                 </div>
@@ -2374,7 +2375,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 ref={paymentModesRef}
                 className="pos-pill-group"
                 title="Payment Method (F10)"
-                style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.25rem", marginBottom: "0.35rem" }}
+                style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.25rem", marginBottom: "0.25rem" }}
               >
                 <button
                   ref={cashBtnRef}
@@ -2389,7 +2390,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   title="Payment Method (F10)"
                   style={{ height: "30px", padding: "0 2px", fontSize: "0.76rem" }}
                 >
-                  💵 {t("sales.cash", "Cash")}
+                  {t("sales.cash", "Cash")}
                 </button>
                 <button
                   ref={bankBtnRef}
@@ -2404,7 +2405,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   title="Payment Method (F10)"
                   style={{ height: "30px", padding: "0 2px", fontSize: "0.76rem" }}
                 >
-                  🏦 {t("sales.bank", "Bank")}
+                  {t("sales.bank", "Bank")}
                 </button>
                 <button
                   ref={walletBtnRef}
@@ -2419,7 +2420,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   title="Payment Method (F10)"
                   style={{ height: "30px", padding: "0 2px", fontSize: "0.76rem" }}
                 >
-                  📱 {t("sales.wallet", "Wallet")}
+                  {t("sales.wallet", "Wallet")}
                 </button>
                 <button
                   ref={chequeBtnRef}
@@ -2434,12 +2435,12 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   title="Payment Method (F10)"
                   style={{ height: "30px", padding: "0 2px", fontSize: "0.76rem" }}
                 >
-                  📝 {t("sales.cheque", "Cheque")}
+                  {t("sales.cheque", "Cheque")}
                 </button>
               </div>
 
               {/* Row 6: Amount Received */}
-              <div className="sale-pay-row sale-pay-received" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.35rem" }}>
+              <div className="sale-pay-row sale-pay-received" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.25rem" }}>
                 <span className="pay-row-label muted small" style={{ fontSize: "0.8rem", fontWeight: "600", whiteSpace: "nowrap" }}>
                   {t("sales.amount_received", "Amount Received")}:
                 </span>
@@ -2472,9 +2473,9 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   style={{
                     width: "clamp(6.5rem, 50%, 8.5rem)",
                     minWidth: "6.5rem",
-                    padding: "0.3rem 0.5rem",
+                    padding: "0.25rem 0.5rem",
                     fontSize: "0.92rem",
-                    fontWeight: "700",
+                    fontWeight: 600,
                     height: "34px",
                     borderRadius: "6px",
                     border: "1px solid var(--border)",
@@ -2488,7 +2489,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
               </div>
 
               {/* Row 6b: Exact Net button in the next new row (nothing on this row) */}
-              <div className="sale-pay-row sale-pay-exact-net-row" style={{ display: "flex", width: "100%", margin: "0.15rem 0 0.35rem 0", boxSizing: "border-box" }}>
+              <div className="sale-pay-row sale-pay-exact-net-row" style={{ display: "flex", width: "100%", margin: "0.15rem 0 0.25rem 0", boxSizing: "border-box" }}>
                 <button
                   type="button"
                   className="pos-quick-cash-btn exact-net-btn exact-net-btn-full"
@@ -2499,19 +2500,19 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     height: "2rem",
                     padding: "0 0.5rem",
                     fontSize: "0.78rem",
-                    fontWeight: "700",
+                    fontWeight: 600,
                     whiteSpace: "nowrap",
                     boxSizing: "border-box"
                   }}
                 >
-                  💵 {t("sales.exact_net", "Exact Net (Auto-fill)")}
+                  {t("sales.exact_net", "Exact Net (Auto-fill)")}
                 </button>
               </div>
 
               {/* Row 7: Credit Due Date & Balance Due indicator */}
-              <div style={{ marginBottom: "0.3rem" }}>
+              <div style={{ marginBottom: "0.25rem" }}>
                 {balanceDue > 0 && (
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.25rem", padding: "2px 4px", background: "rgba(245, 158, 11, 0.1)", borderRadius: "4px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.25rem", padding: "2px 4px", background: "var(--warning-bg)", borderRadius: "4px" }}>
                     <span style={{ fontSize: "0.76rem", color: "var(--warning)", fontWeight: "600" }}>{t("sales.balance_due", "Balance Due / Credit")}:</span>
                     <strong style={{ fontSize: "0.82rem", color: "var(--warning)" }}>PKR {balanceDue.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
                   </div>
@@ -2550,7 +2551,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     style={{
                       width: "clamp(9.5rem, 55%, 11rem)",
                       height: "26px",
-                      padding: "1px 6px",
+                      padding: "1px 4px",
                       fontSize: "0.78rem",
                       boxSizing: "border-box",
                       cursor: balanceDue <= 0 ? "not-allowed" : "pointer",
@@ -2561,7 +2562,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
               </div>
 
               {/* Row 8: Notes / Warranty Terms COLLAPSED by default */}
-              <div style={{ marginBottom: "0.35rem" }}>
+              <div style={{ marginBottom: "0.25rem" }}>
                 {!showNotes && !form.notes ? (
                   <button
                     type="button"
@@ -2584,7 +2585,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                         }}
                         style={{ fontSize: "0.7rem", padding: "0 4px" }}
                       >
-                        ✕
+                        <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                       </button>
                     </div>
                     <input
@@ -2592,14 +2593,14 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                       placeholder={isUrdu ? "رسید کے لیے اضافی نوٹس..." : "Optional note for invoice..."}
                       value={form.notes}
                       onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                      style={{ width: "100%", height: "26px", padding: "0.2rem 0.4rem", fontSize: "0.78rem", marginTop: "2px" }}
+                      style={{ width: "100%", height: "26px", padding: "0.25rem 0.5rem", fontSize: "0.78rem", marginTop: "2px" }}
                     />
                   </div>
                 )}
               </div>
 
               {/* Row 9: Complete Sale button pinned at bottom */}
-              <div style={{ marginTop: "auto", paddingTop: "0.35rem" }}>
+              <div style={{ marginTop: "auto", paddingTop: "0.25rem" }}>
                 <button
                   ref={completeSaleBtnRef}
                   type="button"
@@ -2609,41 +2610,41 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   disabled={!canCreate || form.items.length === 0}
                   style={{ width: "100%", height: "38px" }}
                 >
-                  <span>💳</span>
+                  <span><CreditCard size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                   <span>{t("sales.complete_sale", "Complete Sale")}</span>
                 </button>
               </div>
 
               {/* Persistent Print Receipt Button on POS Counter */}
               {lastSavedSale && (
-                <div style={{ marginTop: "0.35rem" }}>
+                <div style={{ marginTop: "0.25rem" }}>
                   <button
                     type="button"
                     className="secondary-btn"
                     onClick={() => handleOpenReceipt(lastSavedSale)}
                     style={{
                       width: "100%",
-                      padding: "0.4rem",
+                      padding: "0.5rem",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      gap: "0.4rem",
-                      background: "#059669",
-                      color: "#ffffff",
-                      borderColor: "#047857",
-                      fontWeight: "700",
+                      gap: "0.5rem",
+                      background: "var(--positive)",
+                      color: "var(--primary-contrast)",
+                      borderColor: "var(--positive)",
+                      fontWeight: 600,
                       fontSize: "0.82rem"
                     }}
                   >
-                    <span>🧾</span>
+                    <span><Receipt size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                     <span>Print Receipt #{lastSavedSale.invoice_number}</span>
                   </button>
                 </div>
               )}
 
               {!canCreate && (
-                <div className="alert info" style={{ fontSize: "0.74rem", marginTop: "0.35rem", padding: "0.35rem 0.5rem" }}>
-                  ℹ️ <strong>Operational Role Required:</strong> {t("sales.operational_role_required", "Sales transactions must be performed by assigned Branch Managers and Cashiers.")}
+                <div className="alert info" style={{ fontSize: "0.74rem", marginTop: "0.25rem", padding: "0.25rem 0.5rem" }}>
+                  <Info size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> <strong>Operational Role Required:</strong> {t("sales.operational_role_required", "Sales transactions must be performed by assigned Branch Managers and Cashiers.")}
                 </div>
               )}
             </div>
@@ -2677,37 +2678,37 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
             }}
           >
             <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "1rem" }}>
-              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", textTransform: "uppercase" }}>
+              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", }}>
                 {t("sales.total_orders", "Total Sales Orders")}
               </div>
-              <div style={{ fontSize: "1.45rem", fontWeight: "700", color: "var(--text)", marginTop: "0.25rem" }}>
+              <div style={{ fontSize: "1.45rem", fontWeight: 600, color: "var(--text)", marginTop: "0.25rem" }}>
                 {metrics.activeCount} <span style={{ fontSize: "0.82rem", color: "var(--muted)", fontWeight: "normal" }}>{t("common.orders", "orders")}</span>
               </div>
             </div>
 
             <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "1rem" }}>
-              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", textTransform: "uppercase" }}>
+              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", }}>
                 {t("sales.total_revenue", "Total Revenue")}
               </div>
-              <div style={{ fontSize: "1.45rem", fontWeight: "700", color: "var(--primary)", marginTop: "0.25rem" }}>
+              <div style={{ fontSize: "1.45rem", fontWeight: 600, color: "var(--primary)", marginTop: "0.25rem" }}>
                 PKR {metrics.grossRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}
               </div>
             </div>
 
             <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "1rem" }}>
-              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", textTransform: "uppercase" }}>
+              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", }}>
                 {t("sales.total_collected", "Total Collected (Paid)")}
               </div>
-              <div style={{ fontSize: "1.45rem", fontWeight: "700", color: "#10b981", marginTop: "0.25rem" }}>
+              <div style={{ fontSize: "1.45rem", fontWeight: 600, color: "var(--positive)", marginTop: "0.25rem" }}>
                 PKR {metrics.totalPaid.toLocaleString(undefined, { maximumFractionDigits: 0 })}
               </div>
             </div>
 
             <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "1rem" }}>
-              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", textTransform: "uppercase" }}>
+              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", }}>
                 {t("sales.outstanding_receivables", "Outstanding Receivables")}
               </div>
-              <div style={{ fontSize: "1.45rem", fontWeight: "700", color: metrics.totalBalance > 0 ? "#f59e0b" : "var(--muted)", marginTop: "0.25rem" }}>
+              <div style={{ fontSize: "1.45rem", fontWeight: 600, color: metrics.totalBalance > 0 ? "var(--warning)" : "var(--muted)", marginTop: "0.25rem" }}>
                 PKR {metrics.totalBalance.toLocaleString(undefined, { maximumFractionDigits: 0 })}
               </div>
             </div>
@@ -2720,10 +2721,10 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
             action={
               <div style={{ display: "flex", gap: "0.5rem" }}>
                 <button type="button" className="secondary-btn btn-sm" onClick={handleExportSales}>
-                  📥 Export CSV
+                  Export CSV
                 </button>
                 <button type="button" className="primary-btn btn-sm" onClick={fetchSalesList} disabled={loadingList}>
-                  {loadingList ? "Loading..." : "🔄 Refresh"}
+                  {loadingList ? "Loading..." : "Refresh"}
                 </button>
               </div>
             }
@@ -2738,7 +2739,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     setSearch(e.target.value);
                     setPage(1);
                   }}
-                  placeholder="🔍 Search Invoice #, customer, phone, notes..."
+                  placeholder="Search Invoice #, customer, phone, notes..."
                 />
               </label>
 
@@ -2824,10 +2825,10 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   label: "Invoice #",
                   priority: 1,
                   render: (val, row) => (
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}>
                       <strong>{val}</strong>
                       {Boolean(row.is_deleted) && (
-                        <span className="badge" style={{ background: "rgba(239, 68, 68, 0.15)", color: "#ef4444" }}>
+                        <span className="badge" style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>
                           Voided
                         </span>
                       )}
@@ -2874,7 +2875,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   label: "Paid",
                   priority: 2,
                   align: "right",
-                  render: (val) => <span style={{ color: "#10b981", fontWeight: "600" }}>PKR {Number(val || 0).toLocaleString()}</span>
+                  render: (val) => <span style={{ color: "var(--positive)", fontWeight: "600" }}>PKR {Number(val || 0).toLocaleString()}</span>
                 },
                 {
                   key: "balance_amount",
@@ -2883,24 +2884,24 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   align: "right",
                   render: (val, row) => {
                     if (row.is_deleted) {
-                      return <span className="badge" style={{ background: "rgba(239, 68, 68, 0.12)", color: "#ef4444" }}>Voided</span>;
+                      return <span className="badge" style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>Voided</span>;
                     }
                     const numBal = Number(val || 0);
                     if (numBal <= 0) {
-                      return <span className="badge" style={{ background: "rgba(16, 185, 129, 0.12)", color: "#10b981" }}>Paid</span>;
+                      return <span className="badge" style={{ background: "var(--positive-bg)", color: "var(--positive)" }}>Paid</span>;
                     }
                     if (Number(row.paid_amount || 0) > 0) {
                       return (
-                        <div style={{ textAlign: "right" }}>
-                          <span className="badge" style={{ background: "rgba(245, 158, 11, 0.12)", color: "#f59e0b" }}>Partially Paid</span>
-                          <div style={{ fontSize: "0.74rem", color: "#f59e0b" }}>Due: PKR {numBal.toLocaleString()}</div>
+                        <div style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+                          <span className="badge" style={{ background: "var(--warning-bg)", color: "var(--warning)" }}>Partially Paid</span>
+                          <div style={{ fontSize: "0.74rem", color: "var(--warning)" }}>Due: PKR {numBal.toLocaleString()}</div>
                         </div>
                       );
                     }
                     return (
-                      <div style={{ textAlign: "right" }}>
-                        <span className="badge" style={{ background: "rgba(239, 68, 68, 0.12)", color: "#ef4444" }}>Unpaid</span>
-                        <div style={{ fontSize: "0.74rem", color: "#ef4444" }}>Due: PKR {numBal.toLocaleString()}</div>
+                      <div style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+                        <span className="badge" style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>Unpaid</span>
+                        <div style={{ fontSize: "0.74rem", color: "var(--danger)" }}>Due: PKR {numBal.toLocaleString()}</div>
                       </div>
                     );
                   }
@@ -2914,7 +2915,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   {/* Receipt button - available to all who can view */}
                   <TableActionButton
                     variant="receipt"
-                    icon="🧾"
+                    icon={<Receipt size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                     label="Receipt"
                     onClick={() => handleOpenReceipt(row)}
                     title="View & Print 80mm Receipt or A4 Invoice"
@@ -2924,7 +2925,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   {!row.is_deleted && Number(row.balance_amount || 0) > 0 && row.customer_id && canRecordPayment ? (
                     <TableActionButton
                       variant="details"
-                      icon="💵"
+                      icon={<Banknote size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                       label="Record Payment"
                       onClick={() => {
                         setPartyPaymentState({
@@ -2947,7 +2948,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   {!row.is_deleted && canEdit ? (
                     <TableActionButton
                       variant="edit"
-                      icon="✏️"
+                      icon={<Pencil size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                       label="Edit"
                       onClick={() => handleOpenEditModal(row)}
                       title="Edit items, customer, or prices"
@@ -2955,7 +2956,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   ) : !row.is_deleted ? (
                     <TableActionButton
                       variant="edit"
-                      icon="🔒"
+                      icon={<Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                       label="Edit"
                       disabled
                       title="Edit permission required for your role"
@@ -2966,7 +2967,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   {!row.is_deleted && (
                     <TableActionButton
                       variant="return"
-                      icon="↩️"
+                      icon={<Undo2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                       label="Return"
                       onClick={async () => {
                         const full = await api.getSale(row.id);
@@ -2980,7 +2981,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   {!row.is_deleted && canDelete ? (
                     <TableActionButton
                       variant="delete"
-                      icon="🗑️"
+                      icon={<Trash2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                       label="Void"
                       onClick={() => handleOpenDeleteModal(row)}
                       title="Void sale and return handsets/accessories to stock"
@@ -2988,7 +2989,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   ) : !row.is_deleted ? (
                     <TableActionButton
                       variant="delete"
-                      icon="🔒"
+                      icon={<Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                       label="Void"
                       disabled
                       title="Void/Delete permission required for your role"
@@ -3022,14 +3023,14 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "860px" }}>
             <form onSubmit={handleSaveEdit}>
               <div className="modal-header">
-                <h3>✏️ Edit Sale #{editModalOrder.invoice_number}</h3>
+                <h3>Edit Sale #{editModalOrder.invoice_number}</h3>
                 <button
                   type="button"
                   className="close-btn"
                   disabled={isSavingEdit}
                   onClick={() => setEditModalOrder(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -3130,7 +3131,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 </div>
 
                 <div style={{ marginBottom: "1rem" }}>
-                  <h4 style={{ margin: "0 0 0.5rem" }}>📦 Sold Handsets & Accessory Items</h4>
+                  <h4 style={{ margin: "0 0 0.5rem" }}>Sold Handsets & Accessory Items</h4>
                   <LineItemScanner
                     models={context.models}
                     products={availableProducts}
@@ -3161,7 +3162,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   Cancel
                 </button>
                 <button type="submit" className="primary-btn" disabled={isSavingEdit}>
-                  {isSavingEdit ? "Saving Changes..." : "💾 Save Changes & Reconcile Stock"}
+                  {isSavingEdit ? "Saving Changes..." : "Save Changes & Reconcile Stock"}
                 </button>
               </div>
             </form>
@@ -3175,29 +3176,29 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "520px" }}>
             <form onSubmit={handleConfirmDelete}>
               <div className="modal-header">
-                <h3 style={{ color: "var(--danger, #ef4444)" }}>🗑️ Void Sale #{deleteModalOrder.invoice_number}</h3>
+                <h3 style={{ color: "var(--danger)" }}>Void Sale #{deleteModalOrder.invoice_number}</h3>
                 <button
                   type="button"
                   className="close-btn"
                   disabled={isDeleting}
                   onClick={() => setDeleteModalOrder(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
               <div className="modal-body">
                 <div
                   style={{
-                    background: "rgba(239, 68, 68, 0.1)",
-                    border: "1px solid rgba(239, 68, 68, 0.3)",
+                    background: "var(--danger-bg)",
+                    border: "1px solid var(--danger-border)",
                     borderRadius: "8px",
                     padding: "1rem",
                     marginBottom: "1rem"
                   }}
                 >
-                  <p style={{ margin: "0 0 0.5rem", fontWeight: "600", color: "var(--danger, #ef4444)" }}>
-                    ⚠️ Warning: Irreversible Action
+                  <p style={{ margin: "0 0 0.5rem", fontWeight: "600", color: "var(--danger)" }}>
+                    <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Warning: Irreversible Action
                   </p>
                   <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text)" }}>
                     Voiding this sale order will permanently mark it as deleted, restore all sold handsets back to
@@ -3235,7 +3236,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 <button
                   type="submit"
                   className="primary-btn"
-                  style={{ background: "var(--danger, #ef4444)", borderColor: "#dc2626", color: "#ffffff" }}
+                  style={{ background: "var(--danger)", borderColor: "var(--danger)", color: "var(--primary-contrast)" }}
                   disabled={isDeleting || !deletionReason.trim()}
                 >
                   {isDeleting ? "Voiding Order..." : "Confirm Void & Restore Stock"}
@@ -3252,17 +3253,17 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "620px" }}>
             <div className="modal-header no-print">
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                <h3 style={{ margin: 0 }}>🧾 Sale Receipt #{receiptOrder.invoice_number}</h3>
+                <h3 style={{ margin: 0 }}>Sale Receipt #{receiptOrder.invoice_number}</h3>
                 <div style={{ display: "inline-flex", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "6px", overflow: "hidden" }}>
                   <button
                     type="button"
                     onClick={() => setReceiptMode("thermal")}
                     style={{
-                      padding: "4px 10px",
+                      padding: "4px 8px",
                       fontSize: "0.75rem",
                       fontWeight: "600",
                       background: receiptMode === "thermal" ? "var(--primary)" : "transparent",
-                      color: receiptMode === "thermal" ? "#ffffff" : "var(--text)",
+                      color: receiptMode === "thermal" ? "var(--primary-contrast)" : "var(--text)",
                       border: "none",
                       cursor: "pointer"
                     }}
@@ -3273,11 +3274,11 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     type="button"
                     onClick={() => setReceiptMode("standard")}
                     style={{
-                      padding: "4px 10px",
+                      padding: "4px 8px",
                       fontSize: "0.75rem",
                       fontWeight: "600",
                       background: receiptMode === "standard" ? "var(--primary)" : "transparent",
-                      color: receiptMode === "standard" ? "#ffffff" : "var(--text)",
+                      color: receiptMode === "standard" ? "var(--primary-contrast)" : "var(--text)",
                       border: "none",
                       cursor: "pointer"
                     }}
@@ -3286,15 +3287,15 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   </button>
                 </div>
               </div>
-              <button type="button" className="close-btn" onClick={() => setReceiptOrder(null)}>✕</button>
+              <button type="button" className="close-btn" onClick={() => setReceiptOrder(null)}><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
             </div>
 
-            <div className="modal-body printable-receipt-container" style={{ maxHeight: "75vh", overflowY: "auto", background: receiptMode === "thermal" ? "#ffffff" : "var(--surface)", color: receiptMode === "thermal" ? "#000000" : "var(--text)", padding: receiptMode === "thermal" ? "1.5rem" : "1.25rem", borderRadius: "8px" }}>
+            <div className="modal-body printable-receipt-container" style={{ maxHeight: "75vh", overflowY: "auto", background: receiptMode === "thermal" ? "var(--primary-contrast)" : "var(--surface)", color: receiptMode === "thermal" ? "#000000" : "var(--text)", padding: receiptMode === "thermal" ? "1.5rem" : "1.25rem", borderRadius: "8px" }}>
               {/* Thermal 80mm Slip Format */}
               {receiptMode === "thermal" ? (
                 <div style={{ fontFamily: "var(--font-mono, monospace)", fontSize: "0.82rem", lineHeight: "1.4", color: "#000000", maxWidth: "320px", margin: "0 auto" }}>
                   <div style={{ textAlign: "center", marginBottom: "0.75rem" }}>
-                    <h3 className="receipt-company-title" style={{ margin: "0 0 2px", fontSize: "1.2rem", fontWeight: "900", letterSpacing: "0.8px", textTransform: "uppercase" }}>{shopName}</h3>
+                    <h3 className="receipt-company-title" style={{ margin: "0 0 2px", fontSize: "1.2rem", fontWeight: 600, letterSpacing: "0.8px", textTransform: "uppercase" }}>{shopName}</h3>
                     {/* Mono printed above branch name */}
                     <div className="receipt-mono-wrap" style={{ margin: "4px auto 6px", display: "flex", justifyContent: "center", alignItems: "center" }}>
                       {companyLogo ? (
@@ -3316,10 +3317,10 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                         </div>
                       )}
                     </div>
-                    <div style={{ fontSize: "0.80rem", fontWeight: "700" }}>Branch: {receiptOrder.branch_name || "Outlet"}</div>
+                    <div style={{ fontSize: "0.80rem", fontWeight: 600 }}>Branch: {receiptOrder.branch_name || "Outlet"}</div>
                     <div style={{ fontSize: "0.72rem", color: "#555" }}>Mobile POS & Billing Counter</div>
                     <div style={{ margin: "4px 0", borderBottom: "1px dashed #000" }} />
-                    <div style={{ fontWeight: "700" }}>*** {isUrdu ? "فروخت کی رسید / SALE RECEIPT" : "SALE RECEIPT"} ***</div>
+                    <div style={{ fontWeight: 600 }}>*** {isUrdu ? "فروخت کی رسید / SALE RECEIPT" : "SALE RECEIPT"} ***</div>
                   </div>
 
                   <div style={{ fontSize: "0.78rem", marginBottom: "0.5rem" }}>
@@ -3333,11 +3334,11 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   <div style={{ borderBottom: "1px dashed #000", marginBottom: "0.5rem" }} />
 
                   {/* Items header */}
-                  <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "700", marginBottom: "0.35rem", fontSize: "0.75rem" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, marginBottom: "0.35rem", fontSize: "0.75rem" }}>
                     <span style={{ flex: 2 }}>{isUrdu ? "چیز / ITEM" : "ITEM / IMEI"}</span>
                     <span style={{ width: "35px", textAlign: "center" }}>{isUrdu ? "تعداد" : "QTY"}</span>
-                    <span style={{ width: "65px", textAlign: "right" }}>{isUrdu ? "ریٹ" : "RATE"}</span>
-                    <span style={{ width: "70px", textAlign: "right" }}>{isUrdu ? "رقم" : "AMOUNT"}</span>
+                    <span style={{ width: "65px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{isUrdu ? "ریٹ" : "RATE"}</span>
+                    <span style={{ width: "70px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{isUrdu ? "رقم" : "AMOUNT"}</span>
                   </div>
 
                   <div style={{ borderBottom: "1px dashed #ccc", marginBottom: "0.45rem" }} />
@@ -3349,13 +3350,13 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     const rate = Number(it.unit_price || 0);
                     return (
                       <div key={idx} style={{ marginBottom: "0.45rem", fontSize: "0.75rem" }}>
-                        <div style={{ fontWeight: "700" }}>{name}</div>
+                        <div style={{ fontWeight: 600 }}>{name}</div>
                         {it.imei && <div style={{ fontSize: "0.7rem", color: "#333", direction: "ltr", textAlign: isRtl ? "right" : "left", unicodeBidi: "isolate" }}>IMEI: {it.imei}</div>}
                         <div style={{ display: "flex", justifyContent: "space-between" }}>
                           <span style={{ flex: 2 }} />
                           <span style={{ width: "35px", textAlign: "center" }}>{qty}</span>
-                          <span style={{ width: "65px", textAlign: "right" }}>{rate.toLocaleString()}</span>
-                          <span style={{ width: "70px", textAlign: "right", fontWeight: "700" }}>{(rate * qty).toLocaleString()}</span>
+                          <span style={{ width: "65px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{rate.toLocaleString()}</span>
+                          <span style={{ width: "70px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{(rate * qty).toLocaleString()}</span>
                         </div>
                       </div>
                     );
@@ -3375,7 +3376,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                         <span>Rs. {Number(receiptOrder.tax_amount).toLocaleString()}</span>
                       </div>
                     )}
-                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "900", fontSize: "0.95rem", margin: "4px 0" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, fontSize: "0.95rem", margin: "4px 0" }}>
                       <span>{isUrdu ? "کل رقم (TOTAL DUE):" : "TOTAL DUE:"}</span>
                       <span>Rs. {Number(receiptOrder.total_amount).toLocaleString()}</span>
                     </div>
@@ -3383,14 +3384,14 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                       <span>{isUrdu ? "ادا شدہ (Amount Paid):" : "Amount Paid:"}</span>
                       <span>Rs. {Number(receiptOrder.paid_amount || 0).toLocaleString()}</span>
                     </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "700", color: Number(receiptOrder.balance_amount) > 0 ? "#b45309" : "#059669" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, color: Number(receiptOrder.balance_amount) > 0 ? "#b45309" : "#059669" }}>
                       <span>{isUrdu ? "بقایا (Balance Due):" : "Balance Due:"}</span>
                       <span>Rs. {Number(receiptOrder.balance_amount || 0).toLocaleString()}</span>
                     </div>
                     {(Number(receiptOrder.initial_payment?.amount || 0) > 0 ||
                       (Array.isArray(receiptOrder.payment_allocations) && receiptOrder.payment_allocations.length > 0)) && (
                       <div style={{ marginTop: "0.4rem", paddingTop: "0.3rem", borderTop: "1px dotted #888", fontSize: "0.75rem" }}>
-                        <div style={{ fontWeight: "700", marginBottom: "2px" }}>Payment History:</div>
+                        <div style={{ fontWeight: 600, marginBottom: "2px" }}>Payment History:</div>
                         {Number(receiptOrder.initial_payment?.amount || 0) > 0 && (
                           <div style={{ display: "flex", justifyContent: "space-between" }}>
                             <span>Initial ({String(receiptOrder.initial_payment.payment_date || receiptOrder.sale_date || "").slice(0, 10)})</span>
@@ -3410,7 +3411,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   <div style={{ borderBottom: "1px dashed #000", margin: "0.75rem 0" }} />
 
                   <div style={{ textAlign: "center", fontSize: "0.72rem", color: "#333" }}>
-                    <div>{isUrdu ? "آپ کی خریداری کا شکریہ!" : "Thank you for your purchase!"}</div>
+                    <div>{isUrdu ? "آپ کی خریداری کا شکریہ!" : "Thank you for your purchase"}</div>
                     <div>{isUrdu ? "وارنٹی کلیم کیلئے رسید ضروری ہے۔" : "Exchange/warranty claims valid with receipt."}</div>
                     <div style={{ marginTop: "4px", fontSize: "0.68rem" }}>DigitalMarkaz360 POS & ERP</div>
                   </div>
@@ -3420,9 +3421,9 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 <div style={{ padding: "0.5rem" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1.25rem", borderBottom: "1px solid var(--border)", paddingBottom: "1rem" }}>
                     <div>
-                      <h2 className="receipt-company-title" style={{ margin: "0 0 4px", fontSize: "1.5rem", fontWeight: "900", color: "var(--text)", textTransform: "uppercase" }}>{shopName}</h2>
+                      <h2 className="receipt-company-title" style={{ margin: "0 0 4px", fontSize: "1.5rem", fontWeight: 600, color: "var(--text)", }}>{shopName}</h2>
                       {/* Mono printed above branch name */}
-                      <div style={{ margin: "6px 0" }}>
+                      <div style={{ margin: "4px 0" }}>
                         {companyLogo ? (
                           <img
                             src={companyLogo}
@@ -3435,19 +3436,19 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                           </div>
                         )}
                       </div>
-                      <div style={{ color: "var(--primary)", fontWeight: "700", fontSize: "0.90rem" }}>
+                      <div style={{ color: "var(--primary)", fontWeight: 600, fontSize: "0.90rem" }}>
                         Branch: {receiptOrder.branch_name || "Main Branch"}
                       </div>
                       <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>Retail Sales & Point of Sale Counter</div>
                     </div>
-                    <div style={{ textAlign: "right" }}>
+                    <div style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                       <h3 style={{ margin: "0 0 4px", color: "var(--text)" }}>INVOICE #{receiptOrder.invoice_number}</h3>
                       <div style={{ fontSize: "0.82rem", color: "var(--muted)" }}>Date: {receiptOrder.sale_date}</div>
                       <div style={{ fontSize: "0.82rem", color: "var(--muted)" }}>Payment: {receiptOrder.payment_method?.toUpperCase()}</div>
                     </div>
                   </div>
 
-                  <div style={{ background: "var(--surface-strong, rgba(0,0,0,0.02))", border: "1px solid var(--border)", borderRadius: "6px", padding: "0.75rem 1rem", marginBottom: "1rem" }}>
+                  <div style={{ background: "var(--surface-strong)", border: "1px solid var(--border)", borderRadius: "6px", padding: "0.75rem 1rem", marginBottom: "1rem" }}>
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem", fontSize: "0.85rem" }}>
                       <div><strong>Customer:</strong> {receiptOrder.customer_name || "Walk-in Customer"}</div>
                       <div><strong>Phone:</strong> {receiptOrder.customer_phone || "—"}</div>
@@ -3456,12 +3457,12 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
 
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", marginBottom: "1.25rem" }}>
                     <thead>
-                      <tr style={{ background: "var(--surface-strong, rgba(0,0,0,0.05))", borderBottom: "1px solid var(--border)" }}>
+                      <tr style={{ background: "var(--surface-strong)", borderBottom: "1px solid var(--border)" }}>
                         <th style={{ padding: "8px", textAlign: "left" }}>#</th>
                         <th style={{ padding: "8px", textAlign: "left" }}>Description</th>
                         <th style={{ padding: "8px", textAlign: "center" }}>Qty</th>
-                        <th style={{ padding: "8px", textAlign: "right" }}>Unit Price</th>
-                        <th style={{ padding: "8px", textAlign: "right" }}>Total</th>
+                        <th style={{ padding: "8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Unit Price</th>
+                        <th style={{ padding: "8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Total</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3477,8 +3478,8 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                               {it.imei && <div className="muted" style={{ fontSize: "0.78rem" }}>IMEI: {it.imei}</div>}
                             </td>
                             <td style={{ padding: "8px", textAlign: "center" }}>{qty}</td>
-                            <td style={{ padding: "8px", textAlign: "right" }}>PKR {rate.toLocaleString()}</td>
-                            <td style={{ padding: "8px", textAlign: "right", fontWeight: "600" }}>PKR {(rate * qty).toLocaleString()}</td>
+                            <td style={{ padding: "8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>PKR {rate.toLocaleString()}</td>
+                            <td style={{ padding: "8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: "600" }}>PKR {(rate * qty).toLocaleString()}</td>
                           </tr>
                         );
                       })}
@@ -3497,22 +3498,22 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                           <span>PKR {Number(receiptOrder.tax_amount).toLocaleString()}</span>
                         </div>
                       )}
-                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "700", borderTop: "1px solid var(--border)", paddingTop: "4px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, borderTop: "1px solid var(--border)", paddingTop: "4px" }}>
                         <span>Total:</span>
                         <span>PKR {Number(receiptOrder.total_amount).toLocaleString()}</span>
                       </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", color: "#10b981" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", color: "var(--positive)" }}>
                         <span>Paid:</span>
                         <span>PKR {Number(receiptOrder.paid_amount || 0).toLocaleString()}</span>
                       </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "700", color: Number(receiptOrder.balance_amount) > 0 ? "#f59e0b" : "#10b981" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, color: Number(receiptOrder.balance_amount) > 0 ? "var(--warning)" : "var(--positive)" }}>
                         <span>Balance:</span>
                         <span>PKR {Number(receiptOrder.balance_amount || 0).toLocaleString()}</span>
                       </div>
                       {(Number(receiptOrder.initial_payment?.amount || 0) > 0 ||
                         (Array.isArray(receiptOrder.payment_allocations) && receiptOrder.payment_allocations.length > 0)) && (
-                        <div style={{ marginTop: "0.5rem", paddingTop: "0.4rem", borderTop: "1px dashed var(--border)", fontSize: "0.8rem" }}>
-                          <div style={{ fontWeight: "700", marginBottom: "2px", color: "var(--text-muted)" }}>Payment History:</div>
+                        <div style={{ marginTop: "0.5rem", paddingTop: "0.5rem", borderTop: "1px dashed var(--border)", fontSize: "0.8rem" }}>
+                          <div style={{ fontWeight: 600, marginBottom: "2px", color: "var(--text-muted)" }}>Payment History:</div>
                           {Number(receiptOrder.initial_payment?.amount || 0) > 0 && (
                             <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text)" }}>
                               <span>Initial ({String(receiptOrder.initial_payment.payment_date || receiptOrder.sale_date || "").slice(0, 10)})</span>
@@ -3539,7 +3540,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   <button
                     type="button"
                     className="ghost-btn btn-sm"
-                    style={{ color: "#10b981", borderColor: "#10b981" }}
+                    style={{ color: "var(--positive)", borderColor: "var(--positive)" }}
                     onClick={() =>
                       openWhatsAppReminder({
                         phone: receiptOrder.customer_phone || receiptOrder.phone,
@@ -3551,7 +3552,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                       })
                     }
                   >
-                    💬 Send WhatsApp Reminder
+                    Send WhatsApp Reminder
                   </button>
                 )}
               </div>
@@ -3561,7 +3562,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   <button
                     type="button"
                     className="primary-btn btn-sm"
-                    style={{ background: "#2563eb", borderColor: "#1d4ed8" }}
+                    style={{ background: "var(--info)", borderColor: "var(--info)" }}
                     onClick={() => {
                       const ord = receiptOrder;
                       setReceiptOrder(null);
@@ -3578,7 +3579,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                       });
                     }}
                   >
-                    💵 Record Payment
+                    Record Payment
                   </button>
                 )}
                 <button type="button" className="secondary-btn" onClick={() => setReceiptOrder(null)}>
@@ -3588,9 +3589,9 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   type="button"
                   className="primary-btn"
                   onClick={() => window.print()}
-                  style={{ background: "#059669", borderColor: "#047857" }}
+                  style={{ background: "var(--positive)", borderColor: "var(--positive)" }}
                 >
-                  🖨️ Print Receipt
+                  Print Receipt
                 </button>
               </div>
             </div>

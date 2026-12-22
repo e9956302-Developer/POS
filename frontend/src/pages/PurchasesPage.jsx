@@ -14,6 +14,7 @@ import { TableActionButton } from "../components/TableActionColumn.jsx";
 import { PartyPaymentModal } from "../components/PartyPaymentModal.jsx";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import { stripTrailingZeros } from "../utils/numberFormat.js";
+import { Banknote, Check, ClipboardList, Info, Landmark, Lock, PenLine, Pencil, Receipt, Redo2, Smartphone, Trash2, TriangleAlert, X } from "lucide-react";
 
 function formatCnic(value) {
   const digits = String(value || "").replace(/\D/g, "").slice(0, 13);
@@ -1468,7 +1469,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
         items
       });
 
-      setMessage(`Purchase #${editForm.invoiceNumber} updated successfully!`);
+      setMessage(`Purchase #${editForm.invoiceNumber} updated successfully.`);
       setEditModalOrder(null);
       setEditForm(null);
       setHasAttemptedEditSubmit(false);
@@ -1583,9 +1584,9 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                 type="button"
                 className="secondary-btn btn-sm"
                 onClick={() => handleOpenReceipt(lastSavedPurchase)}
-                style={{ background: "#059669", color: "#ffffff", borderColor: "#047857", padding: "6px 12px", fontSize: "0.85rem", fontWeight: "700" }}
+                style={{ background: "var(--positive)", color: "var(--primary-contrast)", borderColor: "var(--positive)", padding: "4px 12px", fontSize: "0.85rem", fontWeight: 600 }}
               >
-                🧾 Print Voucher #{lastSavedPurchase.invoice_number}
+                Print Voucher #{lastSavedPurchase.invoice_number}
               </button>
             )}
             {qrItems.length > 0 && (
@@ -1593,9 +1594,9 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                 type="button"
                 className="primary-btn btn-sm"
                 onClick={() => setShowQRModal(true)}
-                style={{ background: "#059669", borderColor: "#047857", padding: "6px 12px", fontSize: "0.85rem" }}
+                style={{ background: "var(--positive)", borderColor: "var(--positive)", padding: "4px 12px", fontSize: "0.85rem" }}
               >
-                🏷️ {t("purchases.print_qr_tags", { count: qrItems.length })}
+                {t("purchases.print_qr_tags", { count: qrItems.length })}
               </button>
             )}
           </div>
@@ -1638,7 +1639,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
               <>
                 <div className="vendor-row-item vendor-field-purchaser">
                   <label htmlFor="purchase-purchaser-name" className="vendor-row-label">
-                    {t("purchases.purchaser_name_label", "Purchaser Name")}: <span style={{ color: "var(--danger, #ef4444)" }}>*</span>
+                    {t("purchases.purchaser_name_label", "Purchaser Name")}: <span style={{ color: "var(--danger)" }}>*</span>
                   </label>
                   <div className="vendor-row-input-wrap">
                     <input
@@ -1666,7 +1667,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                       className="vendor-row-input"
                     />
                     {purchaserNameError && (
-                      <span className="field-error" style={{ color: "var(--danger, #ef4444)", fontSize: "0.75rem", display: "block" }}>
+                      <span className="field-error" style={{ color: "var(--danger)", fontSize: "0.75rem", display: "block" }}>
                         {purchaserNameError}
                       </span>
                     )}
@@ -1675,7 +1676,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
 
                 <div className="vendor-row-item vendor-field-cnic">
                   <label htmlFor="purchase-purchaser-cnic" className="vendor-row-label">
-                    {t("purchases.purchaser_cnic_label", "Purchaser CNIC")}: <span style={{ color: "var(--danger, #ef4444)" }}>*</span>
+                    {t("purchases.purchaser_cnic_label", "Purchaser CNIC")}: <span style={{ color: "var(--danger)" }}>*</span>
                   </label>
                   <div className="vendor-row-input-wrap">
                     <input
@@ -1702,7 +1703,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                       style={{ direction: "ltr", unicodeBidi: "isolate", boxSizing: "border-box" }}
                     />
                     {purchaserCnicError && (
-                      <span className="field-error" style={{ color: "var(--danger, #ef4444)", fontSize: "0.75rem", display: "block" }}>
+                      <span className="field-error" style={{ color: "var(--danger)", fontSize: "0.75rem", display: "block" }}>
                         {purchaserCnicError}
                       </span>
                     )}
@@ -1716,7 +1717,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
           <div className="pos-purchase-row-2 purchase-info-row purchase-info-row-2">
             <div className="vendor-row-item vendor-field-date">
               <label htmlFor="purchase-date-input" className="vendor-row-label">
-                {t("purchases.purchase_date", "Date")}: <span style={{ color: "var(--danger, #ef4444)" }}>*</span>
+                {t("purchases.purchase_date", "Date")}: <span style={{ color: "var(--danger)" }}>*</span>
               </label>
               <div className="vendor-row-input-wrap">
                 <input
@@ -1754,7 +1755,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
 
             <div className="vendor-row-item vendor-field-outlet">
               <label htmlFor="purchase-outlet-select" className="vendor-row-label">
-                {t("purchases.destination_outlet", "Outlet")}: <span style={{ color: "var(--danger, #ef4444)" }}>*</span>
+                {t("purchases.destination_outlet", "Outlet")}: <span style={{ color: "var(--danger)" }}>*</span>
               </label>
               <div className="vendor-row-input-wrap">
                 <select
@@ -1826,31 +1827,31 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
             <div className="pos-cart-wrap purchase-cart-container">
               {/* Panel Header (min-height 2rem): Counts on left, quick-add buttons on right */}
               <div className="pos-cart-header purchase-cart-panel-header">
-                <div className="cart-header-left" style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                  <span style={{ fontSize: "1rem" }}>📋</span>
+                <div className="cart-header-left" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                  <span style={{ fontSize: "1rem" }}><ClipboardList size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                   <strong style={{ fontSize: "0.85rem" }}>{t("purchases.added_items_title", "Added Purchase Order Items")}</strong>
-                  <span className="pos-item-badge product" style={{ marginInlineStart: "0.35rem", fontSize: "0.75rem", padding: "1px 7px" }}>
+                  <span className="pos-item-badge product" style={{ marginInlineStart: "0.25rem", fontSize: "0.75rem", padding: "1px 8px" }}>
                     {purchaseCounts.total} {isUrdu ? "اشیاء" : "items"} ({purchaseCounts.phones} {isUrdu ? "فونز" : "phones"}, {purchaseCounts.accessories} {isUrdu ? "سامان" : "accessories"})
                   </span>
                 </div>
-                <div className="cart-header-right" style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                <div className="cart-header-right" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                   <button
                     type="button"
                     className="secondary-btn btn-sm"
                     onClick={() => setShowQuickModelModal(true)}
-                    style={{ padding: "0.25rem 0.6rem", fontSize: "0.78rem", whiteSpace: "nowrap" }}
+                    style={{ padding: "0.25rem 0.5rem", fontSize: "0.78rem", whiteSpace: "nowrap" }}
                     title={isUrdu ? "نیا فون ماڈل شامل کریں" : "Quick add new phone model"}
                   >
-                    📱 {isUrdu ? "نیا ماڈل شامل کریں" : "Quick Add New Model"}
+                    {isUrdu ? "نیا ماڈل شامل کریں" : "Quick Add New Model"}
                   </button>
                   <button
                     type="button"
                     className="secondary-btn btn-sm"
                     onClick={() => setShowQuickProductModal(true)}
-                    style={{ padding: "0.25rem 0.6rem", fontSize: "0.78rem", whiteSpace: "nowrap" }}
+                    style={{ padding: "0.25rem 0.5rem", fontSize: "0.78rem", whiteSpace: "nowrap" }}
                     title={isUrdu ? "نیا پروڈکٹ شامل کریں" : "Quick add new accessory/product"}
                   >
-                    📦 {isUrdu ? "سامان شامل کریں" : "Add Product/Accessories"}
+                    {isUrdu ? "سامان شامل کریں" : "Add Product/Accessories"}
                   </button>
                   {form.items.length > 0 && (
                     <button
@@ -1860,7 +1861,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                       style={{ color: "var(--danger)", padding: "0.25rem 0.5rem", fontSize: "0.78rem" }}
                       title={isUrdu ? "تمام اشیاء ہٹائیں" : "Clear all items"}
                     >
-                      🗑️
+                      <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                     </button>
                   )}
                 </div>
@@ -1894,8 +1895,8 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                     <tr>
                       <th className="col-item" style={{ textAlign: isRtl ? "right" : "left" }}>{t("sales.table_item", "Item & Identification")}</th>
                       <th className="col-qty" style={{ width: "clamp(5.2rem, 8%, 6.5rem)", textAlign: "center" }}>{t("sales.table_qty", "Qty")}</th>
-                      <th className="col-rate" style={{ width: "clamp(7.5rem, 13%, 9.5rem)", textAlign: "right" }}>{t("purchases.unit_cost", "Purchase Rate")}</th>
-                      <th className="col-subtotal" style={{ width: "clamp(7.5rem, 13%, 9.5rem)", textAlign: "right" }}>{t("sales.table_subtotal", "Subtotal")}</th>
+                      <th className="col-rate" style={{ width: "clamp(7.5rem, 13%, 9.5rem)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{t("purchases.unit_cost", "Purchase Rate")}</th>
+                      <th className="col-subtotal" style={{ width: "clamp(7.5rem, 13%, 9.5rem)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{t("sales.table_subtotal", "Subtotal")}</th>
                       <th className="col-remove" style={{ width: "clamp(2.25rem, 3.5%, 2.75rem)", textAlign: "center" }}>{t("sales.table_remove", "Remove")}</th>
                     </tr>
                   </thead>
@@ -1921,7 +1922,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                                 <div className="item-name-row">
                                   {isPhone && (
                                     <span className="pos-item-badge phone">
-                                      📱 Handset
+                                      Handset
                                     </span>
                                   )}
                                   <strong className="item-title">{item.modelTitle || item.productName || item.name || "Item"}</strong>
@@ -1966,7 +1967,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                                 />
                               )}
                             </td>
-                            <td className="col-rate" style={{ width: "clamp(7.5rem, 13%, 9.5rem)", minWidth: "7.5rem", maxWidth: "9.5rem", textAlign: "right", padding: "2px 4px", verticalAlign: "middle" }}>
+                            <td className="col-rate" style={{ width: "clamp(7.5rem, 13%, 9.5rem)", minWidth: "7.5rem", maxWidth: "9.5rem", textAlign: "right", fontVariantNumeric: "tabular-nums", padding: "2px 4px", verticalAlign: "middle" }}>
                               <input
                                 type="number"
                                 step="any"
@@ -1984,7 +1985,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                                 title="Editable purchase rate"
                               />
                             </td>
-                            <td className="col-subtotal" style={{ width: "clamp(7.5rem, 13%, 9.5rem)", minWidth: "7.5rem", maxWidth: "9.5rem", textAlign: "right", fontWeight: "700", fontSize: "0.82rem", padding: "2px 6px", verticalAlign: "middle", whiteSpace: "nowrap" }}>
+                            <td className="col-subtotal" style={{ width: "clamp(7.5rem, 13%, 9.5rem)", minWidth: "7.5rem", maxWidth: "9.5rem", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600, fontSize: "0.82rem", padding: "2px 4px", verticalAlign: "middle", whiteSpace: "nowrap" }}>
                               PKR {lineSubtotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                             </td>
                             <td className="col-remove" style={{ width: "clamp(2.25rem, 3.5%, 2.75rem)", minWidth: "2.25rem", maxWidth: "2.75rem", textAlign: "center", padding: "2px 2px", verticalAlign: "middle" }}>
@@ -1995,7 +1996,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                                 title="Remove item"
                                 aria-label="Remove item"
                               >
-                                ✕
+                                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                               </button>
                             </td>
                           </tr>
@@ -2078,28 +2079,28 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                     alignItems: "center",
                     justifyContent: "space-between",
                     height: "36px",
-                    padding: "0.25rem 0.6rem",
+                    padding: "0.25rem 0.5rem",
                     borderRadius: "6px",
-                    background: "var(--primary-subtle, rgba(56, 189, 248, 0.12))",
-                    border: "1px solid var(--primary, #38bdf8)",
-                    marginBottom: "0.35rem",
+                    background: "var(--primary-subtle)",
+                    border: "1px solid var(--primary)",
+                    marginBottom: "0.25rem",
                     boxSizing: "border-box"
                   }}
                 >
                   <div>
-                    <span className="muted small net-label" style={{ textTransform: "uppercase", fontWeight: "700", fontSize: "0.8rem" }}>
+                    <span className="muted small net-label" style={{ fontWeight: 600, fontSize: "0.8rem" }}>
                       {t("sales.total_payable", "Net Amount")}
                     </span>
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                     {purchaseCounts.phones > 0 && (
                       <div style={{ textAlign: isRtl ? "left" : "right" }}>
-                        <span className="pos-item-badge phone" style={{ fontSize: "0.74rem", padding: "1px 5px" }}>
+                        <span className="pos-item-badge phone" style={{ fontSize: "0.74rem", padding: "1px 4px" }}>
                           {purchaseCounts.phones} {isUrdu ? "فونز" : "Phones"}
                         </span>
                       </div>
                     )}
-                    <div className="pos-total-amount pay-net-val" style={{ fontWeight: "800", fontSize: "1.05rem", color: "var(--primary, #38bdf8)" }}>
+                    <div className="pos-total-amount pay-net-val" style={{ fontWeight: 600, fontSize: "1.05rem", color: "var(--primary)" }}>
                       PKR {netAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                     </div>
                   </div>
@@ -2112,10 +2113,10 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                       const isSelected = form.paymentMethod === mode;
                       const isHighlighted = highlightedPaymentMethod === mode;
                       const labels = {
-                        cash: { icon: "💵", text: t("sales.cash", "Cash") },
-                        bank_transfer: { icon: "🏦", text: t("sales.bank", "Bank") },
-                        mobile_wallet: { icon: "📱", text: t("sales.wallet", "Wallet") },
-                        cheque: { icon: "📝", text: t("sales.cheque", "Cheque") }
+                        cash: { icon: <Banknote size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, text: t("sales.cash", "Cash") },
+                        bank_transfer: { icon: <Landmark size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, text: t("sales.bank", "Bank") },
+                        mobile_wallet: { icon: <Smartphone size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, text: t("sales.wallet", "Wallet") },
+                        cheque: { icon: <PenLine size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, text: t("sales.cheque", "Cheque") }
                       };
                       return (
                         <button
@@ -2177,7 +2178,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                     onClick={handleExactNet}
                     title="Fill Paid Amount with Net Amount"
                   >
-                    ⚡ {t("purchases.exact_net", "Exact Net")}
+                    {t("purchases.exact_net", "Exact Net")}
                   </button>
                 </div>
 
@@ -2186,7 +2187,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                   <span className="pay-row-label">{t("sales.balance_due", "Balance Due")}:</span>
                   <strong
                     className="pay-bal-val"
-                    style={{ color: balanceAmount > 0 ? "var(--danger, #ef4444)" : "var(--success, #10b981)" }}
+                    style={{ color: balanceAmount > 0 ? "var(--danger)" : "var(--success)" }}
                   >
                     PKR {balanceAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                   </strong>
@@ -2242,7 +2243,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                     onClick={() => setShowNotes(!showNotes)}
                     title="Add order notes / terms"
                   >
-                    📝 {showNotes ? (isUrdu ? "نوٹس چھپائیں" : "Notes ▲") : (form.notes ? (isUrdu ? "نوٹس لکھے ہیں" : "Notes (1)") : (isUrdu ? "نوٹس شامل کریں" : "Add order notes / terms"))}
+                    {showNotes ? (isUrdu ? "نوٹس چھپائیں" : "Notes") : (form.notes ? (isUrdu ? "نوٹس لکھے ہیں" : "Notes (1)") : (isUrdu ? "نوٹس شامل کریں" : "Add order notes / terms"))}
                   </button>
                   {showNotes && (
                     <div className="purchase-notes-popover">
@@ -2271,8 +2272,8 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                   {isUrdu ? "خریداری محفوظ کریں" : "Save Vendor Purchase"}
                 </button>
                 {!canCreate && (
-                  <div className="alert info" style={{ fontSize: "0.74rem", marginTop: "0.35rem", padding: "0.35rem 0.5rem" }}>
-                    ℹ️ <strong>Operational Role Required:</strong> {t("purchases.operational_role_required", "Purchases must be recorded by assigned Branch Managers and Staff.")}
+                  <div className="alert info" style={{ fontSize: "0.74rem", marginTop: "0.25rem", padding: "0.25rem 0.5rem" }}>
+                    <Info size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> <strong>Operational Role Required:</strong> {t("purchases.operational_role_required", "Purchases must be recorded by assigned Branch Managers and Staff.")}
                   </div>
                 )}
               </div>
@@ -2293,37 +2294,37 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
             }}
           >
             <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "1rem" }}>
-              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", textTransform: "uppercase" }}>
+              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", }}>
                 {t("purchases.total_orders", "Total Purchase Orders")}
               </div>
-              <div style={{ fontSize: "1.45rem", fontWeight: "700", color: "var(--text)", marginTop: "0.25rem" }}>
+              <div style={{ fontSize: "1.45rem", fontWeight: 600, color: "var(--text)", marginTop: "0.25rem" }}>
                 {purchaseMetrics.activeCount} <span style={{ fontSize: "0.82rem", color: "var(--muted)", fontWeight: "normal" }}>{t("common.orders", "orders")}</span>
               </div>
             </div>
 
             <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "1rem" }}>
-              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", textTransform: "uppercase" }}>
+              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", }}>
                 {t("purchases.total_cost", "Total Procurement Cost")}
               </div>
-              <div style={{ fontSize: "1.45rem", fontWeight: "700", color: "var(--primary)", marginTop: "0.25rem" }}>
+              <div style={{ fontSize: "1.45rem", fontWeight: 600, color: "var(--primary)", marginTop: "0.25rem" }}>
                 PKR {purchaseMetrics.grossPurchases.toLocaleString(undefined, { maximumFractionDigits: 0 })}
               </div>
             </div>
 
             <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "1rem" }}>
-              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", textTransform: "uppercase" }}>
+              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", }}>
                 {t("purchases.total_paid", "Total Paid to Vendors")}
               </div>
-              <div style={{ fontSize: "1.45rem", fontWeight: "700", color: "#10b981", marginTop: "0.25rem" }}>
+              <div style={{ fontSize: "1.45rem", fontWeight: 600, color: "var(--positive)", marginTop: "0.25rem" }}>
                 PKR {purchaseMetrics.totalPaid.toLocaleString(undefined, { maximumFractionDigits: 0 })}
               </div>
             </div>
 
             <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "1rem" }}>
-              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", textTransform: "uppercase" }}>
+              <div style={{ fontSize: "0.78rem", color: "var(--muted)", fontWeight: "600", }}>
                 {t("purchases.outstanding_payables", "Outstanding Payables")}
               </div>
-              <div style={{ fontSize: "1.45rem", fontWeight: "700", color: purchaseMetrics.totalBalance > 0 ? "#f59e0b" : "var(--muted)", marginTop: "0.25rem" }}>
+              <div style={{ fontSize: "1.45rem", fontWeight: 600, color: purchaseMetrics.totalBalance > 0 ? "var(--warning)" : "var(--muted)", marginTop: "0.25rem" }}>
                 PKR {purchaseMetrics.totalBalance.toLocaleString(undefined, { maximumFractionDigits: 0 })}
               </div>
             </div>
@@ -2339,7 +2340,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
               onClick={loadPurchases}
               disabled={isLoadingPurchases}
             >
-              🔄 Refresh
+              Refresh
             </button>
           }
         >
@@ -2354,7 +2355,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                placeholder="🔍 Search Invoice #, vendor, notes..."
+                placeholder="Search Invoice #, vendor, notes..."
               />
             </label>
 
@@ -2401,11 +2402,11 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                   <th style={{ minWidth: "95px", whiteSpace: "nowrap" }}>Date</th>
                   <th style={{ minWidth: "170px", whiteSpace: "nowrap" }}>Vendor / Purchaser</th>
                   <th style={{ minWidth: "110px", whiteSpace: "nowrap" }}>Branch</th>
-                  <th style={{ minWidth: "110px", textAlign: "right", whiteSpace: "nowrap" }}>Net Amount</th>
-                  <th style={{ minWidth: "100px", textAlign: "right", whiteSpace: "nowrap" }}>Paid</th>
-                  <th style={{ minWidth: "100px", textAlign: "right", whiteSpace: "nowrap" }}>Balance</th>
+                  <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Net Amount</th>
+                  <th style={{ minWidth: "100px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Paid</th>
+                  <th style={{ minWidth: "100px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Balance</th>
                   <th style={{ minWidth: "90px", textAlign: "center", whiteSpace: "nowrap" }}>Status</th>
-                  <th style={{ minWidth: "110px", textAlign: "right", whiteSpace: "nowrap" }}>Actions</th>
+                  <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -2441,16 +2442,16 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                           )}
                         </td>
                         <td>{purchase.branch_name}</td>
-                        <td style={{ textAlign: "right", fontWeight: "600" }}>
+                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: "600" }}>
                           PKR {total.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                         </td>
-                        <td style={{ textAlign: "right", color: "#10b981" }}>
+                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--positive)" }}>
                           PKR {paid.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                         </td>
-                        <td style={{ textAlign: "right", color: balance > 0 ? "#ef4444" : "var(--muted)" }}>
+                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: balance > 0 ? "var(--danger)" : "var(--muted)" }}>
                           PKR {balance.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                           {purchase.due_date && balance > 0 && (
-                            <div style={{ fontSize: "0.72rem", color: "#f59e0b" }}>
+                            <div style={{ fontSize: "0.72rem", color: "var(--warning)" }}>
                               Due: {String(purchase.due_date).slice(0, 10)}
                             </div>
                           )}
@@ -2466,12 +2467,12 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                             <span className="status-pill status-danger">Unpaid</span>
                           )}
                         </td>
-                        <td style={{ textAlign: "right", verticalAlign: "middle" }}>
+                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", verticalAlign: "middle" }}>
                           <div className="table-actions-vertical">
                             {/* Receipt Button */}
                             <TableActionButton
                               variant="receipt"
-                              icon="🧾"
+                              icon={<Receipt size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                               label="Receipt"
                               onClick={() => handleOpenReceipt(purchase)}
                               title="Print purchase receipt / voucher (80mm thermal & A4)"
@@ -2481,7 +2482,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                             {!purchase.is_deleted && Number(purchase.balance_amount || 0) > 0 && purchase.vendor_id && canRecordPayment ? (
                               <TableActionButton
                                 variant="details"
-                                icon="💵"
+                                icon={<Banknote size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                                 label="Record Payment"
                                 onClick={() => {
                                   setPartyPaymentState({
@@ -2504,7 +2505,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                             {!purchase.is_deleted && canEdit ? (
                               <TableActionButton
                                 variant="edit"
-                                icon="✏️"
+                                icon={<Pencil size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                                 label="Edit"
                                 onClick={() => handleOpenEditModal(purchase)}
                                 title="Edit purchase details and items"
@@ -2512,7 +2513,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                             ) : !purchase.is_deleted ? (
                               <TableActionButton
                                 variant="edit"
-                                icon="🔒"
+                                icon={<Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                                 label="Edit"
                                 disabled
                                 title="Edit permission required for your role"
@@ -2523,7 +2524,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                             {!purchase.is_deleted && (
                               <TableActionButton
                                 variant="return"
-                                icon="↪️"
+                                icon={<Redo2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                                 label="Return"
                                 onClick={async () => {
                                   const full = await api.getPurchase(purchase.id);
@@ -2537,7 +2538,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                             {!purchase.is_deleted && canDelete ? (
                               <TableActionButton
                                 variant="delete"
-                                icon="🗑️"
+                                icon={<Trash2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                                 label="Void"
                                 onClick={() => handleOpenDeleteModal(purchase)}
                                 title="Void purchase and adjust inventory"
@@ -2545,7 +2546,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                             ) : !purchase.is_deleted ? (
                               <TableActionButton
                                 variant="delete"
-                                icon="🔒"
+                                icon={<Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                                 label="Void"
                                 disabled
                                 title="Delete/Void permission required for your role"
@@ -2582,14 +2583,14 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "860px" }}>
             <form onSubmit={handleSaveEdit}>
               <div className="modal-header">
-                <h3>✏️ Edit Purchase #{editModalOrder.invoice_number}</h3>
+                <h3>Edit Purchase #{editModalOrder.invoice_number}</h3>
                 <button
                   type="button"
                   className="close-btn"
                   disabled={isSavingEdit}
                   onClick={() => setEditModalOrder(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -2636,7 +2637,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                     <>
                       <label>
                         <span>
-                          Purchaser Name <span style={{ color: "var(--danger, #ef4444)" }}>*</span>
+                          Purchaser Name <span style={{ color: "var(--danger)" }}>*</span>
                         </span>
                         <input
                           type="text"
@@ -2646,7 +2647,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                           required
                         />
                         {editPurchaserNameError && (
-                          <span className="field-error" style={{ color: "var(--danger, #ef4444)", fontSize: "0.8rem", marginTop: "4px", display: "block" }}>
+                          <span className="field-error" style={{ color: "var(--danger)", fontSize: "0.8rem", marginTop: "4px", display: "block" }}>
                             {editPurchaserNameError}
                           </span>
                         )}
@@ -2654,7 +2655,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
 
                       <label>
                         <span>
-                          Purchaser CNIC <span style={{ color: "var(--danger, #ef4444)" }}>*</span>
+                          Purchaser CNIC <span style={{ color: "var(--danger)" }}>*</span>
                         </span>
                         <input
                           type="text"
@@ -2664,7 +2665,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                           required
                         />
                         {editPurchaserCnicError && (
-                          <span className="field-error" style={{ color: "var(--danger, #ef4444)", fontSize: "0.8rem", marginTop: "4px", display: "block" }}>
+                          <span className="field-error" style={{ color: "var(--danger)", fontSize: "0.8rem", marginTop: "4px", display: "block" }}>
                             {editPurchaserCnicError}
                           </span>
                         )}
@@ -2694,7 +2695,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                   marginBottom: "1.25rem"
                 }}>
                   <h4 style={{ margin: "0 0 1rem 0", fontSize: "1rem", fontWeight: "600" }}>
-                    💳 Payment Summary
+                    Payment Summary
                   </h4>
                   <div className="form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "1rem" }}>
                     {/* Subtotal */}
@@ -2749,7 +2750,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                         readOnly
                         disabled
                         value={`PKR ${editNetAmount.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`}
-                        style={{ fontWeight: "700", color: "var(--primary)", cursor: "not-allowed" }}
+                        style={{ fontWeight: 600, color: "var(--primary)", cursor: "not-allowed" }}
                       />
                     </label>
 
@@ -2780,7 +2781,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                         disabled
                         value={`PKR ${editBalanceAmount.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`}
                         style={{
-                          fontWeight: "700",
+                          fontWeight: 600,
                           color: editBalanceAmount > 0 ? "var(--danger)" : "var(--positive)",
                           cursor: "not-allowed"
                         }}
@@ -2860,8 +2861,8 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "480px" }}>
             <form onSubmit={handleConfirmDelete}>
               <div className="modal-header">
-                <h3 style={{ color: "var(--danger, #ef4444)" }}>
-                  ⚠️ Void Purchase #{deleteModalOrder.invoice_number}
+                <h3 style={{ color: "var(--danger)" }}>
+                  <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Void Purchase #{deleteModalOrder.invoice_number}
                 </h3>
                 <button
                   type="button"
@@ -2869,7 +2870,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                   disabled={isDeleting}
                   onClick={() => setDeleteModalOrder(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -2905,7 +2906,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                 <button
                   type="submit"
                   className="primary-btn"
-                  style={{ background: "var(--danger, #ef4444)", borderColor: "#dc2626" }}
+                  style={{ background: "var(--danger)", borderColor: "var(--danger)" }}
                   disabled={isDeleting || !deleteReason.trim()}
                 >
                   {isDeleting ? "Voiding..." : "Confirm Void Purchase"}

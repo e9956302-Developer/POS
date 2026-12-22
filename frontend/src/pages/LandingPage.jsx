@@ -10,7 +10,6 @@ import {
   Wrench,
   Wallet,
   BookOpen,
-  Building2,
   ArrowLeftRight,
   PieChart,
   Users,
@@ -21,24 +20,19 @@ import {
   Receipt,
   ShieldCheck,
   MessageSquare,
-  CheckCircle2,
-  Lock,
   Store,
-  TrendingUp,
-  Layers,
-  ChevronDown,
-  ChevronUp,
-  Sparkles,
-  Zap
+  Check,
+  X,
+  Menu,
+  Download,
+  Headphones
 } from "lucide-react";
 
 export function LandingPage({ onGoToLogin }) {
-  // Navigation & Theme State
+  // Navigation state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("all");
-  const [billingCycle, setBillingCycle] = useState("monthly"); // 'monthly' | 'annual'
   const [openFaq, setOpenFaq] = useState(0); // First question expanded by default
-  const [showDemoModal, setShowDemoModal] = useState(false);
   const [activeVideoId, setActiveVideoId] = useState("product-overview");
 
   // ---------------------------------------------------------------------------
@@ -59,71 +53,56 @@ export function LandingPage({ onGoToLogin }) {
   }, []);
 
   // ---------------------------------------------------------------------------
-  // THEME MANAGEMENT: Animated Day / Night Switch with Auto-Timezone
+  // Day/Night theme (last-used choice, handled by the shared hook)
   // ---------------------------------------------------------------------------
-  const {
-    theme,
-    isAuto,
-    canAnimate,
-    handleToggleTheme,
-    handleResetToAuto
-  } = useDayNightTheme();
+  const { theme, canAnimate, handleToggleTheme } = useDayNightTheme();
 
   // ---------------------------------------------------------------------------
-  // 3 DISTINCT PRODUCT VIDEOS SHOWCASE (WITH POSTERS & MATCHING DURATIONS)
+  // Product videos
   // ---------------------------------------------------------------------------
   const showcaseVideos = [
     {
       id: "product-overview",
-      optionNumber: 1,
-      title: "Full HD 1080p Product Overview",
-      subtitle: "Official Launch & Feature Walkthrough",
-      badge: "Option 1 • 1080p 60FPS",
+      title: "Product overview",
+      subtitle: "Sales counter, stock and reports",
       aspectRatio: "16:9",
       duration: "0:18",
       src: "/videos/digitalmarkaz360_product_intro.webm",
       poster: "/videos/digitalmarkaz360_product_intro_poster.webp",
       IconComponent: PlayCircle,
-      tagColor: "#38bdf8",
-      description: "High-framerate animated product trailer with electronic synth audio, live dashboard metrics, POS checkout, IMEI laser barcode scan, and security vault.",
-      highlights: ["Live Sales Analytics", "IMEI Laser Scanner", "Instant Receipt Generation", "Executive Obsidian Theme"]
+      description: "A walkthrough of the dashboard, POS checkout, IMEI scanning and receipt printing.",
+      highlights: ["Sales dashboard", "IMEI scanning", "Receipt printing"]
     },
     {
       id: "mobile-reel",
-      optionNumber: 2,
-      title: "Mobile POS & Retail Handset Scanner",
-      subtitle: "Vertical Reel • Smartphone Experience",
-      badge: "Option 2 • Mobile 9:16 Reel",
+      title: "Mobile counter and handset scanning",
+      subtitle: "Using the counter on a phone",
       aspectRatio: "9:16",
       duration: "0:12",
       src: "/videos/digitalmarkaz360_mobile_reel.webm",
       poster: "/videos/digitalmarkaz360_mobile_reel_poster.webp",
       IconComponent: Smartphone,
-      tagColor: "#10b981",
-      description: "High-speed retail workflow optimized for smartphones and handheld tablets. Real-time customer khata ledger updates, instant IMEI verification, and WhatsApp receipts.",
-      highlights: ["Pocket POS Interface", "Camera Barcode Intake", "WhatsApp Claim Slips", "Handset PTA Check"]
+      description: "Counter work on a smartphone: customer khata, IMEI checks and WhatsApp receipts.",
+      highlights: ["Phone counter", "Camera barcode intake", "WhatsApp receipts", "PTA check"]
     },
     {
-      id: "enterprise-security",
-      optionNumber: 3,
-      title: "Top Admin Security Vault & Multi-Branch",
-      subtitle: "Zero-Trust Architecture & Accounting",
-      badge: "Option 3 • Enterprise Deep Dive",
+      id: "admin-branches",
+      title: "Admin, branches and partner accounts",
+      subtitle: "Access control and branch records",
       aspectRatio: "16:9",
       duration: "0:14",
       src: "/videos/digitalmarkaz360_enterprise_security.webm",
       poster: "/videos/digitalmarkaz360_enterprise_security_poster.webp",
       IconComponent: ShieldCheck,
-      tagColor: "#f59e0b",
-      description: "Military-grade authentication vault deep dive: 2FA TOTP hardware sync, session theft mitigation, break-glass admin, and 100% partner dividend split math.",
-      highlights: ["Hardware-Grade 2FA (TOTP)", "Emergency Lock Token", "Inter-Branch Stock Transfer", "100% Partner Dividend Math"]
+      description: "Two-factor sign-in for admins, inter-branch stock transfers and partner dividend records.",
+      highlights: ["Two-factor sign-in", "Inter-branch transfers", "Partner dividends"]
     }
   ];
 
   const activeVideo = showcaseVideos.find((v) => v.id === activeVideoId) || showcaseVideos[0];
 
   // ---------------------------------------------------------------------------
-  // INTERACTIVE LIVE POS TERMINAL SIMULATOR STATE
+  // Counter demo state (demo data)
   // ---------------------------------------------------------------------------
   const [cartItems, setCartItems] = useState([
     {
@@ -148,14 +127,14 @@ export function LandingPage({ onGoToLogin }) {
   const [posDiscount, setPosDiscount] = useState(500);
   const [posReceiptPrinted, setPosReceiptPrinted] = useState(false);
 
-  // Handset catalog for simulator (Emojis preserved inside product list only)
+  // Demo catalogue
   const sampleProducts = [
-    { id: "p1", name: "iPhone 15 Pro 128GB", type: "handset", imei: "356789101112131", price: 295000, icon: "📱" },
-    { id: "p2", name: "Samsung S24 Ultra 256GB", type: "handset", imei: "358901234567892", price: 365000, icon: "📱" },
-    { id: "p3", name: "Redmi Note 13 Pro 8/256", type: "handset", imei: "864501234567893", price: 68000, icon: "📱" },
-    { id: "p4", name: "20W USB-C Fast Charger", type: "accessory", imei: null, price: 2800, icon: "🔌" },
-    { id: "p5", name: "AirPods Pro 2 MagSafe", type: "accessory", imei: null, price: 48000, icon: "🎧" },
-    { id: "p6", name: "9D Tempered Screen Guard", type: "accessory", imei: null, price: 750, icon: "🛡️" }
+    { id: "p1", name: "iPhone 15 Pro 128GB", type: "handset", imei: "356789101112131", price: 295000, IconComponent: Smartphone },
+    { id: "p2", name: "Samsung S24 Ultra 256GB", type: "handset", imei: "358901234567892", price: 365000, IconComponent: Smartphone },
+    { id: "p3", name: "Redmi Note 13 Pro 8/256", type: "handset", imei: "864501234567893", price: 68000, IconComponent: Smartphone },
+    { id: "p4", name: "20W USB-C Fast Charger", type: "accessory", imei: null, price: 2800, IconComponent: Package },
+    { id: "p5", name: "AirPods Pro 2 MagSafe", type: "accessory", imei: null, price: 48000, IconComponent: Headphones },
+    { id: "p6", name: "9D Tempered Screen Guard", type: "accessory", imei: null, price: 750, IconComponent: ShieldCheck }
   ];
 
   const handleAddSampleItem = (item) => {
@@ -186,167 +165,167 @@ export function LandingPage({ onGoToLogin }) {
   const posTotal = Math.max(0, posSubtotal - posDiscount);
 
   // ---------------------------------------------------------------------------
-  // ALL 18 INTEGRATED ENTERPRISE MODULES (WITH DESIGNED LUCIDE ICONS)
+  // Modules
   // ---------------------------------------------------------------------------
   const moduleCategories = [
-    { key: "all", label: "All Modules (18)" },
-    { key: "pos", label: "POS & Sales (4)" },
-    { key: "inventory", label: "Inventory & IMEI (4)" },
-    { key: "finance", label: "Khata & Financials (5)" },
-    { key: "operations", label: "Branches & HR (5)" }
+    { key: "all", label: "All modules (18)" },
+    { key: "pos", label: "POS and sales (4)" },
+    { key: "inventory", label: "Inventory and IMEI (4)" },
+    { key: "finance", label: "Khata and accounts (5)" },
+    { key: "operations", label: "Branches and staff (5)" }
   ];
 
   const allModules = [
-    // --- POS & SALES (4) ---
+    // POS and sales
     {
       category: "pos",
       IconComponent: ShoppingCart,
-      title: "Point-of-Sale Sales Counter",
-      tag: "Core POS",
-      desc: "Blazing fast sales counter with barcode & 15-digit IMEI scanner support, quick customer creation, partial payments, and split payment modes.",
-      highlights: ["Instant IMEI verification", "Thermal 80mm & 58mm receipts", "Barcode scanner ready"]
+      title: "Sales counter",
+      tag: "POS",
+      desc: "Sales counter with barcode and 15-digit IMEI scanning, quick customer creation, part payments and split payment modes.",
+      highlights: ["IMEI check at sale", "Thermal 80mm and 58mm receipts", "Barcode scanner support"]
     },
     {
       category: "pos",
       IconComponent: RotateCcw,
-      title: "Customer Sale Returns & Refunds",
-      tag: "Returns & Restock",
-      desc: "Full IMEI tracking on customer returns. Automatically restore returned handsets into branch stock, issue cash refunds, or update customer credit ledger.",
-      highlights: ["Automatic IMEI stock restoration", "Customer ledger adjustment", "Voided transaction trace"]
+      title: "Sale returns and refunds",
+      tag: "Returns",
+      desc: "Returns tracked by IMEI. Returned handsets go back into branch stock, with a cash refund or a customer ledger adjustment.",
+      highlights: ["IMEI stock restored", "Customer ledger adjustment", "Voided sale trace"]
     },
     {
       category: "pos",
       IconComponent: Wrench,
-      title: "Repair Workshop & Technician Desk",
-      tag: "Service Center",
-      desc: "Device intake ticketing, diagnostic checklists, technician job assignment, spare parts used, labor fees, and customer repair claim slips with barcodes.",
-      highlights: ["Repair claim slip with barcode", "Technician commission tracking", "Spare parts stock deduction"]
+      title: "Repair workshop",
+      tag: "Repairs",
+      desc: "Device intake tickets, fault notes, technician assignment, spare parts used, labour charges and barcoded claim slips.",
+      highlights: ["Claim slip with barcode", "Technician commission", "Spare parts deducted from stock"]
     },
     {
       category: "pos",
       IconComponent: FileText,
-      title: "Quotations & Proforma Invoices",
-      tag: "Sales Quotes",
-      desc: "Generate professional price estimates and corporate proforma invoices. Convert accepted quotations into confirmed POS sales orders with one click.",
-      highlights: ["1-click quote-to-sale conversion", "Custom quotation expiry dates", "WhatsApp & PDF quotation export"]
+      title: "Quotations",
+      tag: "Quotes",
+      desc: "Price estimates and proforma invoices that convert into a counter sale when the customer accepts.",
+      highlights: ["Quote to sale conversion", "Quotation expiry dates", "WhatsApp and PDF export"]
     },
 
-    // --- INVENTORY & IMEI (4) ---
+    // Inventory and IMEI
     {
       category: "inventory",
       IconComponent: Smartphone,
-      title: "Serialized IMEI Mobile Inventory",
-      tag: "Handset Tracking",
-      desc: "Comprehensive smartphone unit tracker with 15-digit IMEI validation, warranty status, PTA verification, purchase cost history, and lifecycle audit.",
-      highlights: ["Unique IMEI duplicate prevention", "Color & storage variant tags", "Handset profit margin calc"]
+      title: "IMEI handset stock",
+      tag: "Handsets",
+      desc: "Each handset tracked by 15-digit IMEI, with warranty status, PTA status, purchase cost and sale history.",
+      highlights: ["Duplicate IMEI blocked", "Colour and storage variants", "Handset margin"]
     },
     {
       category: "inventory",
       IconComponent: Package,
-      title: "Non-Serialized Accessories Catalog",
-      tag: "Barcode & Stock",
-      desc: "Stock tracking for chargers, cases, power banks, and tempered glasses. Set minimum alert levels, generate SKU barcodes, and bulk reorder.",
-      highlights: ["Low stock warning threshold", "Automatic barcode generation", "Opening stock valuation"]
+      title: "Accessories stock",
+      tag: "Accessories",
+      desc: "Stock for chargers, cases, power banks and screen guards, with minimum levels and SKU barcodes.",
+      highlights: ["Low stock levels", "Barcode generation", "Opening stock value"]
     },
     {
       category: "inventory",
       IconComponent: Truck,
-      title: "Wholesale Purchases & PO Intake",
-      tag: "Vendor Orders",
-      desc: "Manage vendor purchase orders, receive supplier shipments, scan bulk handset IMEIs into stock, and auto-update vendor payable balances.",
-      highlights: ["Bulk IMEI batch import", "Supplier invoice matching", "Average unit cost tracking"]
+      title: "Purchases and goods intake",
+      tag: "Purchases",
+      desc: "Vendor orders and deliveries, bulk IMEI intake into stock, and vendor payable balances updated from each purchase.",
+      highlights: ["Bulk IMEI intake", "Supplier invoice matching", "Average unit cost"]
     },
     {
       category: "inventory",
       IconComponent: Printer,
-      title: "Barcode & QR Code Printing Engine",
-      tag: "Label Printing",
-      desc: "Print custom product stickers and IMEI barcode labels directly on standard thermal sticker printers (TSC, Xprinter, Zebra) with customizable layouts.",
-      highlights: ["Custom sticker dimensions", "High-density 1D & 2D barcodes", "Batch label print queues"]
+      title: "Barcode and QR labels",
+      tag: "Labels",
+      desc: "Product stickers and IMEI labels on thermal label printers, with label sizes set per product type.",
+      highlights: ["Label sizes", "1D and 2D barcodes", "Batch label printing"]
     },
 
-    // --- KHATA & FINANCIALS (5) ---
+    // Khata and accounts
     {
       category: "finance",
       IconComponent: Wallet,
-      title: "Cash Register & Shift Reconciliation",
-      tag: "Zero Theft",
-      desc: "Strict counter accountability. Opening cash balance, real-time in/out logging, denomination counts, and shift closing verification to stop counter leakage.",
-      highlights: ["Blind cashier closing audits", "Denomination breakdown grid", "Cash drop & petty cash log"]
+      title: "Cash register and shift closing",
+      tag: "Cash register",
+      desc: "Opening cash, cash in and out during the shift, denomination counts and a closing check for each cashier.",
+      highlights: ["Closing count check", "Denomination breakdown", "Cash drop and petty cash log"]
     },
     {
       category: "finance",
       IconComponent: BookOpen,
-      title: "Customer & Vendor Khata Ledgers",
-      tag: "Parties Khata",
-      desc: "Digital Udhar / Khata management with credit limits, installment recording, transaction history, aging receivables, and WhatsApp payment reminders.",
-      highlights: ["Direct WhatsApp Khata statements", "Customer & vendor credit limits", "Installment payment receipts"]
+      title: "Customer and vendor khata",
+      tag: "Khata",
+      desc: "Udhar khata with credit limits, instalment records, transaction history, ageing balances and WhatsApp reminders.",
+      highlights: ["WhatsApp khata statements", "Credit limits", "Instalment receipts"]
     },
     {
       category: "finance",
       IconComponent: PieChart,
-      title: "Partner Equity & Branch Dividends",
-      tag: "Partnership",
-      desc: "Capital contributions, partner drawings, and automated branch profit sharing with strict 100% equity validation. Clean financial ledgers for all partners.",
-      highlights: ["Strict 100% equity sum check", "Automatic dividend disbursement", "Partner capital & drawing ledger"]
+      title: "Partners and branch dividends",
+      tag: "Partners",
+      desc: "Capital contributions, partner drawings and branch profit sharing from each partner\u2019s recorded share, with a ledger per partner.",
+      highlights: ["Partner shares on record", "Dividend payments", "Capital and drawing ledger"]
     },
     {
       category: "finance",
       IconComponent: Receipt,
-      title: "Expense Management & Petty Cash",
-      tag: "Shop Overheads",
-      desc: "Log and categorize daily operational overheads including shop rent, electricity, marketing, tea/refreshments, and generator fuel with receipt attachments.",
-      highlights: ["Expense categories & budget caps", "Petty cash voucher generation", "P&L expense deduction"]
+      title: "Expenses and petty cash",
+      tag: "Expenses",
+      desc: "Daily expenses such as rent, electricity and fuel, recorded by category with receipt attachments.",
+      highlights: ["Expense categories", "Petty cash vouchers", "Expenses in profit reports"]
     },
     {
       category: "finance",
       IconComponent: BarChart3,
-      title: "Real-Time Profit/Loss & Audits",
-      tag: "Analytics",
-      desc: "Instant visibility into daily sales, gross margin, operating expenses, dead inventory alerts, cash flow, and comprehensive audit trails.",
-      highlights: ["Real-time net profit calculation", "Dead-stock & aging report", "Export to Excel & PDF"]
+      title: "Profit reports and audit trail",
+      tag: "Reports",
+      desc: "Daily sales, margin, expenses, slow-moving stock and cash flow, with an audit trail of changes.",
+      highlights: ["Net profit report", "Slow stock and ageing report", "Export to Excel and PDF"]
     },
 
-    // --- BRANCHES & HR (5) ---
+    // Branches and staff
     {
       category: "operations",
       IconComponent: Store,
-      title: "Multi-Branch Outlets & Branch Switcher",
-      tag: "Multi-Store",
-      desc: "Centralized control for multi-outlet phone shops. Manage Main Branch, Mall Outlet, and Wholesale Hub with independent inventories and central dashboard.",
-      highlights: ["Real-time multi-branch metrics", "Per-branch subscription isolation", "Instant branch switching"]
+      title: "Branches",
+      tag: "Branches",
+      desc: "Each branch keeps its own stock and counter records, with a combined view for the owner.",
+      highlights: ["Branch-wise figures", "Per-branch subscription", "Branch switching"]
     },
     {
       category: "operations",
       IconComponent: ArrowLeftRight,
-      title: "Inter-Branch Stock Transfers",
-      tag: "Stock Logistics",
-      desc: "Safely transfer high-value handsets and accessories between branches. Includes dispatch confirmation, in-transit state, and destination manager acceptance.",
-      highlights: ["Two-step transfer verification", "In-transit IMEI audit trail", "Zero inventory phantom loss"]
+      title: "Inter-branch stock transfers",
+      tag: "Transfers",
+      desc: "Handsets and accessories move between branches with dispatch, in-transit and receiving records.",
+      highlights: ["Dispatch and receiving steps", "In-transit IMEI record", "Transfer history"]
     },
     {
       category: "operations",
       IconComponent: Users,
-      title: "Employee Salaries, Attendance & Advances",
-      tag: "Staff & Payroll",
-      desc: "Staff attendance roster, salary advance disbursements, automatic advance deduction on month-end, and 1-click batch payroll approval.",
-      highlights: ["Daily attendance calendar", "Automatic advance deductions", "Batch salary distribution"]
+      title: "Salaries, attendance and advances",
+      tag: "Staff",
+      desc: "Attendance, salary advances deducted at month end, and salary payments recorded per employee.",
+      highlights: ["Attendance calendar", "Advance deductions", "Batch salary payments"]
     },
     {
       category: "operations",
       IconComponent: ShieldCheck,
-      title: "Role-Based Access Control (RBAC)",
-      tag: "Security Vault",
-      desc: "Fine-grained permission policies for Admins, Branch Managers, Cashiers, and Technicians. Prevent staff from viewing costs, discounts, or modifying past sales.",
-      highlights: ["Granular module permissions", "Immutable action audit logs", "Session security & 2FA"]
+      title: "Roles and permissions",
+      tag: "Access",
+      desc: "Permissions for admins, managers, cashiers and technicians, so staff see only the modules and figures their role allows.",
+      highlights: ["Module permissions", "Action audit log", "Sessions and two-factor sign-in"]
     },
     {
       category: "operations",
       IconComponent: MessageSquare,
-      title: "Automated WhatsApp & SMS Gateway",
-      tag: "Customer Engagement",
-      desc: "Direct customer communication channel. Send automatic digital purchase receipts, repair status updates, and friendly payment reminders straight to WhatsApp.",
-      highlights: ["Instant WhatsApp thermal receipt", "Repair ticket ready alerts", "Automated payment reminder messages"]
+      title: "WhatsApp and SMS messages",
+      tag: "Messages",
+      desc: "Purchase receipts, repair updates and payment reminders sent to the customer on WhatsApp.",
+      highlights: ["WhatsApp receipts", "Repair ready messages", "Payment reminders"]
     }
   ];
 
@@ -359,68 +338,30 @@ export function LandingPage({ onGoToLogin }) {
   const faqs = [
     {
       q: "Does DigitalMarkaz360 work with any barcode scanner or POS printer?",
-      a: "Yes! DigitalMarkaz360 works with standard 80mm and 58mm thermal receipt printers (Epson, Xprinter, Rongta, Star, etc.) via USB, Bluetooth, or LAN, as well as regular A4 laser printers. It also natively supports all 1D/2D USB and wireless barcode scanners."
+      a: "DigitalMarkaz360 works with standard 80mm and 58mm thermal receipt printers over USB, Bluetooth or LAN, and with A4 printers. USB and wireless 1D/2D barcode scanners are supported at the counter."
     },
     {
       q: "Can I print receipts on standard thermal POS printers?",
-      a: "Yes! DigitalMarkaz360 supports standard 80mm and 58mm thermal receipt printers via USB, Bluetooth, or LAN, as well as full-page A4 PDF invoices. Thermal receipts include your shop name, logo, phone number, IMEI numbers, warranty terms, and QR/barcodes."
+      a: "Receipts print on 80mm and 58mm thermal printers over USB, Bluetooth or LAN, or as A4 PDF invoices. Receipts carry your shop name, logo, phone number, IMEI numbers and warranty terms."
     },
     {
       q: "Can I manage phone repairs and technician commissions?",
-      a: "Absolutely! Our Repair Service Workshop module lets you create repair tickets with fault diagnosis, record customer phone passcodes, assign specific technicians, log spare parts used from your inventory, track labor charges, and print professional claim slips with barcodes."
+      a: "The repair module records intake tickets and fault notes, assigns a technician, logs spare parts used from stock and labour charges, and prints a barcoded claim slip for the customer."
     },
     {
-      q: "How does partner equity and profit-sharing work?",
-      a: "Our Partnership Equity module guarantees that all partner equity shares always total exactly 100%. When you distribute branch profits, dividends are calculated automatically based on each partner's agreed percentage and logged into dedicated partner ledgers."
+      q: "How do partner shares and profit sharing work?",
+      a: "Each partner\u2019s share is recorded in the partner ledger. When branch profit is distributed, each dividend is calculated from the recorded shares and entered in that partner\u2019s ledger."
     },
     {
       q: "Is my shop data isolated and safe from other shops?",
-      a: "Yes. DigitalMarkaz360 is built on an enterprise multi-tenant architecture with tenant isolation. Your businesses, branches, products, customer lists, and financial records are strictly isolated at both database and application layers."
+      a: "Each company\u2019s branches, products, customers and accounts are kept separate from other companies on the platform, and access is limited by role."
     }
   ];
-
-  // Testimonials with client shop logos & avatars
-  const testimonials = [
-    {
-      stars: "★★★★★",
-      quote: "Before DigitalMarkaz360, my staff spent 3 hours every evening reconciling IMEI serials. With this software, every sale scans in seconds and the cash drawer matches to the exact rupee at shift close.",
-      author: "Haji Tariq Mahmood",
-      shop: "Al-Rehman Mobile Center • Hafeez Centre, Lahore",
-      logo: "/clients/al_rehman_mobile.png",
-      initials: "TM",
-      color: "#0ea5e9"
-    },
-    {
-      stars: "★★★★★",
-      quote: "The repair lab module alone paid for the system in one month. We track diagnostic tickets, spare parts used, and customer claim slips with barcodes. No more lost phones or customer disputes.",
-      author: "Kashif Siddiqui",
-      shop: "Metro Mobile Hub • Saddar Mobile Market, Karachi",
-      logo: "/clients/metro_mobile_hub.png",
-      initials: "KS",
-      color: "#10b981"
-    },
-    {
-      stars: "★★★★★",
-      quote: "Managing our 3 branches was a nightmare. Now with Inter-Branch Stock Transfers and central dashboard, I see all sales and inventory from my home. The partner equity module makes dividend sharing 100% fair.",
-      author: "Engr. Farhan Malik",
-      shop: "Digital Tech Outlets • Singapore Plaza, Rawalpindi",
-      logo: "/clients/digital_tech_outlets.png",
-      initials: "FM",
-      color: "#8b5cf6"
-    }
-  ];
-
-  const handleLaunchDemoRole = () => {
-    // No hard-coded demo credentials: demo access goes through the normal
-    // login screen with an account issued by the SaaS Top Admin.
-    setShowDemoModal(false);
-    onGoToLogin();
-  };
 
   return (
     <div className="landing-page-root">
       {/* =========================================================================
-          1. TOP NAVIGATION BAR (GLASSMORPHIC FLOATING NAVBAR)
+          Navigation
           ========================================================================= */}
       <header className="landing-nav">
         <div className="landing-nav-inner">
@@ -433,43 +374,35 @@ export function LandingPage({ onGoToLogin }) {
           </div>
 
           <nav className="landing-nav-links">
-            <a href="#video-tour" style={{ color: "var(--dm-accent)", fontWeight: 700 }}>🎬 Videos</a>
-            <a href="#features">Features</a>
-            <a href="#pos-demo">Live POS Demo</a>
-            <a href="#imei-workshop">IMEI & Repairs</a>
-            <a href="#modules">All Modules</a>
+            <a href="#video-tour">Videos</a>
+            <a href="#features">Comparison</a>
+            <a href="#pos-demo">Counter demo</a>
+            <a href="#imei-workshop">IMEI and repairs</a>
+            <a href="#modules">Modules</a>
             <a href="#pricing">Pricing</a>
-            <a href="#faq">FAQ</a>
+            <a href="#faq">Questions</a>
           </nav>
 
           <div className="landing-nav-right">
-            {/* One simple, modern, ANIMATED toggle switch: only theme control on the page */}
+            {/* Day/Night switch: the only theme control on the page */}
             <DayNightSwitch
               theme={theme}
-              isAuto={isAuto}
               canAnimate={canAnimate}
               onToggle={handleToggleTheme}
-              onResetToAuto={handleResetToAuto}
             />
 
             <button
               type="button"
               className="landing-btn-ghost landing-btn-login"
               onClick={onGoToLogin}
-              title="Sign in to your account"
+              title="Sign in"
             >
-              Login
+              Sign in
             </button>
 
-            <button
-              type="button"
-              className="landing-btn-primary landing-btn-demo desktop-only"
-              onClick={() => setShowDemoModal(true)}
-              title="Launch 1-Click Interactive Demo"
-            >
-              <Zap size={15} />
-              <span>Launch Demo</span>
-            </button>
+            <a href="#pos-demo" className="landing-btn-primary landing-btn-demo desktop-only">
+              <span>Try the demo</span>
+            </a>
 
             {/* Mobile menu toggle */}
             <button
@@ -478,7 +411,7 @@ export function LandingPage({ onGoToLogin }) {
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label="Toggle menu"
             >
-              {mobileMenuOpen ? "✕" : "☰"}
+              {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>
@@ -486,338 +419,118 @@ export function LandingPage({ onGoToLogin }) {
         {/* Mobile dropdown menu */}
         {mobileMenuOpen && (
           <div className="landing-mobile-dropdown">
-            <a href="#video-tour" onClick={() => setMobileMenuOpen(false)} style={{ color: "var(--dm-accent)", fontWeight: 700 }}>🎬 Videos</a>
-            <a href="#features" onClick={() => setMobileMenuOpen(false)}>Features</a>
-            <a href="#pos-demo" onClick={() => setMobileMenuOpen(false)}>Live POS Demo</a>
-            <a href="#imei-workshop" onClick={() => setMobileMenuOpen(false)}>IMEI & Repairs</a>
-            <a href="#modules" onClick={() => setMobileMenuOpen(false)}>All Modules</a>
+            <a href="#video-tour" onClick={() => setMobileMenuOpen(false)}>Videos</a>
+            <a href="#features" onClick={() => setMobileMenuOpen(false)}>Comparison</a>
+            <a href="#pos-demo" onClick={() => setMobileMenuOpen(false)}>Counter demo</a>
+            <a href="#imei-workshop" onClick={() => setMobileMenuOpen(false)}>IMEI and repairs</a>
+            <a href="#modules" onClick={() => setMobileMenuOpen(false)}>Modules</a>
             <a href="#pricing" onClick={() => setMobileMenuOpen(false)}>Pricing</a>
-            <a href="#faq" onClick={() => setMobileMenuOpen(false)}>FAQ</a>
+            <a href="#faq" onClick={() => setMobileMenuOpen(false)}>Questions</a>
             <div className="mobile-actions">
               <button type="button" className="landing-btn-ghost" onClick={onGoToLogin} style={{ width: "100%" }}>
-                Login
+                Sign in
               </button>
-              <button type="button" className="landing-btn-primary" onClick={() => { setMobileMenuOpen(false); setShowDemoModal(true); }} style={{ width: "100%" }}>
-                ⚡ Launch Demo
-              </button>
+              <a href="#pos-demo" className="landing-btn-primary" onClick={() => setMobileMenuOpen(false)} style={{ width: "100%" }}>
+                Try the demo
+              </a>
             </div>
           </div>
         )}
       </header>
 
-      {/* =========================================================================
-          2. HERO SECTION
-          ========================================================================= */}
+      {/* Hero: copy left, counter demo right */}
       <section className="landing-hero">
-        <div className="hero-glow-blob blob-teal" />
-        <div className="hero-glow-blob blob-purple" />
-
-        <div className="hero-container">
-          <div className="hero-announcement-pill">
-            <span className="pill-dot" />
-            <span>Pakistan&apos;s #1 Dedicated Mobile Shop & Multi-Branch POS SaaS</span>
-            <span className="pill-badge">v2.5 Enterprise</span>
-          </div>
-
-          <h1 className="hero-title">
-            Poora Karobar, Ek Markaz.
-            <span className="hero-gradient-text">Complete Cloud ERP, Serialized IMEI & POS System</span>
-          </h1>
-
-          <p className="hero-description">
-            Say goodbye to messy paper khatas, lost repair slips, and counter cash shortages.
-            DigitalMarkaz360 delivers serialized smartphone tracking, instant thermal POS receipts,
-            repair workshop ticketing, partner equity splits, and multi-branch synchronization in one elegant cloud platform.
-          </p>
-
-          {/* Hero CTAs: Exactly Two Buttons + Text Link below */}
-          <div className="hero-cta-group">
-            <button
-              type="button"
-              className="hero-btn-cta primary"
-              onClick={() => setShowDemoModal(true)}
-            >
-              <PlayCircle size={18} />
-              <span>Launch 1-Click Interactive Demo</span>
-            </button>
-            <a href="#video-tour" className="hero-btn-cta secondary">
-              <Play size={18} />
-              <span>Watch Video Tour</span>
-            </a>
-          </div>
-
-          {/* POS Sublink under the buttons */}
-          <div className="hero-pos-sublink-wrap">
-            <a href="#pos-demo" className="hero-pos-sublink">
-              or try the live POS terminal below ↓
-            </a>
-          </div>
-
-          {/* Quick metric trust badges with Lucide icons */}
-          <div className="hero-trust-bar">
-            <div className="trust-item">
-              <span className="trust-icon"><ShieldCheck size={20} /></span>
-              <div>
-                <strong>Tenant Isolated</strong>
-                <span>Bank-grade security</span>
-              </div>
-            </div>
-            <div className="trust-item">
-              <span className="trust-icon"><Smartphone size={20} /></span>
-              <div>
-                <strong>15-Digit IMEI</strong>
-                <span>Serialized Luhn audit</span>
-              </div>
-            </div>
-            <div className="trust-item">
-              <span className="trust-icon"><Printer size={20} /></span>
-              <div>
-                <strong>Thermal & A4 Invoices</strong>
-                <span>80mm, 58mm & PDF</span>
-              </div>
-            </div>
-            <div className="trust-item">
-              <span className="trust-icon"><PieChart size={20} /></span>
-              <div>
-                <strong>100% Equity Math</strong>
-                <span>Automated partner dividends</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Isometric Hero Showcase Mockup with Enlarged Desktop Stat Badges */}
-          <div className="hero-mockup-wrapper">
-            <div className="hero-mockup-frame">
-              <img
-                src="/landing_hero_showcase.jpg"
-                alt="DigitalMarkaz360 Interface Showcase"
-                className="hero-mockup-img"
-              />
-              <div className="hero-mockup-glow" />
-
-              {/* Floating Glassmorphic Badges */}
-              <div className="floating-badge badge-top-left">
-                <div className="badge-icon" style={{ background: "rgba(16, 185, 129, 0.15)", color: "#10b981" }}>
-                  <TrendingUp size={22} />
-                </div>
-                <div>
-                  <div className="badge-subtitle">Today&apos;s Gross Sales</div>
-                  <div className="badge-main">PKR 485,900</div>
-                  <div className="badge-trend">+18.4% vs last week • 28 Invoices</div>
-                </div>
-              </div>
-
-              <div className="floating-badge badge-bottom-right">
-                <div className="badge-icon" style={{ background: "rgba(56, 189, 248, 0.15)", color: "var(--dm-accent)" }}>
-                  <Smartphone size={22} />
-                </div>
-                <div>
-                  <div className="badge-subtitle">Handset Stock Live</div>
-                  <div className="badge-main">1,248 Verified IMEIs</div>
-                  <div className="badge-trend" style={{ color: "var(--dm-accent)" }}>100% In Stock & Verified</div>
-                </div>
-              </div>
-
-              <div className="floating-badge badge-top-right">
-                <div className="badge-icon" style={{ background: "rgba(245, 158, 11, 0.15)", color: "#f59e0b" }}>
-                  <Store size={22} />
-                </div>
-                <div>
-                  <div className="badge-subtitle">Markaz Multi-Branch</div>
-                  <div className="badge-main">3 Outlets Synced</div>
-                  <div className="badge-trend" style={{ color: "#10b981" }}>● Real-time sync active</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          3. VIDEO SHOWCASE THEATER (3 SEPARATE PRODUCT INTRO VIDEOS WITH POSTERS)
-          ========================================================================= */}
-      <section className="landing-section video-showcase-section" id="video-tour">
-        <div className="section-container">
-          <div className="section-header text-center">
-            <div className="section-eyebrow">🎬 Product Video Showcase</div>
-            <h2 className="section-title">See DigitalMarkaz360 in Action</h2>
-            <p className="section-subtitle">
-              Watch our 3 official product walkthroughs. Explore high-speed point-of-sale checkout,
-              serialized IMEI tracking, vertical smartphone mobile POS, and bank-grade security architecture.
+        <div className="hero-container hero-split">
+          <div className="hero-copy" style={{ textAlign: "left" }}>
+            <h1 className="hero-title">Poora Karobar, Ek Markaz</h1>
+            <p className="hero-description">
+              Sales, IMEI stock, repairs, khata and partner accounts for mobile
+              shops, recorded at the counter in one system.
             </p>
-          </div>
-
-          {/* Video Selection Tabs */}
-          <div className="video-tabs-wrapper">
-            {showcaseVideos.map((vid) => {
-              const isActive = vid.id === activeVideo.id;
-              const VideoIcon = vid.IconComponent;
-              return (
-                <button
-                  key={vid.id}
-                  type="button"
-                  className={`video-tab-btn ${isActive ? "active" : ""}`}
-                  onClick={() => setActiveVideoId(vid.id)}
-                >
-                  <VideoIcon size={18} />
-                  <span>{vid.title}</span>
-                  <span className="video-tab-badge">{vid.duration}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Theater Screen Frame */}
-          <div className="video-theater-wrapper">
-            <div className={`video-player-container ${activeVideo.aspectRatio === "9:16" ? "portrait" : "landscape"}`}>
-              <video
-                key={activeVideo.id}
-                src={activeVideo.src}
-                poster={activeVideo.poster}
-                controls
-                playsInline
-                autoPlay
-                loop
-                title={activeVideo.title}
-              >
-                Your browser does not support HTML5 video preview.
-              </video>
+            <div className="hero-cta-group" style={{ justifyContent: "flex-start" }}>
+              <a href="#pos-demo" className="hero-btn-cta primary">
+                <span>Try the counter demo</span>
+              </a>
+              <button type="button" className="hero-btn-cta secondary" onClick={onGoToLogin}>
+                <span>Sign in</span>
+              </button>
             </div>
+            <ul className="hero-facts">
+              <li>15-digit IMEI tracking for handsets</li>
+              <li>Thermal and A4 receipts</li>
+              <li>Branch-wise stock, khata and cash register</li>
+            </ul>
+          </div>
 
-            {/* Video Meta Info Bar */}
-            <div className="video-meta-bar">
-              <div className="video-meta-details">
-                <div className="video-meta-title-row">
-                  <h3 className="video-meta-title">{activeVideo.title}</h3>
-                  <span className="video-tab-badge" style={{ background: "rgba(56, 189, 248, 0.15)", color: activeVideo.tagColor, border: `1px solid ${activeVideo.tagColor}` }}>
-                    {activeVideo.badge} • {activeVideo.duration}
+          <div className="pos-counter-card hero-counter" aria-label="Sales counter demo preview">
+            <div className="pos-counter-header">
+              <div>
+                <h2 className="hero-counter-title">Sales counter</h2>
+                <div className="hero-counter-meta">Demo shop · Main branch</div>
+              </div>
+              <span className="demo-data-note">Demo data</span>
+            </div>
+            <div className="hero-counter-rows">
+              {cartItems.map((item, idx) => (
+                <div key={idx} className="hero-counter-row">
+                  <div>
+                    <strong>{item.name}</strong>
+                    {item.imei ? <div className="cart-row-imei">IMEI: <code>{item.imei}</code></div> : null}
+                  </div>
+                  <span className="hero-counter-amount">
+                    PKR {(item.price * (item.qty || 1)).toLocaleString()}
                   </span>
                 </div>
-                <p className="video-meta-desc">{activeVideo.description}</p>
-                <div className="video-meta-pills">
-                  {activeVideo.highlights.map((h, idx) => (
-                    <span key={idx} className="video-feature-pill">✓ {h}</span>
-                  ))}
-                </div>
+              ))}
+            </div>
+            <div className="pos-totals-box">
+              <div className="totals-row">
+                <span>Subtotal</span>
+                <span>PKR {posSubtotal.toLocaleString()}</span>
               </div>
-              <div>
-                <a
-                  href={activeVideo.src}
-                  download
-                  className="video-download-btn"
-                  title="Download Video File"
-                >
-                  <span>⬇</span>
-                  <span>Download Video ({activeVideo.aspectRatio})</span>
-                </a>
+              <div className="totals-row">
+                <span>Discount</span>
+                <span>- PKR {posDiscount.toLocaleString()}</span>
+              </div>
+              <div className="totals-row grand-total">
+                <strong>Total payable</strong>
+                <strong>PKR {posTotal.toLocaleString()}</strong>
               </div>
             </div>
-          </div>
-
-          {/* 3-Video Gallery Grid with Designed Posters */}
-          <div className="video-card-grid">
-            {showcaseVideos.map((vid) => {
-              const isSelected = vid.id === activeVideo.id;
-              const CardIcon = vid.IconComponent;
-              return (
-                <div
-                  key={vid.id}
-                  className={`video-grid-card ${isSelected ? "active-card" : ""}`}
-                  onClick={() => {
-                    setActiveVideoId(vid.id);
-                    const el = document.getElementById("video-tour");
-                    if (el) el.scrollIntoView({ behavior: "smooth" });
-                  }}
-                >
-                  <div className={`video-card-preview-thumb ${vid.aspectRatio === "9:16" ? "portrait-thumb" : ""}`}>
-                    <img src={vid.poster} alt={vid.title} className="video-thumb-img" />
-                    <div className="video-card-play-icon">▶</div>
-                    <span
-                      style={{
-                        position: "absolute",
-                        top: "10px",
-                        right: "10px",
-                        fontSize: "0.72rem",
-                        padding: "2px 8px",
-                        borderRadius: "9999px",
-                        background: "rgba(0,0,0,0.8)",
-                        color: "#f8fafc",
-                        fontWeight: 700,
-                        border: "1px solid rgba(255,255,255,0.2)",
-                        zIndex: 3
-                      }}
-                    >
-                      {vid.duration}
-                    </span>
-                    <span
-                      style={{
-                        position: "absolute",
-                        bottom: "10px",
-                        left: "10px",
-                        fontSize: "0.68rem",
-                        padding: "2px 8px",
-                        borderRadius: "6px",
-                        background: vid.tagColor,
-                        color: "#020617",
-                        fontWeight: 800,
-                        zIndex: 3
-                      }}
-                    >
-                      {vid.badge.split("•")[0].trim()}
-                    </span>
-                  </div>
-
-                  <div>
-                    <h4 className="video-card-title">{vid.title}</h4>
-                    <p className="video-card-desc">{vid.subtitle}</p>
-                  </div>
-
-                  <div className="video-card-footer">
-                    <span style={{ color: "var(--dm-accent)", fontWeight: 700 }}>
-                      {isSelected ? "● Currently Playing" : "▶ Click to Watch"}
-                    </span>
-                    <span style={{ color: "var(--dm-text-muted)" }}>{vid.aspectRatio} Aspect</span>
-                  </div>
-                </div>
-              );
-            })}
+            <a href="#pos-demo" className="hero-counter-link">Open the full counter demo</a>
           </div>
         </div>
       </section>
 
       {/* =========================================================================
-          4. INTERACTIVE LIVE POS SIMULATOR (TRY BEFORE YOU BUY)
+          Counter demo
           ========================================================================= */}
       <section className="landing-section pos-demo-section" id="pos-demo">
         <div className="section-container">
           <div className="section-header text-center">
-            <div className="section-eyebrow">Interactive Live Simulator</div>
-            <h2 className="section-title">Try The Real POS Counter Right Now</h2>
+            <h2 className="section-title">Try the counter</h2>
             <p className="section-subtitle">
-              Click handsets or accessories to populate the live cart, adjust discounts, and test real-time thermal receipt generation.
+              Demo data. Add handsets or accessories to the bill and see the receipt update.
             </p>
           </div>
 
           <div className="pos-simulator-container">
-            {/* Left Panel: POS Counter Interface */}
+            {/* Counter */}
             <div className="pos-counter-card">
               <div className="pos-counter-header">
                 <div>
-                  <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800, color: "var(--dm-text-heading)" }}>
-                    Express Sales Terminal #01
+                  <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 600, color: "var(--dm-text-heading)" }}>
+                    Sales counter
                   </h3>
                   <div style={{ fontSize: "0.78rem", color: "var(--dm-text-muted)" }}>
-                    Branch: Main Hafeez Centre • Operator: Ali Raza
+                    Demo shop · Main branch · Cashier: Ali Raza
                   </div>
                 </div>
-                <div className="live-pulse-badge">
-                  <span className="pill-dot" style={{ width: 6, height: 6 }} />
-                  <span>SIMULATOR LIVE</span>
-                </div>
+                <span className="demo-data-note">Demo data</span>
               </div>
 
               {/* Quick-add Product Catalog (Handsets & Accessories) */}
-              <label className="pos-input-label">Click Item to Add to Bill</label>
+              <label className="pos-input-label">Add an item to the bill</label>
               <div className="pos-catalog-grid">
                 {sampleProducts.map((p) => {
                   const isAdded = cartItems.some((ci) => (p.type === "handset" ? ci.imei === p.imei : ci.id === p.id));
@@ -827,12 +540,12 @@ export function LandingPage({ onGoToLogin }) {
                       className={`pos-product-tile ${isAdded ? "added" : ""}`}
                       onClick={() => handleAddSampleItem(p)}
                     >
-                      <span className="tile-icon">{p.icon}</span>
+                      <span className="tile-icon"><p.IconComponent size={18} /></span>
                       <div className="tile-info">
                         <strong>{p.name}</strong>
                         <span>PKR {p.price.toLocaleString()}</span>
                       </div>
-                      <div className="tile-add-btn">{isAdded ? "✓ Added" : "+ Add"}</div>
+                      <div className="tile-add-btn">{isAdded ? "Added" : "Add"}</div>
                     </div>
                   );
                 })}
@@ -841,7 +554,7 @@ export function LandingPage({ onGoToLogin }) {
               {/* Cart Items List */}
               <div className="pos-cart-section">
                 <div className="pos-cart-header">
-                  <span>Current Cart ({cartItems.length} items)</span>
+                  <span>Bill ({cartItems.length} items)</span>
                   {cartItems.length > 0 && (
                     <button
                       type="button"
@@ -851,15 +564,15 @@ export function LandingPage({ onGoToLogin }) {
                         setPosReceiptPrinted(false);
                       }}
                     >
-                      Clear All
+                      Clear all
                     </button>
                   )}
                 </div>
 
                 {cartItems.length === 0 ? (
                   <div className="pos-empty-cart">
-                    <span>🛒</span>
-                    <p>Your cart is empty. Click any item above to start testing.</p>
+                    <ShoppingCart size={20} />
+                    <p>The bill is empty. Add an item above.</p>
                   </div>
                 ) : (
                   <div className="pos-cart-list">
@@ -869,10 +582,10 @@ export function LandingPage({ onGoToLogin }) {
                           <strong>{item.name}</strong>
                           {item.imei ? (
                             <div className="cart-row-imei">
-                              IMEI: <code>{item.imei}</code> (PTA Validated)
+                              IMEI: <code>{item.imei}</code>
                             </div>
                           ) : (
-                            <div className="cart-row-type">Standard Non-serialized Item (Qty: {item.qty})</div>
+                            <div className="cart-row-type">Accessory · Qty {item.qty}</div>
                           )}
                         </div>
                         <div className="cart-row-right">
@@ -885,7 +598,7 @@ export function LandingPage({ onGoToLogin }) {
                             onClick={() => handleRemoveCartItem(idx)}
                             title="Remove item"
                           >
-                            ✕
+                            <X size={14} />
                           </button>
                         </div>
                       </div>
@@ -898,7 +611,7 @@ export function LandingPage({ onGoToLogin }) {
               <div className="pos-checkout-footer">
                 <div className="pos-footer-grid">
                   <div>
-                    <label className="pos-input-label">Customer Name</label>
+                    <label className="pos-input-label">Customer name</label>
                     <input
                       type="text"
                       className="pos-input-field"
@@ -907,16 +620,16 @@ export function LandingPage({ onGoToLogin }) {
                     />
                   </div>
                   <div>
-                    <label className="pos-input-label">Payment Mode</label>
+                    <label className="pos-input-label">Payment mode</label>
                     <select
                       className="pos-input-field"
                       value={posPaymentMethod}
                       onChange={(e) => setPosPaymentMethod(e.target.value)}
                     >
-                      <option value="cash">💵 Cash Counter</option>
-                      <option value="easypaisa">📱 EasyPaisa Mobile</option>
-                      <option value="jazzcash">💳 JazzCash Wallet</option>
-                      <option value="bank">🏛️ Bank Direct Transfer</option>
+                      <option value="cash">Cash</option>
+                      <option value="easypaisa">EasyPaisa</option>
+                      <option value="jazzcash">JazzCash</option>
+                      <option value="bank">Bank transfer</option>
                     </select>
                   </div>
                 </div>
@@ -928,10 +641,10 @@ export function LandingPage({ onGoToLogin }) {
                   </div>
                   <div className="totals-row">
                     <span>Discount</span>
-                    <span style={{ color: "#10b981" }}>- PKR {posDiscount.toLocaleString()}</span>
+                    <span >- PKR {posDiscount.toLocaleString()}</span>
                   </div>
                   <div className="totals-row grand-total">
-                    <strong>Total Amount Payable</strong>
+                    <strong>Total payable</strong>
                     <strong>PKR {posTotal.toLocaleString()}</strong>
                   </div>
                 </div>
@@ -943,23 +656,22 @@ export function LandingPage({ onGoToLogin }) {
                   onClick={() => setPosReceiptPrinted(true)}
                 >
                   <Printer size={18} />
-                  <span>Confirm & Print Thermal Receipt</span>
+                  <span>Confirm and print receipt</span>
                 </button>
               </div>
             </div>
 
-            {/* Right Panel: Thermal Receipt Live Simulation (Always White Paper) */}
+            {/* Receipt (demo data, light paper in both themes) */}
             <div className="pos-receipt-card">
               <div className="receipt-paper-top" />
               <div className="receipt-paper">
                 <div className="receipt-header">
                   <img src="/logo.png" alt="Logo" className="receipt-logo" />
-                  <h4 style={{ margin: "4px 0", fontSize: "1.1rem", fontWeight: 800 }}>DEMO MOBILE ZONE</h4>
-                  <div style={{ fontSize: "0.78rem", opacity: 0.85 }}>Shop #14, Hafeez Centre, Main Boulevard, Lahore</div>
-                  <div style={{ fontSize: "0.78rem", opacity: 0.85 }}>Phone: +92 300 1234567 • NTN: 8945612-4</div>
+                  <h4 style={{ margin: "4px 0", fontSize: "1.1rem", fontWeight: 600 }}>Demo Mobile Zone</h4>
+                  <div style={{ fontSize: "0.78rem", opacity: 0.85 }}>Demo receipt · sample shop details</div>
                   <div className="receipt-divider" />
                   <div className="receipt-meta">
-                    <div><strong>Invoice:</strong> INV-2026-0894</div>
+                    <div><strong>Invoice:</strong> Demo INV-0894</div>
                     <div><strong>Date:</strong> 21-Oct-2026 15:30</div>
                     <div><strong>Cashier:</strong> Ali Raza (C-01)</div>
                     <div><strong>Customer:</strong> {posCustomerName || "Muhammad Bilal (Walk-in)"}</div>
@@ -995,7 +707,7 @@ export function LandingPage({ onGoToLogin }) {
                     </div>
                     <div className="summary-line">
                       <span>Discount:</span>
-                      <span style={{ color: "#10b981" }}>- PKR {posDiscount.toLocaleString()}</span>
+                      <span >- PKR {posDiscount.toLocaleString()}</span>
                     </div>
                     <div className="summary-line total">
                       <strong>Total Net:</strong>
@@ -1011,24 +723,24 @@ export function LandingPage({ onGoToLogin }) {
 
                   <div className="receipt-barcode-box">
                     <div className="barcode-bars" />
-                    <div className="barcode-number">*INV-2026-0894*</div>
+                    <div className="barcode-number">Demo INV-0894</div>
                   </div>
 
                   <div className="receipt-footer-text">
-                    *** THANK YOU FOR YOUR BUSINESS ***<br />
-                    Handsets sold with official warranty.<br />
-                    Powered by DigitalMarkaz360 Cloud POS
+                    Thank you for your purchase<br />
+                    Warranty terms as printed above<br />
+                    DigitalMarkaz360
                   </div>
                 </div>
 
                 {posReceiptPrinted && (
                   <div className="receipt-printed-overlay">
-                    <div className="success-check">✓</div>
-                    <h4 style={{ margin: "8px 0 4px", fontSize: "1.2rem", fontWeight: 800 }}>
-                      Receipt Printed!
+                    <div className="success-check"><Check size={18} /></div>
+                    <h4 style={{ margin: "8px 0 4px", fontSize: "1.2rem", fontWeight: 600 }}>
+                      Receipt ready
                     </h4>
                     <p style={{ margin: 0, fontSize: "0.85rem", opacity: 0.9 }}>
-                      ESC/POS 80mm command transmitted successfully to thermal print spooler.
+                      Demo receipt shown for the bill above.
                     </p>
                     <button
                       type="button"
@@ -1036,7 +748,7 @@ export function LandingPage({ onGoToLogin }) {
                       style={{ marginTop: "1rem", background: "rgba(0,0,0,0.25)", color: "#fff", border: "1px solid #fff" }}
                       onClick={() => setPosReceiptPrinted(false)}
                     >
-                      Dismiss Overlay
+                      Close
                     </button>
                   </div>
                 )}
@@ -1048,27 +760,174 @@ export function LandingPage({ onGoToLogin }) {
       </section>
 
       {/* =========================================================================
-          5. DEDICATED MOBILE ARCHITECTURE & IMEI WORKSHOP
+          Videos
+          ========================================================================= */}
+      <section className="landing-section video-showcase-section" id="video-tour">
+        <div className="section-container">
+          <div className="section-header text-center">
+            <h2 className="section-title">Watch the walkthroughs</h2>
+            <p className="section-subtitle">
+              Short recordings of the counter, IMEI tracking, phone use and admin screens.
+            </p>
+          </div>
+
+          {/* Video Selection Tabs */}
+          <div className="video-tabs-wrapper">
+            {showcaseVideos.map((vid) => {
+              const isActive = vid.id === activeVideo.id;
+              const VideoIcon = vid.IconComponent;
+              return (
+                <button
+                  key={vid.id}
+                  type="button"
+                  className={`video-tab-btn ${isActive ? "active" : ""}`}
+                  onClick={() => setActiveVideoId(vid.id)}
+                >
+                  <VideoIcon size={18} />
+                  <span>{vid.title}</span>
+                  <span className="video-tab-badge">{vid.duration}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Theater Screen Frame */}
+          <div className="video-theater-wrapper">
+            <div className={`video-player-container ${activeVideo.aspectRatio === "9:16" ? "portrait" : "landscape"}`}>
+              <video
+                key={activeVideo.id}
+                src={activeVideo.src}
+                poster={activeVideo.poster}
+                controls
+                playsInline
+                title={activeVideo.title}
+              >
+                Your browser does not support HTML5 video preview.
+              </video>
+            </div>
+
+            {/* Video Meta Info Bar */}
+            <div className="video-meta-bar">
+              <div className="video-meta-details">
+                <div className="video-meta-title-row">
+                  <h3 className="video-meta-title">{activeVideo.title}</h3>
+                  <span className="video-tab-badge">
+                    {activeVideo.aspectRatio} · {activeVideo.duration}
+                  </span>
+                </div>
+                <p className="video-meta-desc">{activeVideo.description}</p>
+                <div className="video-meta-pills">
+                  {activeVideo.highlights.map((h, idx) => (
+                    <span key={idx} className="video-feature-pill">{h}</span>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <a
+                  href={activeVideo.src}
+                  download
+                  className="video-download-btn"
+                  title="Download Video File"
+                >
+                  <Download size={16} />
+                  <span>Download video</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* 3-Video Gallery Grid with Designed Posters */}
+          <div className="video-card-grid">
+            {showcaseVideos.map((vid) => {
+              const isSelected = vid.id === activeVideo.id;
+              const CardIcon = vid.IconComponent;
+              return (
+                <div
+                  key={vid.id}
+                  className={`video-grid-card ${isSelected ? "active-card" : ""}`}
+                  onClick={() => {
+                    setActiveVideoId(vid.id);
+                    const el = document.getElementById("video-tour");
+                    if (el) el.scrollIntoView({ behavior: "smooth" });
+                  }}
+                >
+                  <div className={`video-card-preview-thumb ${vid.aspectRatio === "9:16" ? "portrait-thumb" : ""}`}>
+                    <img src={vid.poster} alt={vid.title} className="video-thumb-img" />
+                    <div className="video-card-play-icon"><Play size={18} /></div>
+                    <span
+                      style={{
+                        position: "absolute",
+                        top: "10px",
+                        right: "10px",
+                        fontSize: "0.72rem",
+                        padding: "2px 8px",
+                        borderRadius: "9999px",
+                        background: "rgba(0,0,0,0.8)",
+                        color: "#f8fafc",
+                        fontWeight: 600,
+                        border: "1px solid rgba(255,255,255,0.2)",
+                        zIndex: 3
+                      }}
+                    >
+                      {vid.duration}
+                    </span>
+                    <span
+                      style={{
+                        position: "absolute",
+                        bottom: "10px",
+                        left: "10px",
+                        fontSize: "0.68rem",
+                        padding: "2px 8px",
+                        borderRadius: "6px",
+                        background: "rgba(0,0,0,0.8)",
+                        color: "#f8fafc",
+                        fontWeight: 600,
+                        zIndex: 3
+                      }}
+                    >
+                      {vid.aspectRatio}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h4 className="video-card-title">{vid.title}</h4>
+                    <p className="video-card-desc">{vid.subtitle}</p>
+                  </div>
+
+                  <div className="video-card-footer">
+                    <span>
+                      {isSelected ? "Now playing" : "Watch"}
+                    </span>
+                    <span style={{ color: "var(--dm-text-muted)" }}>{vid.duration}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          IMEI and repairs
           ========================================================================= */}
       <section className="landing-section imei-workshop-section" id="imei-workshop">
         <div className="section-container">
           <div className="grid-2col">
             <div className="showcase-content">
-              <div className="section-eyebrow">Dedicated Mobile Architecture</div>
-              <h2 className="section-title">Built Specifically for Phone Shops, Not Grocery Stores.</h2>
+              <h2 className="section-title">Built for phone shops</h2>
               <p className="section-subtitle">
-                Generic POS systems treat phones like cans of soda. DigitalMarkaz360 is custom-engineered
-                for the actual realities of mobile retail, serialized inventory, and repair labs.
+                Handsets are tracked one by one by IMEI, accessories by quantity,
+                and repairs by ticket, the way a mobile shop actually works.
               </p>
 
               <div className="pillars-list">
                 <div className="pillar-item">
                   <div className="pillar-icon"><Smartphone size={24} /></div>
                   <div>
-                    <h4>Dual-Item Inventory Engine</h4>
+                    <h4>Handsets and accessories</h4>
                     <p>
-                      Track serialized smartphones with unique 15-digit IMEIs, purchase cost, color, and warranty,
-                      alongside non-serialized accessories (chargers, cases, cables) tracked by barcode and reorder thresholds.
+                      Smartphones tracked by 15-digit IMEI with purchase cost, colour and warranty,
+                      alongside accessories tracked by barcode and minimum stock level.
                     </p>
                   </div>
                 </div>
@@ -1076,10 +935,10 @@ export function LandingPage({ onGoToLogin }) {
                 <div className="pillar-item">
                   <div className="pillar-icon"><Wrench size={24} /></div>
                   <div>
-                    <h4>Repair Lab & Technician Desk</h4>
+                    <h4>Repair workshop</h4>
                     <p>
-                      Complete device intake workflow. Record customer passcodes, diagnostic checks, assign technicians,
-                      deduct spare parts (screens, batteries), charge labor, and print claim tickets with barcodes.
+                      Device intake, fault notes, technician assignment, spare parts deducted from stock,
+                      labour charges and barcoded claim tickets.
                     </p>
                   </div>
                 </div>
@@ -1087,10 +946,10 @@ export function LandingPage({ onGoToLogin }) {
                 <div className="pillar-item">
                   <div className="pillar-icon"><Wallet size={24} /></div>
                   <div>
-                    <h4>Cash Drawer & Shift Reconciliation</h4>
+                    <h4>Cash drawer and shift closing</h4>
                     <p>
-                      Stop counter cash leakage. Enforce opening balances, track mid-shift cash drops, and require
-                      physical cash denomination counts before closing any cashier shift.
+                      Opening balances, mid-shift cash drops and a denomination count
+                      before a cashier shift is closed.
                     </p>
                   </div>
                 </div>
@@ -1098,10 +957,10 @@ export function LandingPage({ onGoToLogin }) {
                 <div className="pillar-item">
                   <div className="pillar-icon"><ArrowLeftRight size={24} /></div>
                   <div>
-                    <h4>Inter-Branch Stock Transfers</h4>
+                    <h4>Inter-branch stock transfers</h4>
                     <p>
-                      Need to move 10 iPhone 15s from your Wholesale Hub to Mall Branch? Dispatch with transit tracking
-                      and require the receiving manager&apos;s physical acceptance before stock moves.
+                      Stock dispatched from one branch stays in transit until the receiving
+                      branch accepts it, so handsets are accounted for at each step.
                     </p>
                   </div>
                 </div>
@@ -1112,16 +971,9 @@ export function LandingPage({ onGoToLogin }) {
               <div className="media-card-frame">
                 <img
                   src="/landing_repair_imei.jpg"
-                  alt="Repair Workshop and IMEI Verification Showcase"
+                  alt="Repair workshop and IMEI checking"
                   className="showcase-img"
                 />
-                <div className="media-overlay-badge">
-                  <span><Zap size={22} /></span>
-                  <div>
-                    <strong>End-to-End Smartphone Lifecycle</strong>
-                    <small>Intake → Sales → Warranty → Repair</small>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
@@ -1129,15 +981,14 @@ export function LandingPage({ onGoToLogin }) {
       </section>
 
       {/* =========================================================================
-          6. COMPLETE ENTERPRISE MODULE CATALOG (EXACTLY 18 MODULES)
+          Modules
           ========================================================================= */}
       <section className="landing-section modules-section" id="modules">
         <div className="section-container">
           <div className="section-header text-center">
-            <div className="section-eyebrow">Enterprise Capabilities</div>
-            <h2 className="section-title">Everything Your Mobile Business Needs Under One Roof</h2>
+            <h2 className="section-title">Modules</h2>
             <p className="section-subtitle">
-              Explore 18 integrated enterprise modules designed to automate every department of your mobile enterprise.
+              Eighteen modules covering the counter, stock, khata, branches and staff.
             </p>
 
             {/* Filter Tabs */}
@@ -1169,7 +1020,7 @@ export function LandingPage({ onGoToLogin }) {
                   <div className="module-highlights">
                     {mod.highlights.map((h, hIdx) => (
                       <div key={hIdx} className="highlight-pill">
-                        <span>✓</span>
+                        <Check size={14} />
                         <span>{h}</span>
                       </div>
                     ))}
@@ -1182,15 +1033,14 @@ export function LandingPage({ onGoToLogin }) {
       </section>
 
       {/* =========================================================================
-          7. COMPARISON MATRIX: DIGITALMARKAZ360 VS SPREADSHEETS & LEGACY POS
+          Comparison
           ========================================================================= */}
       <section className="landing-section comparison-section" id="features">
         <div className="section-container">
           <div className="section-header text-center">
-            <div className="section-eyebrow">The Competitive Advantage</div>
-            <h2 className="section-title">Why Mobile Retailers Choose DigitalMarkaz360</h2>
+            <h2 className="section-title">Compared with generic POS and registers</h2>
             <p className="section-subtitle">
-              See why leading mobile shop owners across Pakistan are replacing error-prone spreadsheets and generic software.
+              Where a phone-shop system differs from generic retail software and paper records.
             </p>
           </div>
 
@@ -1198,66 +1048,66 @@ export function LandingPage({ onGoToLogin }) {
             <table className="comparison-table">
               <thead>
                 <tr>
-                  <th>Feature / Capability</th>
+                  <th>Capability</th>
                   <th className="highlight-col">DigitalMarkaz360</th>
                   <th>Generic Retail POS</th>
-                  <th>Excel & Paper Registers</th>
+                  <th>Excel and paper registers</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td>
-                    <strong>15-Digit Serial IMEI Tracking</strong>
-                    <span>Validates Luhn formula & stops duplicate handset entries</span>
+                    <strong>15-digit IMEI tracking</strong>
+                    <span>Luhn check and duplicate handset entries blocked</span>
                   </td>
-                  <td className="highlight-col"><span className="check-badge">✅ Native & Instant</span></td>
-                  <td><span className="cross-badge">❌ Manual text notes</span></td>
-                  <td><span className="cross-badge">❌ Severe mix-ups</span></td>
+                  <td className="highlight-col"><span className="check-badge">Built in</span></td>
+                  <td><span className="cross-badge">Manual text notes</span></td>
+                  <td><span className="cross-badge">Easy to mix up</span></td>
                 </tr>
                 <tr>
                   <td>
-                    <strong>Phone Repair Workshop Desk</strong>
-                    <span>Technician tracking, diagnosis, spare parts, customer slip</span>
+                    <strong>Repair workshop</strong>
+                    <span>Technician, fault notes, spare parts, claim slip</span>
                   </td>
-                  <td className="highlight-col"><span className="check-badge">✅ Complete Workflow</span></td>
-                  <td><span className="cross-badge">❌ Not available</span></td>
-                  <td><span className="cross-badge">❌ Lost claim paper</span></td>
+                  <td className="highlight-col"><span className="check-badge">Built in</span></td>
+                  <td><span className="cross-badge">Not available</span></td>
+                  <td><span className="cross-badge">Paper claim slips</span></td>
                 </tr>
                 <tr>
                   <td>
-                    <strong>Counter Cash Drawer Reconciliation</strong>
-                    <span>Shift audits, denomination counting, blind checkout</span>
+                    <strong>Cash drawer and shift closing</strong>
+                    <span>Denomination count and closing check</span>
                   </td>
-                  <td className="highlight-col"><span className="check-badge">✅ Strict Shift Audit</span></td>
-                  <td><span className="warn-badge">⚠️ Basic totals only</span></td>
-                  <td><span className="cross-badge">❌ Frequent shortages</span></td>
+                  <td className="highlight-col"><span className="check-badge">Built in</span></td>
+                  <td><span className="warn-badge">Totals only</span></td>
+                  <td><span className="cross-badge">Shortages found late</span></td>
                 </tr>
                 <tr>
                   <td>
-                    <strong>Inter-Branch Stock Transit Audit</strong>
-                    <span>Dispatch status, in-transit state, manager receipt accept</span>
+                    <strong>Inter-branch transfers</strong>
+                    <span>Dispatch, in-transit and receiving steps</span>
                   </td>
-                  <td className="highlight-col"><span className="check-badge">✅ Dual-Verify Gates</span></td>
-                  <td><span className="cross-badge">❌ Single store only</span></td>
-                  <td><span className="cross-badge">❌ Zero accountability</span></td>
+                  <td className="highlight-col"><span className="check-badge">Built in</span></td>
+                  <td><span className="cross-badge">Single store</span></td>
+                  <td><span className="cross-badge">No transfer record</span></td>
                 </tr>
                 <tr>
                   <td>
-                    <strong>Customer Khata & WhatsApp Slips</strong>
-                    <span>Digital ledger, credit limits, direct WhatsApp statements</span>
+                    <strong>Customer khata and WhatsApp slips</strong>
+                    <span>Ledger, credit limits, WhatsApp statements</span>
                   </td>
-                  <td className="highlight-col"><span className="check-badge">✅ Built-in Ledger</span></td>
-                  <td><span className="warn-badge">⚠️ Costly 3rd party SMS</span></td>
-                  <td><span className="cross-badge">❌ Uncollected debt</span></td>
+                  <td className="highlight-col"><span className="check-badge">Built in</span></td>
+                  <td><span className="warn-badge">Separate SMS service</span></td>
+                  <td><span className="cross-badge">Balances hard to follow</span></td>
                 </tr>
                 <tr>
                   <td>
-                    <strong>Automated Partner Equity & Dividends</strong>
-                    <span>Strict 100% equity validation & automated profit disbursement</span>
+                    <strong>Partner shares and dividends</strong>
+                    <span>Dividends calculated from recorded shares</span>
                   </td>
-                  <td className="highlight-col"><span className="check-badge">✅ Automated Splits</span></td>
-                  <td><span className="cross-badge">❌ Not supported</span></td>
-                  <td><span className="cross-badge">❌ Partner disputes</span></td>
+                  <td className="highlight-col"><span className="check-badge">Built in</span></td>
+                  <td><span className="cross-badge">Not supported</span></td>
+                  <td><span className="cross-badge">Worked out by hand</span></td>
                 </tr>
               </tbody>
             </table>
@@ -1265,136 +1115,21 @@ export function LandingPage({ onGoToLogin }) {
         </div>
       </section>
 
-      {/* =========================================================================
-          8. TRANSPARENT PRICING PACKAGES (CENTRED HEADER & CENTRED TOGGLE)
-          ========================================================================= */}
+      {/* Pricing: confirmed on request, no published tiers */}
       <section className="landing-section pricing-section" id="pricing">
         <div className="section-container">
-          <div className="section-header text-center">
-            <div className="section-eyebrow">Clear & Simple Pricing</div>
-            <h2 className="section-title">Transparent Packages for Every Stage of Growth</h2>
+          <div className="pricing-contact">
+            <h2 className="section-title">Pricing</h2>
             <p className="section-subtitle">
-              No hidden fees, no complicated contracts. Choose the plan that fits your outlets.
+              Pricing depends on your branches and the modules you use.
+              Contact us for a quote for your shop.
             </p>
-
-            {/* Monthly / Annual Switcher Centred Under Subtext */}
-            <div className="pricing-toggle-wrap">
-              <button
-                type="button"
-                className={`pricing-toggle-btn ${billingCycle === "monthly" ? "active" : ""}`}
-                onClick={() => setBillingCycle("monthly")}
-              >
-                Monthly Billing
-              </button>
-              <button
-                type="button"
-                className={`pricing-toggle-btn ${billingCycle === "annual" ? "active" : ""}`}
-                onClick={() => setBillingCycle("annual")}
-              >
-                Annual Billing <span className="discount-tag">Save 20%</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="pricing-cards-grid">
-            {/* Starter Plan */}
-            <div className="pricing-card">
-              <div className="pricing-card-header">
-                <span className="tier-badge">Single Store</span>
-                <h3 className="tier-name">Starter Outlet</h3>
-                <p className="tier-desc">Ideal for single mobile shops starting digital operations.</p>
-                <div className="tier-price">
-                  <span className="price-currency">PKR</span>
-                  <span className="price-amount">{billingCycle === "annual" ? "1,200" : "1,500"}</span>
-                  <span className="price-period">/ month</span>
-                </div>
-              </div>
-
-              <div className="pricing-features-list">
-                <div className="p-feat"><span>✓</span> 1 Branch Outlet License</div>
-                <div className="p-feat"><span>✓</span> Serialized Handset & IMEI Tracking</div>
-                <div className="p-feat"><span>✓</span> Non-serialized Accessories Catalog</div>
-                <div className="p-feat"><span>✓</span> POS Counter & Thermal Receipt Printing</div>
-                <div className="p-feat"><span>✓</span> Cash Register Daily Reconciliation</div>
-                <div className="p-feat"><span>✓</span> Customer & Vendor Khata Ledgers</div>
-                <div className="p-feat"><span>✓</span> Standard Sales & P&L Reports</div>
-                <div className="p-feat muted"><span>✕</span> Repair Workshop Desk</div>
-                <div className="p-feat muted"><span>✕</span> Inter-Branch Stock Transfers</div>
-              </div>
-
-              <button
-                type="button"
-                className="pricing-btn secondary"
-                onClick={() => setShowDemoModal(true)}
-              >
-                Get Started with Starter
-              </button>
-            </div>
-
-            {/* Professional Plan (Featured - Reads clearly in both themes) */}
-            <div className="pricing-card featured">
-              <div className="popular-badge">⭐ Most Popular for Retailers</div>
-              <div className="pricing-card-header">
-                <span className="tier-badge popular">Multi-Branch Growth</span>
-                <h3 className="tier-name">Professional Outlet</h3>
-                <p className="tier-desc">For high-volume retail stores with repair counters & multiple shops.</p>
-                <div className="tier-price">
-                  <span className="price-currency">PKR</span>
-                  <span className="price-amount">{billingCycle === "annual" ? "2,800" : "3,500"}</span>
-                  <span className="price-period">/ month</span>
-                </div>
-              </div>
-
-              <div className="pricing-features-list">
-                <div className="p-feat"><span>✓</span> Up to 3 Branch Outlets Included</div>
-                <div className="p-feat"><span>✓</span> Unlimited Serialized Handset IMEIs</div>
-                <div className="p-feat"><span>✓</span> Complete Repair Lab & Claim Slips</div>
-                <div className="p-feat"><span>✓</span> Inter-Branch Stock Transfers with Audit</div>
-                <div className="p-feat"><span>✓</span> Partner Equity & Branch Profit Sharing</div>
-                <div className="p-feat"><span>✓</span> Staff Attendance, Advances & Salaries</div>
-                <div className="p-feat"><span>✓</span> WhatsApp Payment Reminders</div>
-                <div className="p-feat"><span>✓</span> Role Permissions (Manager, Cashier, Tech)</div>
-                <div className="p-feat"><span>✓</span> Priority Phone & WhatsApp Support</div>
-              </div>
-
-              <button
-                type="button"
-                className="pricing-btn primary"
-                onClick={() => setShowDemoModal(true)}
-              >
-                Start 14-Day Free Trial
-              </button>
-            </div>
-
-            {/* Enterprise Plan */}
-            <div className="pricing-card">
-              <div className="pricing-card-header">
-                <span className="tier-badge">Wholesale & Chains</span>
-                <h3 className="tier-name">Enterprise Chain</h3>
-                <p className="tier-desc">Custom solution for major phone distributors and retail chains.</p>
-                <div className="tier-price">
-                  <span className="price-currency">PKR</span>
-                  <span className="price-amount">{billingCycle === "annual" ? "5,600" : "7,000"}</span>
-                  <span className="price-period">/ month</span>
-                </div>
-              </div>
-
-              <div className="pricing-features-list">
-                <div className="p-feat"><span>✓</span> Unlimited Outlets & Warehouses</div>
-                <div className="p-feat"><span>✓</span> Wholesale PO Intake & Bulk IMEI Scanning</div>
-                <div className="p-feat"><span>✓</span> Dedicated Central Server Deployment</div>
-                <div className="p-feat"><span>✓</span> Automated Nightly Cloud Database Backups</div>
-                <div className="p-feat"><span>✓</span> Custom Receipt & Invoice Branding</div>
-                <div className="p-feat"><span>✓</span> Custom Domain & Dedicated Account Manager</div>
-                <div className="p-feat"><span>✓</span> 24/7 VIP Emergency Telephone Support</div>
-              </div>
-
-              <button
-                type="button"
-                className="pricing-btn secondary"
-                onClick={() => setShowDemoModal(true)}
-              >
-                Contact Enterprise Sales
+            <div className="hero-cta-group" style={{ justifyContent: "flex-start" }}>
+              <a href="#pos-demo" className="hero-btn-cta primary">
+                <span>Try the counter demo</span>
+              </a>
+              <button type="button" className="hero-btn-cta secondary" onClick={onGoToLogin}>
+                <span>Sign in</span>
               </button>
             </div>
           </div>
@@ -1402,54 +1137,14 @@ export function LandingPage({ onGoToLogin }) {
       </section>
 
       {/* =========================================================================
-          9. TESTIMONIALS & MOBILE HUB SUCCESS STORIES (CENTRED HEADER & SHOP LOGOS)
-          ========================================================================= */}
-      <section className="landing-section testimonials-section">
-        <div className="section-container">
-          <div className="section-header text-center">
-            <div className="section-eyebrow">Customer Trust</div>
-            <h2 className="section-title">Trusted by Leading Mobile Retailers</h2>
-            <p className="section-subtitle">
-              Hear from shop owners in Hafeez Centre, Saddar, Hall Road, and Singapore Plaza.
-            </p>
-          </div>
-
-          <div className="testimonials-grid">
-            {testimonials.map((t, idx) => (
-              <div key={idx} className="testimonial-card">
-                <div className="test-stars">{t.stars}</div>
-                <p className="test-quote">&ldquo;{t.quote}&rdquo;</p>
-                <div className="test-author">
-                  {t.logo ? (
-                    <img
-                      src={t.logo}
-                      alt={t.shop}
-                      className="author-shop-logo"
-                      onError={(e) => { e.currentTarget.style.display = "none"; }}
-                    />
-                  ) : null}
-                  <div className="author-avatar" style={{ background: t.color }}>{t.initials}</div>
-                  <div>
-                    <strong>{t.author}</strong>
-                    <span>{t.shop}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          10. FREQUENTLY ASKED QUESTIONS (ACCORDION - 1ST QUESTION EXPANDED BY DEFAULT)
+          Questions
           ========================================================================= */}
       <section className="landing-section faq-section" id="faq">
         <div className="section-container">
           <div className="section-header text-center">
-            <div className="section-eyebrow">Frequently Asked Questions</div>
-            <h2 className="section-title">Everything You Need to Know</h2>
+            <h2 className="section-title">Questions</h2>
             <p className="section-subtitle">
-              Have questions about setup, hardware compatibility, or data security? We have answers.
+              Setup, hardware and data questions, answered plainly.
             </p>
           </div>
 
@@ -1478,33 +1173,20 @@ export function LandingPage({ onGoToLogin }) {
         </div>
       </section>
 
-      {/* =========================================================================
-          11. FINAL BOTTOM CTA GRADIENT BANNER
-          ========================================================================= */}
+      {/* Closing */}
       <section className="landing-cta-banner">
         <div className="cta-banner-card">
           <div className="cta-content">
-            <span className="cta-badge">Transform Your Retail Outlets Today</span>
-            <h2>Ready to Run Your Mobile Shop with Total Control?</h2>
+            <h2>Run the counter from one system</h2>
             <p>
-              Join 500+ mobile shop owners across Pakistan who stopped cash shortages, eliminated lost IMEI slips,
-              and accelerated counter checkout with DigitalMarkaz360.
+              Try the counter demo with sample stock, or sign in to your shop account.
             </p>
             <div className="cta-buttons-row">
-              <button
-                type="button"
-                className="landing-btn-primary large"
-                onClick={() => setShowDemoModal(true)}
-              >
-                <span>⚡</span>
-                <span>Launch 1-Click Interactive Demo</span>
-              </button>
-              <button
-                type="button"
-                className="landing-btn-ghost large"
-                onClick={onGoToLogin}
-              >
-                Sign In to Member Portal
+              <a href="#pos-demo" className="landing-btn-primary large">
+                <span>Try the counter demo</span>
+              </a>
+              <button type="button" className="landing-btn-ghost large" onClick={onGoToLogin}>
+                Sign in
               </button>
             </div>
           </div>
@@ -1512,7 +1194,7 @@ export function LandingPage({ onGoToLogin }) {
       </section>
 
       {/* =========================================================================
-          12. PROFESSIONAL FOOTER (VALID PUBLIC DOMAIN & REAL CONTACT DETAILS)
+          Footer
           ========================================================================= */}
       <footer className="landing-footer">
         <div className="footer-container">
@@ -1523,171 +1205,50 @@ export function LandingPage({ onGoToLogin }) {
                 <span className="footer-title">DigitalMarkaz360</span>
               </div>
               <p className="footer-tagline">
-                پورا کاروبار، ایک مرکز • Pakistan&apos;s all-in-one cloud retail platform engineered
-                exclusively for mobile phone shops, repair centers, and wholesale distributors.
+                پورا کاروبار، ایک مرکز · Sales, stock, repairs and khata for mobile phone shops.
               </p>
-              <div className="footer-status-tag">
-                <span className="status-live-dot" />
-                <span>All Cloud Services Operational</span>
-              </div>
             </div>
 
             <div className="footer-col">
-              <h4>Product Capabilities</h4>
+              <h4>Product</h4>
               <ul>
-                <li><a href="#pos-demo">Live POS Counter Simulator</a></li>
-                <li><a href="#video-tour">3-Video Product Showcase</a></li>
-                <li><a href="#imei-workshop">Repair Lab & Workshop</a></li>
-                <li><a href="#modules">15-Digit IMEI Unit Tracker</a></li>
-                <li><a href="#modules">Udhar Khata Ledgers</a></li>
-                <li><a href="#modules">Inter-Branch Transfers</a></li>
+                <li><a href="#pos-demo">Counter demo</a></li>
+                <li><a href="#video-tour">Videos</a></li>
+                <li><a href="#imei-workshop">IMEI and repairs</a></li>
+                <li><a href="#modules">Modules</a></li>
+                <li><a href="#features">Comparison</a></li>
+                <li><a href="#pricing">Pricing</a></li>
               </ul>
             </div>
 
             <div className="footer-col">
-              <h4>Platform & Security</h4>
+              <h4>Help</h4>
               <ul>
-                <li><a href="#features">Multi-Branch Isolation</a></li>
-                <li><a href="#features">15-Digit Luhn IMEI Validator</a></li>
-                <li><a href="#pricing">Subscription Packages</a></li>
-                <li><a href="#faq">Hardware Compatibility</a></li>
-                <li><a href="#faq">Thermal Receipt Printers</a></li>
-                <li><a href="#faq">Frequently Asked Questions</a></li>
+                <li><a href="#faq">Questions</a></li>
+                <li><a href="#faq">Hardware compatibility</a></li>
+                <li><a href="#faq">Receipt printers</a></li>
+                
               </ul>
             </div>
 
             <div className="footer-col">
-              <h4>Support & Contact</h4>
+              <h4>Account</h4>
               <ul>
-                <li><strong>Helpline:</strong> +92 (300) 123-4567</li>
-                <li><strong>WhatsApp:</strong> +92 (323) 232-3232</li>
-                <li><strong>Email:</strong> support@digitalmarkaz360.com</li>
-                <li><strong>Sales:</strong> info@digitalmarkaz360.com</li>
-                <li><strong>Hours:</strong> Mon - Sat: 10:00 AM - 10:00 PM</li>
-                <li><strong>Major Hubs:</strong> Lahore • Karachi • Rawalpindi</li>
+                <li><a href="#pricing">Pricing on request</a></li>
+                <li><a href="#pos-demo">Counter demo</a></li>
               </ul>
             </div>
           </div>
 
           <div className="footer-bottom-bar">
             <div>
-              &copy; {new Date().getFullYear()} DigitalMarkaz360 Technologies Pvt Ltd. All rights reserved.
+              &copy; {new Date().getFullYear()} DigitalMarkaz360
             </div>
-            <div className="footer-bottom-links">
-              <span>Privacy Policy</span>
-              <span>Terms of Service</span>
-              <span>Security Standards</span>
-              <span className="build-tag">v2.5 Enterprise</span>
-            </div>
+
           </div>
         </div>
       </footer>
 
-      {/* =========================================================================
-          13. 1-CLICK INTERACTIVE DEMO MODAL
-          ========================================================================= */}
-      {showDemoModal && (
-        <div className="demo-modal-overlay" onClick={() => setShowDemoModal(false)}>
-          <div className="demo-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="demo-modal-header">
-              <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                <span style={{ fontSize: "1.5rem" }}>⚡</span>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 800 }}>Instant 1-Click Demo Access</h3>
-                  <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--dm-text-muted)" }}>
-                    Select a role to test the live application immediately:
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="demo-close-btn"
-                onClick={() => setShowDemoModal(false)}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="demo-roles-grid">
-              <button
-                type="button"
-                className="demo-role-card"
-                onClick={() => handleLaunchDemoRole("admin")}
-              >
-                <div className="demo-role-top">
-                  <span className="demo-role-icon"><Building2 size={24} color="#38bdf8" /></span>
-                  <span className="demo-role-tag admin">Recommended</span>
-                </div>
-                <strong>Company Administrator</strong>
-                <span className="demo-role-email">admin@digitalmarkaz360.com</span>
-                <p>Full company oversight, multi-branch settings, financial reports & staff permissions.</p>
-                <div className="demo-launch-label">Launch Admin Portal →</div>
-              </button>
-
-              <button
-                type="button"
-                className="demo-role-card"
-                onClick={() => handleLaunchDemoRole("manager")}
-              >
-                <div className="demo-role-top">
-                  <span className="demo-role-icon"><Store size={24} color="#10b981" /></span>
-                  <span className="demo-role-tag branch">Branch Portal</span>
-                </div>
-                <strong>Branch Manager</strong>
-                <span className="demo-role-email">manager@digitalmarkaz360.com</span>
-                <p>Branch operations, IMEI inventory, purchases, stock transfers, and shift close.</p>
-                <div className="demo-launch-label">Launch Manager Portal →</div>
-              </button>
-
-              <button
-                type="button"
-                className="demo-role-card"
-                onClick={() => handleLaunchDemoRole("cashier")}
-              >
-                <div className="demo-role-top">
-                  <span className="demo-role-icon"><ShoppingCart size={24} color="#f59e0b" /></span>
-                  <span className="demo-role-tag cashier">Counter Staff</span>
-                </div>
-                <strong>Counter Cashier</strong>
-                <span className="demo-role-email">cashier@digitalmarkaz360.com</span>
-                <p>Rapid POS counter checkout, customer Udhar Khata payments, and thermal receipts.</p>
-                <div className="demo-launch-label">Launch Cashier Portal →</div>
-              </button>
-
-              <button
-                type="button"
-                className="demo-role-card"
-                onClick={() => handleLaunchDemoRole("top_admin")}
-              >
-                <div className="demo-role-top">
-                  <span className="demo-role-icon"><ShieldCheck size={24} color="#a78bfa" /></span>
-                  <span className="demo-role-tag saas">Platform Owner</span>
-                </div>
-                <strong>SaaS Top Admin</strong>
-                <span className="demo-role-email">topadmin@digitalmarkaz360.com</span>
-                <p>Multi-tenant SaaS platform management, package creation, and tenant subscriptions.</p>
-                <div className="demo-launch-label">Launch SaaS Owner Portal →</div>
-              </button>
-            </div>
-
-            <div className="demo-modal-footer">
-              <span style={{ fontSize: "0.85rem", color: "var(--dm-text-muted)" }}>
-                Prefer to enter credentials manually?
-              </span>
-              <button
-                type="button"
-                className="landing-btn-ghost"
-                onClick={() => {
-                  setShowDemoModal(false);
-                  onGoToLogin();
-                }}
-              >
-                Standard Login Form →
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

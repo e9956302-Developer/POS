@@ -28,8 +28,17 @@ import { EmployeesPage } from "./pages/EmployeesPage.jsx";
 import { MfaSetupModal } from "./components/MfaSetupModal.jsx";
 import { LayoutProvider, useLayout } from "./context/LayoutContext.jsx";
 import { ClassicLayout } from "./components/layouts/ClassicLayout.jsx";
-import { ModernLayout } from "./components/layouts/ModernLayout.jsx";
-import { ExecutiveLayout } from "./components/layouts/ExecutiveLayout.jsx";
+import {
+  ArrowLeftRight, Banknote, BarChart3, Briefcase, Building2, CalendarDays,
+  ClipboardList, CreditCard, Handshake, Inbox, Layers, LayoutDashboard,
+  LogOut, Package, Palette, Receipt, ScrollText, Settings, ShieldCheck,
+  ShoppingCart, Smartphone, Store, Trash2, Truck, TrendingDown, TrendingUp,
+  TriangleAlert, Undo2, UserPlus, Users, Wallet, Wrench, X
+} from "lucide-react";
+import {
+  DEVICE_THEME_KEY, THEMES, applyTheme, getThemeStorageKey, migrateTheme,
+  readStoredTheme, resolveTheme, saveStoredTheme, toggleThemeValue
+} from "./utils/theme.js";
 import { TopSettingsPage } from "./pages/TopSettingsPage.jsx";
 import { SessionExpiredModal } from "./components/SessionExpiredModal.jsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
@@ -37,60 +46,59 @@ import { ConfirmModal } from "./components/ConfirmModal.jsx";
 import { useLanguage } from "./context/LanguageContext.jsx";
 
 export const ADMIN_SUB_PAGES = [
-  { key: "admin_branches", subKey: "branches", label: "Branches & Outlets", icon: "🏢" },
-  { key: "admin_users", subKey: "users", label: "Staff Accounts", icon: "👥" },
-  { key: "admin_roles", subKey: "roles", label: "Roles & Permissions", icon: "🛡️" },
-  { key: "admin_partners", subKey: "partners", label: "Partners & Equity", icon: "🤝" },
-  { key: "admin_company", subKey: "company", label: "Company Profile & Logo", icon: "🏬" },
-  { key: "admin_themes", subKey: "themes", label: "Brand Themes", icon: "🎨" }
+  { key: "admin_branches", subKey: "branches", label: "Branches & Outlets", icon: Building2 },
+  { key: "admin_users", subKey: "users", label: "Staff Accounts", icon: Users },
+  { key: "admin_roles", subKey: "roles", label: "Roles & Permissions", icon: ShieldCheck },
+  { key: "admin_partners", subKey: "partners", label: "Partners & Equity", icon: Handshake },
+  { key: "admin_company", subKey: "company", label: "Company Profile & Logo", icon: Store },
+  { key: "admin_themes", subKey: "themes", label: "Appearance", icon: Palette }
 ];
 
 export const PURCHASE_SUB_PAGES = [
-  { key: "purchases_new", subKey: "new", label: "Create Purchase (Inward Counter)", icon: "📥", permissionAction: "create" },
-  { key: "purchases_history", subKey: "history", label: "Purchases Directory & History", icon: "📜", permissionAction: "view" }
+  { key: "purchases_new", subKey: "new", label: "Create Purchase (Inward Counter)", icon: Inbox, permissionAction: "create" },
+  { key: "purchases_history", subKey: "history", label: "Purchases Directory & History", icon: ScrollText, permissionAction: "view" }
 ];
 
 export const SALE_SUB_PAGES = [
-  { key: "sales_new", subKey: "new", label: "Create Sale (POS Counter)", icon: "🛒", permissionAction: "create" },
-  { key: "sales_history", subKey: "history", label: "Sale Directory & History", icon: "📜", permissionAction: "view" }
+  { key: "sales_new", subKey: "new", label: "Create Sale (POS Counter)", icon: ShoppingCart, permissionAction: "create" },
+  { key: "sales_history", subKey: "history", label: "Sale Directory & History", icon: ScrollText, permissionAction: "view" }
 ];
 
 export const INVENTORY_SUB_PAGES = [
-  { key: "inventory_imei", subKey: "imei", label: "Handsets & Serialized IMEIs", icon: "📱", permissionAction: "view" },
-  { key: "inventory_products", subKey: "products", label: "Accessories & Products Catalog", icon: "📦", permissionAction: "view" },
-  { key: "inventory_transfers", subKey: "transfers", label: "Inter-Branch Stock Transfers", icon: "🔄", permissionAction: "view" },
-  { key: "inventory_returns", subKey: "returns", label: "Returns & RMAs", icon: "↩️", permissionAction: "view" }
+  { key: "inventory_imei", subKey: "imei", label: "Handsets & Serialized IMEIs", icon: Smartphone, permissionAction: "view" },
+  { key: "inventory_products", subKey: "products", label: "Accessories & Products Catalog", icon: Package, permissionAction: "view" },
+  { key: "inventory_transfers", subKey: "transfers", label: "Inter-Branch Stock Transfers", icon: ArrowLeftRight, permissionAction: "view" },
+  { key: "inventory_returns", subKey: "returns", label: "Returns & RMAs", icon: Undo2, permissionAction: "view" }
 ];
 
 export const PARTIES_SUB_PAGES = [
-  { key: "parties_new", subKey: "new", label: "Party Master & Registration", icon: "📝", permissionAction: "create" },
-  { key: "parties_directory", subKey: "directory", label: "Party Details & Directory", icon: "📜", permissionAction: "view" }
+  { key: "parties_new", subKey: "new", label: "Party Master & Registration", icon: UserPlus, permissionAction: "create" },
+  { key: "parties_directory", subKey: "directory", label: "Party Details & Directory", icon: ScrollText, permissionAction: "view" }
 ];
 
 export const EXPENSES_SUB_PAGES = [
-  { key: "expenses_entry", subKey: "entry", label: "Record Expense (Outflow Counter)", icon: "💸", permissionAction: "create" },
-  { key: "expenses_directory", subKey: "directory", label: "Expense Directory & History", icon: "📜", permissionAction: "view" }
+  { key: "expenses_entry", subKey: "entry", label: "Record Expense (Outflow Counter)", icon: Banknote, permissionAction: "create" },
+  { key: "expenses_directory", subKey: "directory", label: "Expense Directory & History", icon: ScrollText, permissionAction: "view" }
 ];
 
 export const EMPLOYEE_SUB_PAGES = [
-  { key: "employees_attendance", subKey: "attendance", label: "Monthly Attendance", icon: "📅" },
-  { key: "employees_advances", subKey: "advances", label: "Advances & Loans", icon: "💸" },
-  { key: "employees_payroll", subKey: "payroll", label: "Salaries & Payroll", icon: "💵" },
-  { key: "employees_batch_salary", subKey: "batch_salary", label: "Batch Monthly Salary", icon: "⚡" },
-  { key: "employees_staff", subKey: "staff", label: "Staff Roster & Add Staff", icon: "👔" },
-  { key: "employees_daily", subKey: "daily", label: "Daily Roll Call", icon: "📋" }
+  { key: "employees_attendance", subKey: "attendance", label: "Monthly Attendance", icon: CalendarDays },
+  { key: "employees_advances", subKey: "advances", label: "Advances & Loans", icon: Banknote },
+  { key: "employees_payroll", subKey: "payroll", label: "Salaries & Payroll", icon: Wallet },
+  { key: "employees_batch_salary", subKey: "batch_salary", label: "Batch Monthly Salary", icon: Layers },
+  { key: "employees_staff", subKey: "staff", label: "Staff Roster & Add Staff", icon: Briefcase },
+  { key: "employees_daily", subKey: "daily", label: "Daily Roll Call", icon: ClipboardList }
 ];
 
 export const REPORT_SUB_PAGES = [
-  { key: "reports_pnl", subKey: "pnl", label: "Profit & Loss", icon: "📊" },
-  { key: "reports_sales", subKey: "sales", label: "Sales & Turnover", icon: "📈" },
-  { key: "reports_expenses", subKey: "expenses", label: "Operating Expenses", icon: "📉" },
-  { key: "reports_inventory", subKey: "inventory", label: "Inventory Valuation", icon: "📦" },
-  { key: "reports_receivables", subKey: "receivables", label: "Accounts Receivable", icon: "💳" },
-  { key: "reports_payables", subKey: "payables", label: "Accounts Payable", icon: "🚚" },
-  { key: "reports_payroll", subKey: "payroll", label: "Salaries & Payroll", icon: "💵" },
-  { key: "reports_dividends", subKey: "dividends", label: "Partner Dividends", icon: "🤝" }
-];
+  { key: "reports_pnl", subKey: "pnl", label: "Profit & Loss", icon: BarChart3 },
+  { key: "reports_sales", subKey: "sales", label: "Sales & Turnover", icon: TrendingUp },
+  { key: "reports_expenses", subKey: "expenses", label: "Operating Expenses", icon: TrendingDown },
+  { key: "reports_inventory", subKey: "inventory", label: "Inventory Valuation", icon: Package },
+  { key: "reports_receivables", subKey: "receivables", label: "Accounts Receivable", icon: CreditCard },
+  { key: "reports_payables", subKey: "payables", label: "Accounts Payable", icon: Truck },
+  { key: "reports_payroll", subKey: "payroll", label: "Salaries & Payroll", icon: Banknote },
+  { key: "reports_dividends", subKey: "dividends", label: "Partner Dividends", icon: Handshake }];
 
 // Separate Profit Report removed 23 Dec 2026 (owner directive): old
 // bookmarks, typed hashes and saved navigation for it land on Profit &
@@ -103,79 +111,79 @@ export function normalizeLegacyTabKey(tabKey) {
 }
 
 export const tabs = [
-  { key: "dashboard", label: "Dashboard", pageKey: "dashboard", icon: "📊" },
+  { key: "dashboard", label: "Dashboard", pageKey: "dashboard", icon: LayoutDashboard },
   {
     key: "purchases",
     label: "Purchases",
     pageKey: "purchases",
-    icon: "🛒",
+    icon: ShoppingCart,
     subItems: PURCHASE_SUB_PAGES
   },
   {
     key: "sales",
     label: "Sales",
     pageKey: "sales",
-    icon: "💰",
+    icon: Wallet,
     subItems: SALE_SUB_PAGES
   },
-  { key: "cash_register", label: "Cash Register", pageKey: "cash_register", icon: "💵" },
+  { key: "cash_register", label: "Cash Register", pageKey: "cash_register", icon: Banknote },
   {
     key: "inventory",
     label: "Inventory",
     pageKey: "inventory",
-    icon: "📦",
+    icon: Package,
     subItems: INVENTORY_SUB_PAGES
   },
   {
     key: "parties",
     label: "Parties & Accounts",
     pageKey: "parties",
-    icon: "👥",
+    icon: Users,
     subItems: PARTIES_SUB_PAGES
   },
   {
     key: "expenses",
     label: "Expenses",
     pageKey: "expenses",
-    icon: "📉",
+    icon: TrendingDown,
     subItems: EXPENSES_SUB_PAGES
   },
-  { key: "invoices", label: "Invoices", pageKey: "invoices", icon: "🧾" },
-  { key: "repairs", label: "Repairs", pageKey: "repairs", icon: "🔧" },
+  { key: "invoices", label: "Invoices", pageKey: "invoices", icon: Receipt },
+  { key: "repairs", label: "Repairs", pageKey: "repairs", icon: Wrench },
   {
     key: "employees",
     label: "Salaries & Payroll",
     pageKey: "employees",
-    icon: "💵",
+    icon: Banknote,
     subItems: EMPLOYEE_SUB_PAGES
   },
   {
     key: "reports",
     label: "Reports",
     pageKey: "reports",
-    icon: "📈",
+    icon: BarChart3,
     subItems: REPORT_SUB_PAGES
   },
   {
     key: "admin",
     label: "Admin",
     pageKey: "admin",
-    icon: "⚙️",
+    icon: Settings,
     subItems: ADMIN_SUB_PAGES
   }
 ];
 
 export const TOP_ADMIN_TABS = [
-  { key: "top_dashboard", label: "Overview", pageKey: "top_dashboard", icon: "📊" },
-  { key: "top_businesses", label: "Businesses & Branches", pageKey: "top_businesses", icon: "🏢" },
-  { key: "top_packages", label: "Subscription Packages", pageKey: "top_packages", icon: "📦" },
-  { key: "top_subscriptions", label: "Assign Branch Packages", pageKey: "top_subscriptions", icon: "🏪" },
-  { key: "top_payments", label: "Pending Payments", pageKey: "top_payments", icon: "💳" },
-  { key: "top_saas_admins", label: "SaaS Super Admins", pageKey: "top_saas_admins", icon: "🛡️" },
-  { key: "top_admins", label: "Company Administrators", pageKey: "top_admins", icon: "👥" },
-  { key: "top_login_logs", label: "User Login History", pageKey: "top_login_logs", icon: "📜" },
-  { key: "top_deleted_transactions", label: "Deleted Transactions", pageKey: "top_deleted_transactions", icon: "🗑️" },
-  { key: "top_settings", label: "Platform & Layout", pageKey: "top_settings", icon: "⚙️" }
+  { key: "top_dashboard", label: "Overview", pageKey: "top_dashboard", icon: LayoutDashboard },
+  { key: "top_businesses", label: "Businesses & Branches", pageKey: "top_businesses", icon: Building2 },
+  { key: "top_packages", label: "Subscription Packages", pageKey: "top_packages", icon: Package },
+  { key: "top_subscriptions", label: "Assign Branch Packages", pageKey: "top_subscriptions", icon: Store },
+  { key: "top_payments", label: "Pending Payments", pageKey: "top_payments", icon: CreditCard },
+  { key: "top_saas_admins", label: "SaaS Super Admins", pageKey: "top_saas_admins", icon: ShieldCheck },
+  { key: "top_admins", label: "Company Administrators", pageKey: "top_admins", icon: Users },
+  { key: "top_login_logs", label: "User Login History", pageKey: "top_login_logs", icon: ScrollText },
+  { key: "top_deleted_transactions", label: "Deleted Transactions", pageKey: "top_deleted_transactions", icon: Trash2 },
+  { key: "top_settings", label: "Platform & Layout", pageKey: "top_settings", icon: Settings }
 ];
 
 export function roleName(user) {
@@ -590,27 +598,9 @@ export function canUse(user, pageKey, actionKey = "view") {
   return false;
 }
 
-export function canUseTheme(user) {
-  if (!user) return true;
-  const role = roleName(user);
-  if (role === "top_admin") return true;
-
-  // Enforce branch subscription plan package entitlements if configured
-  let allowedPages =
-    user?.allowedPages ||
-    user?.allowed_pages ||
-    user?.subscriptionPlan?.allowedPages ||
-    user?.subscription_plan?.allowed_pages;
-  if (typeof allowedPages === "string") {
-    try {
-      allowedPages = JSON.parse(allowedPages);
-    } catch {
-      allowedPages = null;
-    }
-  }
-  if (Array.isArray(allowedPages)) {
-    return allowedPages.includes("theme_selection");
-  }
+export function canUseTheme() {
+  // Emerald Light / Dark with the Day/Night switch is available in every
+  // portal; it is not gated by subscription package.
   return true;
 }
 
@@ -649,15 +639,9 @@ export function canUseLanguage(user) {
   return true;
 }
 
-export function getThemeStorageKey(user) {
-  if (!user || !user.id) return "mp_theme_guest";
-  const bizId = user.business_id || user.businessId || "0";
-  const brId = user.branch_id || user.branchId || "0";
-  return `mp_theme_biz_${bizId}_br_${brId}_user_${user.id}`;
-}
-
-import { THEMES, ThemeSwitcher } from "./components/ThemeSwitcher.jsx";
-export { THEMES, ThemeSwitcher };
+export { getThemeStorageKey, THEMES };
+import { ThemeSwitcher } from "./components/ThemeSwitcher.jsx";
+export { ThemeSwitcher };
 
 export function BranchSubscriptionExpiredScreen({ branch, expiredOn, onLogout }) {
   const formattedDate = expiredOn || "earlier";
@@ -706,7 +690,7 @@ export function BranchSubscriptionExpiredScreen({ branch, expiredOn, onLogout })
             fontSize: "2rem"
           }}
         >
-          ⏸️
+          <TriangleAlert size={32} strokeWidth={1.5} aria-hidden="true" />
         </div>
 
         <span
@@ -720,14 +704,14 @@ export function BranchSubscriptionExpiredScreen({ branch, expiredOn, onLogout })
             gap: "0.4rem"
           }}
         >
-          🏢 {branchName} {branchCode ? `(${branchCode})` : ""} — SUBSCRIPTION EXPIRED
+          {branchName} {branchCode ? `(${branchCode})` : ""} — subscription expired
         </span>
 
         <h2
           style={{
             fontSize: "1.6rem",
             margin: "0.5rem 0 1rem 0",
-            fontWeight: 800,
+            fontWeight: 600,
             color: "var(--text, #f1f5f9)"
           }}
         >
@@ -762,13 +746,13 @@ export function BranchSubscriptionExpiredScreen({ branch, expiredOn, onLogout })
               minWidth: "180px",
               padding: "0.85rem 2rem",
               fontSize: "1.05rem",
-              fontWeight: 700,
+              fontWeight: 600,
               cursor: "pointer",
               borderRadius: "8px"
             }}
             onClick={onLogout}
           >
-            🚪 Logout
+            <LogOut size={16} strokeWidth={1.5} aria-hidden="true" /> Logout
           </button>
         </div>
       </div>
@@ -778,7 +762,7 @@ export function BranchSubscriptionExpiredScreen({ branch, expiredOn, onLogout })
 
 function AppContent() {
   const { language, setLanguage, isRtl, t, formatCurrency } = useLanguage();
-  const { isModernCompact, isMidnightExecutive, activeLayout } = useLayout();
+  useLayout(); // one shell for every portal; layout choice is retired
   const [session, setSession] = useState(null);
   const [guestView, setGuestView] = useState(() => {
     try {
@@ -867,7 +851,7 @@ function AppContent() {
     });
   };
 
-  const [theme, setTheme] = useState("dark");
+  const [theme, setTheme] = useState(() => readStoredTheme(DEVICE_THEME_KEY));
 
   useEffect(() => {
     if (session && activeTab) {
@@ -931,40 +915,46 @@ function AppContent() {
     return () => clearInterval(timer);
   }, [session]);
 
-  // Load user's scoped theme whenever session changes (login or app load)
+  // Load the user's scoped theme whenever the session changes. The user's
+  // own saved choice wins, then the device choice from the login screen,
+  // then any company default, then Emerald Light. Removed palettes migrate
+  // by lightness and the migrated value is saved back to both layers.
   useEffect(() => {
     if (!session) {
-      // Guest views (landing & login) manage their own shared day/night data-theme tokens
+      // Guest views (landing and login) use the shared device choice.
+      const deviceTheme = readStoredTheme(DEVICE_THEME_KEY);
+      setTheme(deviceTheme);
+      applyTheme(deviceTheme);
       return;
     }
     const userKey = getThemeStorageKey(session);
+    let userChoice = null;
+    let deviceChoice = null;
     try {
-      const savedTheme = localStorage.getItem(userKey);
-      if (savedTheme) {
-        setTheme(savedTheme);
-        document.documentElement.setAttribute("data-theme", savedTheme);
-      } else {
-        setTheme("dark");
-        document.documentElement.setAttribute("data-theme", "dark");
-      }
+      userChoice = localStorage.getItem(userKey);
+      deviceChoice = localStorage.getItem(DEVICE_THEME_KEY);
     } catch {
-      setTheme("dark");
-      document.documentElement.setAttribute("data-theme", "dark");
+      // Storage unavailable; fall through to the default.
     }
+    const resolved = resolveTheme({
+      userChoice,
+      deviceChoice,
+      companyDefault: session.company_theme || session.companyTheme || session.default_theme || session.defaultTheme
+    });
+    saveStoredTheme(userKey, resolved);
+    saveStoredTheme(DEVICE_THEME_KEY, resolved);
+    setTheme(resolved);
+    applyTheme(resolved);
   }, [session?.id, session?.business_id, session?.businessId, session?.branch_id, session?.branchId, guestView]);
 
-  // Persist theme changes to this specific user's scoped storage key
+  // Persist theme changes to this user's scoped key and the device key, so
+  // the login screen and the next session open in the same theme.
   useEffect(() => {
-    if (!session) {
-      // Guest views (landing & login) manage their own shared day/night data-theme tokens
-      return;
-    }
-    document.documentElement.setAttribute("data-theme", theme);
-    const userKey = getThemeStorageKey(session);
-    try {
-      localStorage.setItem(userKey, theme);
-    } catch {
-      // ignore
+    const migrated = migrateTheme(theme);
+    applyTheme(migrated);
+    saveStoredTheme(DEVICE_THEME_KEY, migrated);
+    if (session) {
+      saveStoredTheme(getThemeStorageKey(session), migrated);
     }
   }, [theme, session?.id, guestView]);
 
@@ -1031,22 +1021,21 @@ function AppContent() {
   }, [session, guestView, language, setLanguage]);
 
   const handleSelectTheme = (newTheme) => {
-    if (!hasThemeAccess) {
-      setError("Theme selection is restricted to subscription packages with Theme Customization. Please upgrade your package.");
-      return;
-    }
-    setTheme(newTheme);
+    setTheme(migrateTheme(newTheme));
   };
 
-  const handleCycleTheme = () => {
-    if (!hasThemeAccess) {
-      setError("Theme selection is restricted to subscription packages with Theme Customization. Please upgrade your package.");
-      return;
+  const handleToggleTheme = () => {
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.add("theme-transitioning");
+      window.setTimeout(() => {
+        document.documentElement.classList.remove("theme-transitioning");
+      }, 700);
     }
-    const idx = THEMES.findIndex((t) => t.key === theme);
-    const next = THEMES[(idx + 1) % THEMES.length];
-    setTheme(next.key);
+    setTheme((previous) => toggleThemeValue(previous));
   };
+
+  // Former header cycle control, now the Day/Night toggle.
+  const handleCycleTheme = handleToggleTheme;
 
   const userRole = roleName(session);
   const isTopAdmin = userRole === "top_admin";
@@ -1141,6 +1130,7 @@ function AppContent() {
       setProducts,
       theme,
       setTheme: handleSelectTheme,
+      toggleTheme: handleToggleTheme,
       hasThemeAccess,
       hasLanguageAccess,
       canUseLanguage: () => hasLanguageAccess,
@@ -1677,7 +1667,7 @@ function AppContent() {
       const sub = PURCHASE_SUB_PAGES.find((s) => s.key === subKey) || PURCHASE_SUB_PAGES[0];
       return {
         parent: t("nav.purchases", "Purchases"),
-        parentIcon: "🛒",
+        parentIcon: ShoppingCart,
         current: t(`nav.${sub.key}`, sub.label),
         currentIcon: sub.icon,
         isNested: true,
@@ -1695,7 +1685,7 @@ function AppContent() {
       const sub = SALE_SUB_PAGES.find((s) => s.key === subKey) || SALE_SUB_PAGES[0];
       return {
         parent: t("nav.sales", "Sales"),
-        parentIcon: "💰",
+        parentIcon: Wallet,
         current: t(`nav.${sub.key}`, sub.label),
         currentIcon: sub.icon,
         isNested: true,
@@ -1711,7 +1701,7 @@ function AppContent() {
       const sub = INVENTORY_SUB_PAGES.find((s) => s.key === subKey) || INVENTORY_SUB_PAGES[0];
       return {
         parent: t("nav.inventory", "Inventory"),
-        parentIcon: "📦",
+        parentIcon: Package,
         current: t(`nav.${sub.key}`, sub.label),
         currentIcon: sub.icon,
         isNested: true
@@ -1726,7 +1716,7 @@ function AppContent() {
       const sub = PARTIES_SUB_PAGES.find((s) => s.key === subKey) || PARTIES_SUB_PAGES[0];
       return {
         parent: t("nav.parties", "Parties & Accounts"),
-        parentIcon: "👥",
+        parentIcon: Users,
         current: t(`nav.${sub.key}`, sub.label),
         currentIcon: sub.icon,
         isNested: true
@@ -1741,7 +1731,7 @@ function AppContent() {
       const sub = EXPENSES_SUB_PAGES.find((s) => s.key === subKey) || EXPENSES_SUB_PAGES[0];
       return {
         parent: t("nav.expenses", "Expenses"),
-        parentIcon: "📉",
+        parentIcon: TrendingDown,
         current: t(`nav.${sub.key}`, sub.label),
         currentIcon: sub.icon,
         isNested: true
@@ -1754,7 +1744,7 @@ function AppContent() {
       const sub = ADMIN_SUB_PAGES.find((s) => s.key === subKey) || ADMIN_SUB_PAGES[0];
       return {
         parent: t("nav.admin", "Admin"),
-        parentIcon: "⚙️",
+        parentIcon: Settings,
         current: t(`nav.${sub.key}`, sub.label),
         currentIcon: sub.icon,
         isNested: true
@@ -1767,7 +1757,7 @@ function AppContent() {
       const sub = EMPLOYEE_SUB_PAGES.find((s) => s.key === subKey) || EMPLOYEE_SUB_PAGES[0];
       return {
         parent: t("nav.employees", "Salaries & Payroll"),
-        parentIcon: "💵",
+        parentIcon: Banknote,
         current: t(`nav.${sub.key}`, sub.label),
         currentIcon: sub.icon,
         isNested: true
@@ -1780,7 +1770,7 @@ function AppContent() {
       const sub = REPORT_SUB_PAGES.find((s) => s.key === subKey) || REPORT_SUB_PAGES[0];
       return {
         parent: t("nav.reports", "Reports"),
-        parentIcon: "📈",
+        parentIcon: BarChart3,
         current: t(`nav.${sub.key}`, sub.label),
         currentIcon: sub.icon,
         isNested: true
@@ -1793,7 +1783,7 @@ function AppContent() {
       if (topTab) {
         return {
           parent: t("nav.top_dashboard", "SaaS Platform"),
-          parentIcon: "🛡️",
+          parentIcon: ShieldCheck,
           current: t(`nav.${topTab.key}`, topTab.label),
           currentIcon: topTab.icon,
           isNested: true
@@ -1807,7 +1797,7 @@ function AppContent() {
       parent: null,
       parentIcon: null,
       current: t(`nav.${currentTab.key}`, currentTab.label),
-      currentIcon: currentTab?.icon || "📄",
+      currentIcon: currentTab?.icon || LayoutDashboard,
       isNested: false
     };
   }, [activeTab, activePurchaseSub, activeSaleSub, activeInventorySub, activePartiesSub, activeExpensesSub, activeAdminSub, activeEmployeeSub, activeReportSub, isTopAdmin, t, language]);
@@ -1956,12 +1946,7 @@ function AppContent() {
     );
   }
 
-  const LayoutShell =
-    activeLayout === "midnight_executive"
-      ? ExecutiveLayout
-      : isModernCompact
-      ? ModernLayout
-      : ClassicLayout;
+  const LayoutShell = ClassicLayout; // one shell for every portal
 
   return (
     <>
@@ -1988,9 +1973,9 @@ function AppContent() {
         theme={theme}
         hasThemeAccess={hasThemeAccess}
         hasLanguageAccess={hasLanguageAccess}
+        handleToggleTheme={handleToggleTheme}
         handleCycleTheme={handleCycleTheme}
         handleSelectTheme={handleSelectTheme}
-        THEMES={THEMES}
         notifications={notifications}
         unreadNotifCount={unreadNotifCount}
         notifDropdownOpen={notifDropdownOpen}
@@ -2018,7 +2003,7 @@ function AppContent() {
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <span>⚠️</span>
+                <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>{error}</span>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
@@ -2053,7 +2038,7 @@ function AppContent() {
                   title="Dismiss"
                   aria-label="Dismiss error"
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -2071,7 +2056,7 @@ function AppContent() {
                 borderRadius: "10px"
               }}
             >
-              <span style={{ fontSize: "1.3rem" }}>⚠️</span>
+              <TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" />
               <div>
                 <strong>Subscription Expiring Soon:</strong> This branch's subscription expires on{" "}
                 {session.subscriptionPlan.currentPeriodEndsOn || `${session.subscriptionPlan.daysLeft} days`}.
@@ -2093,7 +2078,7 @@ function AppContent() {
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                <span style={{ fontSize: "1.3rem" }}>⚠️</span>
+                <TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" />
                 <div>
                   <strong style={{ display: "block", marginBottom: "2px" }}>
                     Branch Subscription Notice ({branchSubscriptionAlerts.length} branch{branchSubscriptionAlerts.length > 1 ? "es" : ""}):
@@ -2112,7 +2097,7 @@ function AppContent() {
                           fontSize: "0.82rem"
                         }}
                       >
-                        🏢 {b.name} ({b.code}) — {b.effective_status === "expired" ? "Subscription Expired" : "Grace Period"}
+                        {b.name} ({b.code}) — {b.effective_status === "expired" ? "Subscription Expired" : "Grace Period"}
                       </span>
                     ))}
                     <span className="small muted" style={{ marginLeft: "4px" }}>
@@ -2295,7 +2280,7 @@ function AppContent() {
                   disabled={isSavingProfile}
                   onClick={() => setShowEditProfileModal(false)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               </div>
 

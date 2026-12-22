@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { QRCodeSVG } from "../utils/qrcode.jsx";
+import { X } from "lucide-react";
 
 export function PhoneQRTagModal({ isOpen, onClose, items = [], companyName = "DigitalMarkaz360" }) {
   const [showPrice, setShowPrice] = useState(true);
@@ -54,19 +55,19 @@ export function PhoneQRTagModal({ isOpen, onClose, items = [], companyName = "Di
           alignItems: "center"
         }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: "1.25rem", fontWeight: "700" }}>
-              🏷️ Print QR Tags for Purchased Cell Phones
+            <h3 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 600 }}>
+              Print QR Tags for Purchased Cell Phones
             </h3>
             <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "var(--muted)" }}>
               {items.length} handset sticker tag{items.length > 1 ? "s" : ""} ready for thermal or A4 label printing.
             </p>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="close-btn"
             style={{ fontSize: "1.2rem", padding: "4px 10px", cursor: "pointer" }}
           >
-            ✕
+            <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
           </button>
         </div>
 
@@ -103,7 +104,7 @@ export function PhoneQRTagModal({ isOpen, onClose, items = [], companyName = "Di
 
           <div style={{ marginLeft: "auto", display: "flex", gap: "10px" }}>
             <button onClick={handlePrint} className="primary-btn" style={{ padding: "8px 18px", fontWeight: "600" }}>
-              🖨️ Print Labels Now
+              Print Labels Now
             </button>
             <button onClick={onClose} className="ghost-btn" style={{ padding: "8px 14px" }}>
               Close
@@ -151,7 +152,7 @@ export function PhoneQRTagModal({ isOpen, onClose, items = [], companyName = "Di
                 {/* 1. Company Name */}
                 <div style={{
                   fontSize: "0.85rem",
-                  fontWeight: "800",
+                  fontWeight: 600,
                   textTransform: "uppercase",
                   letterSpacing: "0.5px",
                   color: "#1e293b",
@@ -166,7 +167,7 @@ export function PhoneQRTagModal({ isOpen, onClose, items = [], companyName = "Di
                 {/* 2. Device Model Name */}
                 <div style={{
                   fontSize: "0.8rem",
-                  fontWeight: "700",
+                  fontWeight: 600,
                   color: "#0f172a",
                   lineHeight: "1.2",
                   marginBottom: "8px",
@@ -184,7 +185,7 @@ export function PhoneQRTagModal({ isOpen, onClose, items = [], companyName = "Di
                 <div style={{
                   fontFamily: "var(--font-mono, monospace)",
                   fontSize: "0.75rem",
-                  fontWeight: "700",
+                  fontWeight: 600,
                   letterSpacing: "0.5px",
                   color: "#334155",
                   marginTop: "4px"
@@ -196,7 +197,7 @@ export function PhoneQRTagModal({ isOpen, onClose, items = [], companyName = "Di
                 {showPrice && Number(price) > 0 && (
                   <div style={{
                     fontSize: "0.85rem",
-                    fontWeight: "800",
+                    fontWeight: 600,
                     color: "#059669",
                     marginTop: "4px"
                   }}>

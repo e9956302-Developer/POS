@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { Clock } from "lucide-react";
 
 export function SessionExpiredModal({ message, onOk }) {
   const okButtonRef = useRef(null);
@@ -27,7 +28,7 @@ export function SessionExpiredModal({ message, onOk }) {
         zIndex: 999999,
         position: "fixed",
         inset: 0,
-        background: "rgba(15, 23, 42, 0.8)",
+        background: "var(--modal-backdrop-bg)",
         backdropFilter: "blur(8px)",
         display: "flex",
         alignItems: "center",
@@ -46,10 +47,10 @@ export function SessionExpiredModal({ message, onOk }) {
           maxWidth: "420px",
           width: "100%",
           textAlign: "center",
-          padding: "2.25rem 1.75rem",
-          border: "1px solid var(--danger-border, rgba(239, 68, 68, 0.35))",
+          padding: "2rem 1.75rem",
+          border: "1px solid var(--danger-border)",
           borderRadius: "16px",
-          boxShadow: "0 25px 60px -15px rgba(0, 0, 0, 0.7), 0 0 30px var(--danger-bg, rgba(239, 68, 68, 0.15))",
+          boxShadow: "var(--shadow-sm)",
           background: "var(--surface)"
         }}
         onClick={(e) => e.stopPropagation()}
@@ -69,7 +70,7 @@ export function SessionExpiredModal({ message, onOk }) {
             margin: "0 auto 1.25rem auto"
           }}
         >
-          ⏱️
+          <Clock size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
         </div>
 
         <h3
@@ -77,7 +78,7 @@ export function SessionExpiredModal({ message, onOk }) {
           style={{
             margin: "0 0 0.5rem 0",
             fontSize: "1.35rem",
-            fontWeight: "700",
+            fontWeight: 600,
             color: "var(--text)"
           }}
         >
@@ -104,16 +105,16 @@ export function SessionExpiredModal({ message, onOk }) {
             id="session-expired-ok-btn"
             style={{
               minWidth: "140px",
-              padding: "0.7rem 2rem",
+              padding: "0.75rem 2rem",
               fontSize: "1rem",
               fontWeight: "600",
               background: "var(--danger)",
               borderColor: "var(--danger)",
               borderRadius: "10px",
-              color: "#ffffff",
+              color: "var(--primary-contrast)",
               cursor: "pointer",
-              boxShadow: "0 4px 14px var(--danger-border, rgba(239, 68, 68, 0.35))",
-              transition: "all 0.2s ease"
+              boxShadow: "var(--shadow-sm)",
+              transition: "background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease"
             }}
             onClick={onOk}
           >

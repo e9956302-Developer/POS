@@ -1,11 +1,50 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
+import {
+  Bell,
+  BellOff,
+  Building2,
+  CalendarClock,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Globe,
+  LogOut,
+  Menu,
+  Package,
+  Pencil,
+  ShieldCheck,
+  TriangleAlert
+} from "lucide-react";
 import { LanguageSwitcher } from "../LanguageSwitcher.jsx";
+import { DayNightSwitch } from "../DayNightSwitch.jsx";
 import { useLanguage } from "../../context/LanguageContext.jsx";
 import { SaleCounterShortcuts } from "../SaleCounterShortcuts.jsx";
 import PurchaseHeaderShortcuts from "../PurchaseHeaderShortcuts.jsx";
 
+// The one layout shell for every portal (SaaS Top Admin, Company Admin,
+// Manager and Employee/cashier). Menu items and permissions arrive via
+// `tabs`; the header carries Day/Night, notifications, profile and logout.
+// The sidebar carries navigation only: no logout and no theme control there.
+
+function NavIcon({ icon: Icon, size = 16 }) {
+  if (!Icon || typeof Icon !== "function" && typeof Icon !== "object") return null;
+  return (
+    <span className="nav-icon" aria-hidden="true">
+      <Icon size={size} strokeWidth={1.5} />
+    </span>
+  );
+}
+
+function notificationIcon(notif) {
+  const type = notif.notification_type || notif.type;
+  if (type === "package_changed" || notif.reference_type === "subscription") return Package;
+  if (type === "low_stock") return TriangleAlert;
+  if (type === "due_date") return CalendarClock;
+  return Bell;
+}
+
 export function ClassicLayout({
-  session,
+  session = {},
   companyName,
   companyCode,
   companyLogo,
@@ -15,32 +54,31 @@ export function ClassicLayout({
   canSwitchBranch,
   currentBranchId,
   currentBranchName,
-  branches,
+  branches = [],
   handleSwitchBranch,
-  activeTab,
-  setActiveTab,
+  activeTab = "dashboard",
+  setActiveTab = () => {},
   activePurchaseSub = "new",
-  setError,
-  tabs,
-  pageBreadcrumb,
+  setError = () => {},
+  tabs = [],
+  pageBreadcrumb = { isNested: false, current: "" },
   theme,
-  hasThemeAccess,
   hasLanguageAccess = true,
+  handleToggleTheme,
   handleCycleTheme,
-  THEMES,
-  notifications,
-  unreadNotifCount,
+  notifications = [],
+  unreadNotifCount = 0,
   notifDropdownOpen,
-  setNotifDropdownOpen,
+  setNotifDropdownOpen = () => {},
   notifBellRef,
   handleMarkAllRead,
   handleMarkNotifRead,
   userDropdownOpen,
-  setUserDropdownOpen,
+  setUserDropdownOpen = () => {},
   userMenuRef,
   handleOpenEditProfile,
-  setShowMfaModal,
-  setShowLogoutConfirm,
+  setShowMfaModal = () => {},
+  setShowLogoutConfirm = () => {},
   availedPackages = [],
   children
 }) {
@@ -53,6 +91,9 @@ export function ClassicLayout({
   const isPurchaseCounter = activeTab === "purchases_new" || (activeTab === "purchases" && activePurchaseSub !== "history");
   const isSaleCounter = activeTab === "sales_new" || activeTab === "sales_checkout" || activeTab === "sales";
   const isCounter = isPurchaseCounter || isSaleCounter;
+  const onToggleTheme = handleToggleTheme || handleCycleTheme;
+  const ExpandIcon = isRtl ? ChevronLeft : ChevronRight;
+  const CollapseIcon = isRtl ? ChevronRight : ChevronLeft;
 
   function toggleSidebar() {
     setIsCollapsed(!isCollapsed);
@@ -60,7 +101,7 @@ export function ClassicLayout({
 
   return (
     <div className={`app-shell layout-classic ${isCollapsed ? "sidebar-collapsed" : ""} ${isCounter ? "pos-counter-active" : ""} ${isPurchaseCounter ? "purchase-counter-active" : ""}`}>
-      {/* Mobile Sticky Topbar */}
+      {/* Mobile topbar */}
       <div className="mobile-topbar">
         <button
           className="menu-toggle-btn"
@@ -68,21 +109,14 @@ export function ClassicLayout({
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           aria-label="Toggle navigation"
         >
-          ☰
+          <Menu size={18} strokeWidth={1.5} aria-hidden="true" />
         </button>
         <div className="mobile-brand">
           <img src="/logo.png" alt="DigitalMarkaz360" className="mobile-logo-img" />
           <span>{session.business_name || session.businessName || (isTopAdmin ? "SaaS Top Admin" : "DigitalMarkaz360")}</span>
         </div>
         {hasLanguageAccess && <LanguageSwitcher compact />}
-        <button
-          className="ghost-btn"
-          type="button"
-          onClick={handleCycleTheme}
-          title={hasThemeAccess ? "Cycle theme" : "Theme selection locked (Upgrade package)"}
-        >
-          {hasThemeAccess ? (THEMES.find((t) => t.key === theme)?.label || "🎨 Theme") : "🔒 Theme"}
-        </button>
+        {onToggleTheme && <DayNightSwitch theme={theme} onToggle={onToggleTheme} />}
       </div>
 
       {mobileMenuOpen && (
@@ -90,7 +124,6 @@ export function ClassicLayout({
       )}
 
       <aside className={`sidebar ${isCollapsed ? "collapsed" : ""} ${mobileMenuOpen ? "mobile-open" : ""}`}>
-        {/* Frozen Header: Logo, Website Name, Tagline & Collapse Toggle */}
         <div className="sidebar-header">
           <div className="brand-lockup">
             <img src="/logo.png" alt="DigitalMarkaz360" className="sidebar-logo-img" title="DigitalMarkaz360" />
@@ -103,14 +136,15 @@ export function ClassicLayout({
             className="collapse-toggle-btn"
             type="button"
             onClick={toggleSidebar}
-            title={isCollapsed ? "Expand sidebar (Wide view)" : "Collapse sidebar (Icon view)"}
+            title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
-            {isCollapsed ? "»" : "«"}
+            {isCollapsed
+              ? <ExpandIcon size={16} strokeWidth={1.5} aria-hidden="true" />
+              : <CollapseIcon size={16} strokeWidth={1.5} aria-hidden="true" />}
           </button>
         </div>
 
-        {/* Scrollable Body: Everything else (Nav Items + Footer) is scrollable */}
         <div className="sidebar-scrollable-body">
           <nav className="nav-list">
             {tabs.map((tab) => {
@@ -121,10 +155,19 @@ export function ClassicLayout({
 
               if (tab.subItems && tab.subItems.length > 0) {
                 const defaultSubKey = tab.subItems[0].key;
-
-                // Sub menu items are ONLY shown when related page is active, otherwise show main menu items only
                 const isManualClosed = Boolean(manuallyClosedGroups[tab.key]);
                 const isGroupOpen = Boolean(isTabActive && !isManualClosed);
+                const activateGroup = () => {
+                  setError("");
+                  if (isCollapsed) setIsCollapsed(false);
+                  if (!isTabActive) {
+                    setManuallyClosedGroups({});
+                    setActiveTab(defaultSubKey);
+                    setMobileMenuOpen(false);
+                  } else {
+                    setManuallyClosedGroups((prev) => ({ ...prev, [tab.key]: !isManualClosed }));
+                  }
+                };
 
                 return (
                   <div key={tab.key} className="nav-group">
@@ -135,57 +178,27 @@ export function ClassicLayout({
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
                           e.preventDefault();
-                          setError("");
-                          if (isCollapsed) {
-                            setIsCollapsed(false);
-                          }
-                          if (!isTabActive) {
-                            setManuallyClosedGroups({});
-                            setActiveTab(defaultSubKey);
-                            setMobileMenuOpen(false);
-                          } else {
-                            setManuallyClosedGroups((prev) => ({ ...prev, [tab.key]: !isManualClosed }));
-                          }
+                          activateGroup();
                         }
                       }}
-                      onClick={(e) => {
-                        setError("");
-                        if (isCollapsed) {
-                          setIsCollapsed(false);
-                        }
-                        if (!isTabActive) {
-                          setManuallyClosedGroups({});
-                          setActiveTab(defaultSubKey);
-                          setMobileMenuOpen(false);
-                        } else {
-                          setManuallyClosedGroups((prev) => ({ ...prev, [tab.key]: !isManualClosed }));
-                        }
-                      }}
+                      onClick={activateGroup}
                       title={tab.label}
                     >
-                      {isCollapsed && (
-                        <span className="nav-collapsed-abbr" aria-hidden="true">
-                          {isRtl ? tab.label.trim().split(/\s+/)[0] : tab.label.trim().slice(0, 2).toUpperCase()}
-                        </span>
-                      )}
-                      <span className="nav-label" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
+                      <NavIcon icon={tab.icon} />
+                      <span className="nav-label">
                         <span>{tab.label}</span>
                         {!isCollapsed && (
-                          <span
+                          <ChevronRight
                             className="nav-arrow"
-                            style={{
-                              fontSize: "0.7rem",
-                              transition: "transform 0.2s ease",
-                              transform: isGroupOpen ? "rotate(90deg)" : (isRtl ? "rotate(180deg)" : "rotate(0deg)")
-                            }}
-                          >
-                            ▶
-                          </span>
+                            size={16}
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                            style={{ transform: isGroupOpen ? "rotate(90deg)" : (isRtl ? "rotate(180deg)" : "rotate(0deg)") }}
+                          />
                         )}
                       </span>
                     </button>
 
-                    {/* Sliding Sub-Menu */}
                     {isGroupOpen && !isCollapsed && (
                       <div className="sub-nav-list">
                         {tab.subItems.map((sub) => {
@@ -206,6 +219,7 @@ export function ClassicLayout({
                               }}
                               title={sub.label}
                             >
+                              <NavIcon icon={sub.icon} />
                               <span className="nav-label sub-nav-label">{sub.label}</span>
                             </button>
                           );
@@ -229,11 +243,7 @@ export function ClassicLayout({
                   title={tab.label}
                   type="button"
                 >
-                  {isCollapsed && (
-                    <span className="nav-collapsed-abbr" aria-hidden="true">
-                      {isRtl ? tab.label.trim().split(/\s+/)[0] : tab.label.trim().slice(0, 2).toUpperCase()}
-                    </span>
-                  )}
+                  <NavIcon icon={tab.icon} />
                   <span className="nav-label">{tab.label}</span>
                 </button>
               );
@@ -249,7 +259,7 @@ export function ClassicLayout({
                     {hasLanguageAccess && (
                       <>
                         <label className="sidebar-section-label">
-                          🌐 Language / زبان
+                          Language / زبان
                         </label>
                         <LanguageSwitcher hasAccess={hasLanguageAccess} />
                       </>
@@ -259,8 +269,8 @@ export function ClassicLayout({
                   {availedPackages.length > 0 && (
                     <div className="sidebar-packages-card">
                       <div className="sidebar-packages-header">
-                        <span className="sidebar-packages-icon">📦</span>
-                        <span className="sidebar-packages-label">Availing Packages</span>
+                        <Package size={16} strokeWidth={1.5} aria-hidden="true" />
+                        <span className="sidebar-packages-label">Availing packages</span>
                       </div>
                       <div className="sidebar-packages-list">
                         {availedPackages.map((pkg, idx) => (
@@ -273,7 +283,7 @@ export function ClassicLayout({
                                 <span className="sidebar-package-branches">({pkg.branchCount} br)</span>
                               )}
                             </div>
-                            <span className={`status-pill ${pkg.statusClass}`} style={{ fontSize: "0.68rem", padding: "1px 6px" }}>
+                            <span className={`status-pill ${pkg.statusClass}`}>
                               {pkg.statusLabel}
                             </span>
                           </div>
@@ -292,9 +302,9 @@ export function ClassicLayout({
                   {availedPackages.length > 0 && (
                     <div
                       className="sidebar-package-collapsed-badge"
-                      title={`Availing Packages: ${availedPackages.map((p) => p.name).join(", ")}`}
+                      title={`Availing packages: ${availedPackages.map((p) => p.name).join(", ")}`}
                     >
-                      📦
+                      <Package size={16} strokeWidth={1.5} aria-hidden="true" />
                     </div>
                   )}
                 </>
@@ -306,19 +316,16 @@ export function ClassicLayout({
       </aside>
 
       <div className="main-viewport">
-        {/* Top Navbar */}
         <header className="top-navbar">
           <div className="top-navbar-left">
             <div className="top-identity-block">
               {companyLogo ? (
-                <img
-                  src={companyLogo}
-                  alt={companyName}
-                  className="top-company-logo-img"
-                />
+                <img src={companyLogo} alt={companyName} className="top-company-logo-img" />
               ) : (
-                <div className="top-company-icon-box">
-                  {isTopAdmin ? "🌐" : "🏢"}
+                <div className="top-company-icon-box" aria-hidden="true">
+                  {isTopAdmin
+                    ? <Globe size={18} strokeWidth={1.5} />
+                    : <Building2 size={18} strokeWidth={1.5} />}
                 </div>
               )}
 
@@ -328,13 +335,8 @@ export function ClassicLayout({
                     {companyName}
                   </span>
                   {companyCode && (
-                    <span className="top-company-code-badge" title={`Company Code: ${companyCode}`}>
+                    <span className="top-company-code-badge" title={`Company code: ${companyCode}`}>
                       {companyCode}
-                    </span>
-                  )}
-                  {!isTopAdmin && (
-                    <span className="top-status-pill" title="Subscription Status: Active Enterprise">
-                      ● {t("common.active", "Active")} Enterprise
                     </span>
                   )}
                 </div>
@@ -347,7 +349,7 @@ export function ClassicLayout({
                         className="top-branch-select"
                         value={currentBranchId || ""}
                         onChange={(e) => handleSwitchBranch(e.target.value)}
-                        title={`Active Branch: ${currentBranchName}`}
+                        title={`Active branch: ${currentBranchName}`}
                       >
                         {branches.map((b) => {
                           const isBranchExp =
@@ -356,12 +358,7 @@ export function ClassicLayout({
                             b.effective_status === "expired" ||
                             b.subscription_status === "expired";
                           return (
-                            <option
-                              key={b.id}
-                              value={b.id}
-                              disabled={isBranchExp}
-                              style={isBranchExp ? { color: "#ef4444", opacity: 0.6 } : {}}
-                            >
+                            <option key={b.id} value={b.id} disabled={isBranchExp}>
                               {b.name} {b.code ? `(${b.code})` : ""}{isBranchExp ? " [Expired]" : ""}
                             </option>
                           );
@@ -380,14 +377,7 @@ export function ClassicLayout({
 
           <div className="top-navbar-right">
             {hasLanguageAccess && <LanguageSwitcher />}
-            <button
-              className="top-theme-btn"
-              type="button"
-              onClick={handleCycleTheme}
-              title={hasThemeAccess ? `Theme: ${THEMES.find((t) => t.key === theme)?.name}` : "Theme selection locked"}
-            >
-              {hasThemeAccess ? (THEMES.find((t) => t.key === theme)?.label || "🎨 Theme") : "🔒 Theme (Locked)"}
-            </button>
+            {onToggleTheme && <DayNightSwitch theme={theme} onToggle={onToggleTheme} />}
 
             {!isTopAdmin && (
               <div className="notification-bell-container" ref={notifBellRef}>
@@ -396,17 +386,18 @@ export function ClassicLayout({
                   type="button"
                   onClick={() => setNotifDropdownOpen(!notifDropdownOpen)}
                   title={unreadNotifCount > 0 ? `${unreadNotifCount} unread notifications` : "Notifications"}
+                  aria-label={unreadNotifCount > 0 ? `Notifications, ${unreadNotifCount} unread` : "Notifications"}
                 >
-                  🔔
+                  <Bell size={18} strokeWidth={1.5} aria-hidden="true" />
                   {unreadNotifCount > 0 && (
-                    <span className="notification-badge">{unreadNotifCount > 99 ? "99+" : unreadNotifCount}</span>
+                    <span className="notification-badge tabular-nums">{unreadNotifCount > 99 ? "99+" : unreadNotifCount}</span>
                   )}
                 </button>
 
                 {notifDropdownOpen && (
                   <div className="notification-dropdown">
                     <div className="notification-dropdown-header">
-                      <span>🔔 Notifications</span>
+                      <span>Notifications</span>
                       {unreadNotifCount > 0 && (
                         <button className="mark-all-read" type="button" onClick={handleMarkAllRead}>
                           Mark all read
@@ -415,30 +406,33 @@ export function ClassicLayout({
                     </div>
                     {notifications.length === 0 ? (
                       <div className="notification-empty">
-                        <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>🔕</div>
-                        No notifications yet.
+                        <BellOff size={18} strokeWidth={1.5} aria-hidden="true" />
+                        <span>No notifications yet</span>
                       </div>
                     ) : (
-                      notifications.slice(0, 20).map((notif) => (
-                        <div
-                          key={notif.id}
-                          className={`notification-item ${!notif.is_read && !notif.isRead ? "unread" : ""}`}
-                          onClick={() => handleMarkNotifRead(notif)}
-                        >
-                          <span className="notif-icon">
-                            {notif.notification_type === "package_changed" || notif.type === "package_changed" || notif.reference_type === "subscription" ? "📦" : notif.type === "low_stock" || notif.notification_type === "low_stock" ? "⚠️" : notif.type === "due_date" || notif.notification_type === "due_date" ? "📅" : "🔔"}
-                          </span>
-                          <div className="notif-content">
-                            <p className="notif-title">{notif.title}</p>
-                            <p className="notif-message">{notif.message}</p>
-                            {(notif.due_date || notif.created_at) && (
-                              <span className="notif-time">
-                                {notif.due_date ? `Due: ${notif.due_date}` : notif.created_at}
-                              </span>
-                            )}
+                      notifications.slice(0, 20).map((notif) => {
+                        const NotifIcon = notificationIcon(notif);
+                        return (
+                          <div
+                            key={notif.id}
+                            className={`notification-item ${!notif.is_read && !notif.isRead ? "unread" : ""}`}
+                            onClick={() => handleMarkNotifRead(notif)}
+                          >
+                            <span className="notif-icon" aria-hidden="true">
+                              <NotifIcon size={16} strokeWidth={1.5} />
+                            </span>
+                            <div className="notif-content">
+                              <p className="notif-title">{notif.title}</p>
+                              <p className="notif-message">{notif.message}</p>
+                              {(notif.due_date || notif.created_at) && (
+                                <span className="notif-time">
+                                  {notif.due_date ? `Due: ${notif.due_date}` : notif.created_at}
+                                </span>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
                 )}
@@ -449,24 +443,27 @@ export function ClassicLayout({
               className="top-logout-btn"
               type="button"
               onClick={() => setShowLogoutConfirm(true)}
-              title={`Logout (${session.full_name || session.fullName})`}
+              title={`Logout (${session.full_name || session.fullName || ""})`}
             >
-              <span>🚪</span>
+              <LogOut size={16} strokeWidth={1.5} aria-hidden="true" />
               <span>Logout</span>
             </button>
 
             <div className="top-user-menu-container" ref={userMenuRef}>
-              <div
+              <button
+                type="button"
                 className={`top-user-chip clickable ${userDropdownOpen ? "active" : ""}`}
                 onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                title="Account Menu"
+                title="Account menu"
+                aria-haspopup="menu"
+                aria-expanded={Boolean(userDropdownOpen)}
               >
                 <span className="top-user-avatar">
                   {(session.full_name || session.fullName || "U").charAt(0).toUpperCase()}
                 </span>
                 <span className="top-user-name">{session.full_name || session.fullName}</span>
-                <span className="dropdown-caret" style={{ fontSize: "0.7rem", opacity: 0.7 }}>▾</span>
-              </div>
+                <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" />
+              </button>
 
               {userDropdownOpen && (
                 <div className="top-user-dropdown-menu">
@@ -475,8 +472,8 @@ export function ClassicLayout({
                     <p className="top-user-dropdown-email">{session.email}</p>
                     <span className="top-user-dropdown-role">{session.role_name || session.roleName}</span>
                     {session.business_name && (
-                      <p className="small muted" style={{ margin: "4px 0 0 0", fontSize: "0.74rem" }}>
-                        🏢 {session.business_name}
+                      <p className="small muted top-user-dropdown-business">
+                        {session.business_name}
                       </p>
                     )}
                   </div>
@@ -489,7 +486,7 @@ export function ClassicLayout({
                       setActiveTab("dashboard");
                     }}
                   >
-                    <span>🔔</span> View All Notifications
+                    <Bell size={16} strokeWidth={1.5} aria-hidden="true" /> View all notifications
                   </button>
 
                   <button
@@ -497,7 +494,7 @@ export function ClassicLayout({
                     className="top-user-dropdown-item"
                     onClick={handleOpenEditProfile}
                   >
-                    <span>✏️</span> Edit Profile
+                    <Pencil size={16} strokeWidth={1.5} aria-hidden="true" /> Edit profile
                   </button>
 
                   {!session?.totpSuspended && (
@@ -508,15 +505,12 @@ export function ClassicLayout({
                       setUserDropdownOpen(false);
                       setShowMfaModal(true);
                     }}
-                    title="Configure Multi-Factor Authentication"
+                    title="Configure multi-factor authentication"
                   >
-                    <span>{session.mfa_enabled || session.mfaEnabled ? "🔐" : "🛡️"}</span>
-                    <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flex: 1 }}>
-                      <span>Two-Factor Auth</span>
-                      <span
-                        className={`badge ${session.mfa_enabled || session.mfaEnabled ? "badge-success" : "badge-neutral"}`}
-                        style={{ fontSize: "0.68rem", padding: "1px 6px" }}
-                      >
+                    <ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" />
+                    <span className="top-user-dropdown-item-main">
+                      <span>Two-factor auth</span>
+                      <span className={`badge ${session.mfa_enabled || session.mfaEnabled ? "badge-success" : "badge-neutral"}`}>
                         {session.mfa_enabled || session.mfaEnabled ? "Active" : "Setup"}
                       </span>
                     </span>
@@ -531,7 +525,7 @@ export function ClassicLayout({
                       setShowLogoutConfirm(true);
                     }}
                   >
-                    <span>🚪</span> Logout
+                    <LogOut size={16} strokeWidth={1.5} aria-hidden="true" /> Logout
                   </button>
                 </div>
               )}
@@ -539,25 +533,26 @@ export function ClassicLayout({
           </div>
         </header>
 
-        {/* ROW 2: Slim Page Indicator Bar */}
         <div className="page-breadcrumb-bar">
-          <div className="page-breadcrumb-content" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
+          <div className="page-breadcrumb-content">
             {pageBreadcrumb.isNested ? (
-              <div className="breadcrumb-trail" style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden" }}>
+              <div className="breadcrumb-trail">
                 <span className="breadcrumb-parent">
-                  {pageBreadcrumb.parentIcon && <span className="breadcrumb-icon">{pageBreadcrumb.parentIcon}</span>}
+                  <NavIcon icon={pageBreadcrumb.parentIcon} />
                   <span>{pageBreadcrumb.parent}</span>
                 </span>
-                <span className="breadcrumb-separator">›</span>
+                <span className="breadcrumb-separator" aria-hidden="true">
+                  <ChevronRight size={16} strokeWidth={1.5} style={isRtl ? { transform: "rotate(180deg)" } : undefined} />
+                </span>
                 <span className="breadcrumb-current">
-                  {pageBreadcrumb.currentIcon && <span className="breadcrumb-icon">{pageBreadcrumb.currentIcon}</span>}
+                  <NavIcon icon={pageBreadcrumb.currentIcon} />
                   <span>{pageBreadcrumb.current}</span>
                 </span>
               </div>
             ) : (
-              <div className="breadcrumb-trail" style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden" }}>
+              <div className="breadcrumb-trail">
                 <span className="breadcrumb-current">
-                  {pageBreadcrumb.currentIcon && <span className="breadcrumb-icon">{pageBreadcrumb.currentIcon}</span>}
+                  <NavIcon icon={pageBreadcrumb.currentIcon} />
                   <span>{pageBreadcrumb.current}</span>
                 </span>
               </div>
@@ -567,7 +562,6 @@ export function ClassicLayout({
           </div>
         </div>
 
-        {/* Content Frame */}
         <main className="main-content">
           {children}
         </main>
@@ -575,3 +569,8 @@ export function ClassicLayout({
     </div>
   );
 }
+
+// One shell, named for what it is. ClassicLayout remains the file's export
+// for existing imports; Executive/Modern re-export this same component.
+export const AppShell = ClassicLayout;
+export default ClassicLayout;

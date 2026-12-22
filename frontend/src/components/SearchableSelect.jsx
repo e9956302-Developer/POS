@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { Check, ChevronDown, Lock, Search, X } from "lucide-react";
 
 /**
  * SearchableSelect
@@ -324,11 +325,11 @@ export function SearchableSelect({
           transition: "border-color 0.15s ease, box-shadow 0.15s ease",
           boxSizing: "border-box",
           minHeight: "42px",
-          gap: "0.35rem"
+          gap: "0.25rem"
         }}
       >
         {showIcons && (
-          <span style={{ fontSize: "0.95rem", opacity: 0.6, flexShrink: 0, userSelect: "none" }}>🔍</span>
+          <span style={{ fontSize: "0.95rem", opacity: 0.6, flexShrink: 0, userSelect: "none" }}><Search size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
         )}
 
         <input
@@ -355,14 +356,14 @@ export function SearchableSelect({
             fontSize: "0.88rem",
             fontWeight: selectedOption && !isTyping ? 600 : 400,
             cursor: disabled ? "not-allowed" : "text",
-            padding: "0.35rem 0",
+            padding: "0.25rem 0",
             fontFamily: "inherit"
           }}
         />
 
-        {/* Clear (✕) & Dropdown Arrow (▼) Buttons */}
+        {/* Clear and dropdown buttons */}
         {showIcons && (
-          <div style={{ display: "flex", alignItems: "center", gap: "0.2rem", flexShrink: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.25rem", flexShrink: 0 }}>
             {allowClear && selectedOption && !disabled && (
               <button
                 type="button"
@@ -374,7 +375,7 @@ export function SearchableSelect({
                   background: "transparent",
                   color: "var(--muted)",
                   cursor: "pointer",
-                  padding: "2px 6px",
+                  padding: "2px 4px",
                   fontSize: "0.85rem",
                   borderRadius: "4px",
                   lineHeight: 1,
@@ -385,7 +386,7 @@ export function SearchableSelect({
                 onMouseEnter={(e) => (e.currentTarget.style.color = "var(--danger)")}
                 onMouseLeave={(e) => (e.currentTarget.style.color = "var(--muted)")}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             )}
 
@@ -408,7 +409,7 @@ export function SearchableSelect({
                 background: "transparent",
                 color: "var(--muted)",
                 cursor: disabled ? "not-allowed" : "pointer",
-                padding: "4px 6px",
+                padding: "4px 4px",
                 fontSize: "0.75rem",
                 borderRadius: "4px",
                 lineHeight: 1,
@@ -416,7 +417,7 @@ export function SearchableSelect({
                 transition: "transform 0.15s ease"
               }}
             >
-              ▼
+              <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
             </button>
           </div>
         )}
@@ -436,7 +437,7 @@ export function SearchableSelect({
             background: "var(--surface)",
             border: "1.5px solid var(--border)",
             borderRadius: "10px",
-            boxShadow: "0 10px 25px rgba(0, 0, 0, 0.25), 0 4px 10px rgba(0, 0, 0, 0.1)",
+            boxShadow: "var(--shadow-md)",
             zIndex: 9999,
             overflow: "hidden",
             boxSizing: "border-box"
@@ -454,14 +455,14 @@ export function SearchableSelect({
             {filteredOptions.length === 0 ? (
               <div
                 style={{
-                  padding: "0.85rem 0.75rem",
+                  padding: "0.75rem 0.75rem",
                   textAlign: "center",
                   color: "var(--muted)",
                   fontSize: "0.84rem"
                 }}
               >
-                <span>🚫 No matching options found.</span>
-                <p className="small muted" style={{ margin: "0.2rem 0 0 0", fontSize: "0.74rem" }}>
+                <span> No matching options found.</span>
+                <p className="small muted" style={{ margin: "0.25rem 0 0 0", fontSize: "0.74rem" }}>
                   Only pre-existing items can be chosen.
                 </p>
               </div>
@@ -480,7 +481,7 @@ export function SearchableSelect({
                     }}
                     onMouseEnter={() => setHighlightedIndex(idx)}
                     style={{
-                      padding: "0.45rem 0.65rem",
+                      padding: "0.5rem 0.75rem",
                       borderRadius: "6px",
                       cursor: opt.disabled ? "not-allowed" : "pointer",
                       background: isSelected
@@ -517,8 +518,8 @@ export function SearchableSelect({
                       )}
                     </div>
                     {isSelected && (
-                      <span style={{ color: "var(--primary)", fontWeight: 800, fontSize: "0.85rem", flexShrink: 0 }}>
-                        ✓
+                      <span style={{ color: "var(--primary)", fontWeight: 600, fontSize: "0.85rem", flexShrink: 0 }}>
+                        <Check size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                       </span>
                     )}
                   </div>
@@ -530,7 +531,7 @@ export function SearchableSelect({
           {/* Quick Item Counter Footer */}
           <div
             style={{
-              padding: "0.3rem 0.6rem",
+              padding: "0.25rem 0.5rem",
               background: "var(--surface-strong)",
               borderTop: "1px solid var(--border)",
               fontSize: "0.72rem",
@@ -546,7 +547,7 @@ export function SearchableSelect({
                 ? `${parsedOptions.length} items`
                 : `Showing ${filteredOptions.length} of ${parsedOptions.length} matches`}
             </span>
-            <span style={{ fontWeight: 600 }}>🔒 Pre-existing items only</span>
+            <span style={{ fontWeight: 600 }}><Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Pre-existing items only</span>
           </div>
         </div>
       )}

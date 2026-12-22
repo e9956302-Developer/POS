@@ -11,6 +11,7 @@ import { PartnerDividendPayoutModal } from "../components/PartnerDividendPayoutM
 import { PartnerVoucherModal } from "../components/PartnerVoucherModal.jsx";
 import { ConfirmModal } from "../components/ConfirmModal.jsx";
 import { formatRoleName } from "../utils/roles.js";
+import { Ban, Eye, EyeOff, KeyRound, Lock, ShieldCheck, Trash2, TriangleAlert, Upload, X } from "lucide-react";
 
 const permissionMatrix = [
   { pageKey: "dashboard", label: "Dashboard", actions: ["view"] },
@@ -591,7 +592,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
     setIsSavingCompany(true);
     try {
       const saved = await api.updateCompanyProfile(companyForm);
-      setMessage("Company details and logo updated successfully! Changes will appear in your top bar, invoices, and reports.");
+      setMessage("Company details and logo updated successfully. Changes will appear in your top bar, invoices, and reports.");
       context.refreshAll();
     } catch (saveError) {
       setError(saveError.message);
@@ -896,13 +897,13 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
       {error && (
         <div className="alert error" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span>{error}</span>
-          <button type="button" className="close-btn" onClick={() => setError("")} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit" }}>✕</button>
+          <button type="button" className="close-btn" onClick={() => setError("")} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit" }}><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
         </div>
       )}
       {message && (
         <div className="alert success" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span>{message}</span>
-          <button type="button" className="close-btn" onClick={() => setMessage("")} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit" }}>✕</button>
+          <button type="button" className="close-btn" onClick={() => setMessage("")} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit" }}><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
         </div>
       )}
 
@@ -941,7 +942,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                   <button
                     type="button"
                     className="btn-sm ghost-btn"
-                    style={{ padding: "0 0.35rem", fontSize: "0.72rem", height: "18px" }}
+                    style={{ padding: "0 0.25rem", fontSize: "0.72rem", height: "18px" }}
                     onClick={() => {
                       const clean = (businessForm.name || "BIZ").replace(/[^a-zA-Z0-9\s]/g, "");
                       const words = clean.split(/\s+/).filter(Boolean);
@@ -956,7 +957,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                     }}
                     title="Auto-derive code from company name"
                   >
-                    ⚡ Auto
+                    Auto
                   </button>
                 </div>
                 <input
@@ -981,14 +982,14 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                   <button
                     type="button"
                     className="btn-sm ghost-btn"
-                    style={{ padding: "0 0.35rem", fontSize: "0.72rem", height: "18px" }}
+                    style={{ padding: "0 0.25rem", fontSize: "0.72rem", height: "18px" }}
                     onClick={() => {
                       const bCode = businessForm.code ? `${businessForm.code}-01` : "BR-01";
                       setBusinessForm((prev) => ({ ...prev, branchCode: bCode }));
                     }}
                     title="Auto-derive initial branch code"
                   >
-                    ⚡ Auto
+                    Auto
                   </button>
                 </div>
                 <input
@@ -1052,7 +1053,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                   setBusinessSearch(e.target.value);
                   setBusinessPage(1);
                 }}
-                placeholder="🔍 Search company name or code..."
+                placeholder="Search company name or code..."
               />
               {businessSearch && (
                 <button
@@ -1135,10 +1136,10 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                 <span>Add Branch</span>
                 <span
                   className={`status-pill ${isBranchLimitReached ? "status-warning" : "status-success"}`}
-                  style={{ fontSize: "0.78rem", fontWeight: 600, padding: "0.2rem 0.6rem" }}
+                  style={{ fontSize: "0.78rem", fontWeight: 600, padding: "0.25rem 0.5rem" }}
                   title="Subscription package branch limit"
                 >
-                  🏢 {branches.length} / {maxBranchesAllowed === 0 ? "Unlimited" : `${maxBranchesAllowed} allowed`}
+                  {branches.length} / {maxBranchesAllowed === 0 ? "Unlimited" : `${maxBranchesAllowed} allowed`}
                 </span>
               </div>
             }
@@ -1151,15 +1152,15 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                   marginBottom: "1rem",
                   padding: "0.75rem 1rem",
                   borderRadius: "8px",
-                  border: "1px solid #f59e0b",
-                  background: "rgba(245, 158, 11, 0.1)",
-                  color: "#b45309",
+                  border: "1px solid var(--warning)",
+                  background: "var(--warning-bg)",
+                  color: "var(--warning)",
                   display: "flex",
                   alignItems: "flex-start",
                   gap: "0.75rem"
                 }}
               >
-                <span style={{ fontSize: "1.25rem", lineHeight: 1 }}>⚠️</span>
+                <span style={{ fontSize: "1.25rem", lineHeight: 1 }}><TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                 <div>
                   <strong>Branch Limit Reached ({branches.length} of {maxBranchesAllowed} allowed)</strong>
                   <p style={{ margin: "0.25rem 0 0 0", fontSize: "0.85rem", color: "inherit" }}>
@@ -1195,7 +1196,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                     type="button"
                     className="btn-sm ghost-btn"
                     disabled={isBranchLimitReached}
-                    style={{ padding: "0 0.35rem", fontSize: "0.72rem", height: "18px" }}
+                    style={{ padding: "0 0.25rem", fontSize: "0.72rem", height: "18px" }}
                     onClick={() => {
                       const bizPrefix = branches[0]?.code?.split("-")[0] || "BR";
                       setBranchForm((prev) => ({
@@ -1205,7 +1206,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                     }}
                     title="Auto-derive branch code based on company code"
                   >
-                    ⚡ Auto
+                    Auto
                   </button>
                 </div>
                 <input
@@ -1257,7 +1258,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                   setBranchSearch(e.target.value);
                   setBranchPage(1);
                 }}
-                placeholder="🔍 Search branches by name or code..."
+                placeholder="Search branches by name or code..."
               />
               {branchSearch && (
                 <button
@@ -1303,22 +1304,22 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                             justifyContent: "space-between",
                             alignItems: "center",
                             gap: "0.75rem",
-                            padding: "0.85rem 0"
+                            padding: "0.75rem 0"
                           }}
                         >
                           <div style={{ minWidth: 0, flex: 1 }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "4px", flexWrap: "wrap" }}>
                               <strong style={{ fontSize: "1.02rem" }}>{b.name}</strong>
                               <span className="font-mono text-muted" style={{ fontSize: "0.85rem" }}>({b.code})</span>
                             </div>
                             <p className="muted" style={{ margin: "2px 0", fontSize: "0.85rem" }}>{b.address || "No address provided"}</p>
-                            <div style={{ marginTop: "4px", display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                            <div style={{ marginTop: "4px", display: "flex", alignItems: "center", gap: "4px", flexWrap: "wrap" }}>
                               <span style={{ fontSize: "0.82rem", fontWeight: "600", color: "var(--text-muted)" }}>
                                 Package: {b.plan_name || "Starter"}
                               </span>
                               {Number(b.is_active) === 0 && (
                                 <span className="status-pill status-danger" style={{ fontSize: "0.75rem", padding: "2px 8px" }} title="Staff assigned to this branch cannot log in or operate">
-                                  🔴 Branch Deactivated
+                                   Branch Deactivated
                                 </span>
                               )}
                               {b.effective_status === "active" && !b.is_expiring_soon && (
@@ -1333,38 +1334,38 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                               )}
                               {b.is_expiring_soon && (
                                 <span className="status-pill status-warning" style={{ fontSize: "0.75rem", padding: "2px 8px" }}>
-                                  ⚠️ Expiring Soon ({b.days_left}d left)
+                                  <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Expiring Soon ({b.days_left}d left)
                                 </span>
                               )}
                               {b.effective_status === "grace" && (
                                 <span className="status-pill status-warning" style={{ fontSize: "0.75rem", padding: "2px 8px" }}>
-                                  ⚠️ Grace Period {b.grace_ends_on ? `(Until ${new Date(b.grace_ends_on).toLocaleDateString()})` : ""}
+                                  <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Grace Period {b.grace_ends_on ? `(Until ${new Date(b.grace_ends_on).toLocaleDateString()})` : ""}
                                 </span>
                               )}
                               {b.effective_status === "expired" && (
                                 <span className="status-pill status-danger" style={{ fontSize: "0.75rem", padding: "2px 8px" }}>
-                                  ⛔ Subscription Expired (Operational access suspended)
+                                  <Ban size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Subscription Expired (Operational access suspended)
                                 </span>
                               )}
                             </div>
                           </div>
-                          <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexShrink: 0, whiteSpace: "nowrap" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0, whiteSpace: "nowrap" }}>
                             <button
                               type="button"
                               className="secondary-btn btn-sm"
                               onClick={() => openEditBranchModal(b)}
                               title="Edit branch details"
-                              style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "0.4rem 0.75rem" }}
+                              style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "0.5rem 0.75rem" }}
                             >
-                              ✏️ Edit
+                              Edit
                             </button>
                             <button
                               type="button"
                               className="ghost-btn btn-sm"
                               style={{
-                                color: "#ef4444",
-                                borderColor: "rgba(239, 68, 68, 0.4)",
-                                padding: "0.4rem 0.75rem",
+                                color: "var(--danger)",
+                                borderColor: "var(--danger-border)",
+                                padding: "0.5rem 0.75rem",
                                 display: "inline-flex",
                                 alignItems: "center",
                                 gap: "4px"
@@ -1372,7 +1373,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                               onClick={() => setDeletingBranch(b)}
                               title="Delete branch"
                             >
-                              🗑️ Delete
+                              Delete
                             </button>
                           </div>
                         </div>
@@ -1473,7 +1474,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                   setStaffSearch(e.target.value);
                   setStaffPage(1);
                 }}
-                placeholder="🔍 Search staff by name, email, or role..."
+                placeholder="Search staff by name, email, or role..."
               />
               {staffSearch && (
                 <button
@@ -1515,7 +1516,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                           <th style={{ minWidth: "120px", whiteSpace: "nowrap" }}>Role</th>
                           <th style={{ minWidth: "120px", whiteSpace: "nowrap" }}>Branch</th>
                           <th style={{ minWidth: "95px", whiteSpace: "nowrap" }}>Status</th>
-                          <th style={{ minWidth: "140px", textAlign: "right", whiteSpace: "nowrap" }}>Actions</th>
+                          <th style={{ minWidth: "140px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1545,7 +1546,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                                 <td>
                                   {isSuperAdmin || isSelf ? (
                                     <span className="badge success" title="Primary Admin accounts cannot be deactivated">
-                                      🛡️ Active (Protected)
+                                      <ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Active (Protected)
                                     </span>
                                   ) : (
                                     <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
@@ -1557,18 +1558,18 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                                         size="sm"
                                       />
                                       {!Boolean(user.is_active) && (
-                                        <span style={{ fontSize: "0.72rem", color: "#f87171", fontWeight: 600 }} title="This staff member cannot log in and will be instructed to contact you (Company Admin)">
-                                          ⛔ Inactive
+                                        <span style={{ fontSize: "0.72rem", color: "var(--danger)", fontWeight: 600 }} title="This staff member cannot log in and will be instructed to contact you (Company Admin)">
+                                          <Ban size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Inactive
                                         </span>
                                       )}
                                     </div>
                                   )}
                                 </td>
                                 <td>
-                                  <div className="row-actions" style={{ gap: "0.4rem" }}>
+                                  <div className="row-actions" style={{ gap: "0.5rem" }}>
                                     {isSuperAdmin ? (
                                       <span className="badge muted" style={{ fontSize: "0.78rem" }} title="Company Super Admin rights are governed directly by your SaaS subscription package">
-                                        📦 Package Managed
+                                        Package Managed
                                       </span>
                                     ) : (
                                       <>
@@ -1579,7 +1580,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                                           title={`Edit details for ${user.full_name}`}
                                           style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}
                                         >
-                                          ✏️ Edit
+                                          Edit
                                         </button>
                                         <button className="ghost-btn btn-sm" type="button" onClick={() => startEdit(user)}>
                                           Restrictions
@@ -1595,7 +1596,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                                       title={`Reset password for ${user.full_name}`}
                                       style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}
                                     >
-                                      🔑
+                                      <KeyRound size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                                     </button>
 
                                     {!isSuperAdmin && !isSelf && (
@@ -1604,9 +1605,9 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                                         type="button"
                                         onClick={() => setDeletingUser(user)}
                                         title={`Delete staff member ${user.full_name}`}
-                                        style={{ color: "#ef4444", borderColor: "rgba(239, 68, 68, 0.4)" }}
+                                        style={{ color: "var(--danger)", borderColor: "var(--danger-border)" }}
                                       >
-                                        🗑️
+                                        <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                                       </button>
                                     )}
                                   </div>
@@ -1649,7 +1650,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                     </p>
                   </div>
                   <button className="btn-sm ghost-btn" type="button" onClick={() => setEditingUserId("")}>
-                    ✕ Close
+                    Close
                   </button>
                 </div>
 
@@ -1660,7 +1661,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                   subscriptionPlanName={context.session?.subscriptionPlan?.name || "Active SaaS Plan"}
                   allowedPages={allowedPages}
                   onSaved={async () => {
-                    setMessage("Staff user permissions updated and saved successfully!");
+                    setMessage("Staff user permissions updated and saved successfully.");
                     await refreshAdminData();
                   }}
                   onCancel={() => setEditingUserId("")}
@@ -1686,7 +1687,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
             subscriptionPlanName={context.session?.subscriptionPlan?.name || "Active SaaS Plan"}
             allowedPages={allowedPages}
             onSaved={async () => {
-              setMessage("Permissions updated and saved successfully!");
+              setMessage("Permissions updated and saved successfully.");
               await refreshAdminData();
             }}
           />
@@ -1751,10 +1752,10 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                   </select>
                 </label>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", fontSize: "0.75rem" }}>
-                  <span style={{ padding: "2px 6px", borderRadius: "4px", background: "#ecfdf5", color: "#065f46" }}>● Capital Account</span>
-                  <span style={{ padding: "2px 6px", borderRadius: "4px", background: "#eff6ff", color: "#1e40af" }}>● Current / Profit</span>
-                  <span style={{ padding: "2px 6px", borderRadius: "4px", background: "#fffbeb", color: "#92400e" }}>● Dividend Payable</span>
-                  <span style={{ padding: "2px 6px", borderRadius: "4px", background: "#fef2f2", color: "#991b1b" }}>● Negative Balance</span>
+                  <span style={{ padding: "2px 4px", borderRadius: "4px", background: "var(--positive-bg)", color: "var(--positive)" }}>● Capital Account</span>
+                  <span style={{ padding: "2px 4px", borderRadius: "4px", background: "var(--info-bg)", color: "var(--info)" }}>● Current / Profit</span>
+                  <span style={{ padding: "2px 4px", borderRadius: "4px", background: "var(--warning-bg)", color: "var(--warning)" }}>● Dividend Payable</span>
+                  <span style={{ padding: "2px 4px", borderRadius: "4px", background: "var(--danger-bg)", color: "var(--danger)" }}>● Negative Balance</span>
                 </div>
               </div>
               {partners.length === 0 ? (
@@ -1775,27 +1776,27 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                         justifyContent: "space-between",
                         alignItems: "center",
                         flexWrap: "wrap",
-                        gap: "10px",
+                        gap: "8px",
                         padding: "12px",
                         borderBottom: "1px solid var(--border)"
                       }}
                     >
                       <div style={{ minWidth: "200px" }}>
-                        <div style={{ fontWeight: "700", fontSize: "0.98rem" }}>{p.name}</div>
-                        <p className="muted" style={{ margin: "2px 0 6px 0", fontSize: "0.8rem" }}>
+                        <div style={{ fontWeight: 600, fontSize: "0.98rem" }}>{p.name}</div>
+                        <p className="muted" style={{ margin: "2px 0 4px 0", fontSize: "0.8rem" }}>
                           {p.phone || "No phone"} {p.cnic ? `| CNIC: ${p.cnic}` : ""}
                         </p>
-                        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", fontSize: "0.76rem" }}>
-                          <span style={{ background: "#ecfdf5", color: "#065f46", padding: "2px 6px", borderRadius: "4px", fontWeight: "600", border: "1px solid #a7f3d0" }}>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", fontSize: "0.76rem" }}>
+                          <span style={{ background: "var(--positive-bg)", color: "var(--positive)", padding: "2px 4px", borderRadius: "4px", fontWeight: "600", border: "1px solid var(--positive-border)" }}>
                             Capital Account: PKR {capAcc.toLocaleString()}
                           </span>
-                          <span style={{ background: profitAcc < 0 ? "#fef2f2" : "#eff6ff", color: profitAcc < 0 ? "#991b1b" : "#1e40af", padding: "2px 6px", borderRadius: "4px", fontWeight: "600", border: profitAcc < 0 ? "1px solid #fecaca" : "1px solid #bfdbfe" }}>
+                          <span style={{ background: profitAcc < 0 ? "var(--danger-bg)" : "var(--info-bg)", color: profitAcc < 0 ? "var(--danger)" : "var(--info)", padding: "2px 4px", borderRadius: "4px", fontWeight: "600", border: profitAcc < 0 ? "1px solid var(--danger-border)" : "1px solid var(--info-border)" }}>
                             Current / Profit: PKR {profitAcc.toLocaleString()}
                           </span>
-                          <span style={{ background: "#fffbeb", color: "#92400e", padding: "2px 6px", borderRadius: "4px", fontWeight: "600", border: "1px solid #fde68a" }}>
+                          <span style={{ background: "var(--warning-bg)", color: "var(--warning)", padding: "2px 4px", borderRadius: "4px", fontWeight: "600", border: "1px solid var(--warning-fg)" }}>
                             Dividend Payable: PKR {divPayable.toLocaleString()}
                           </span>
-                          <span style={{ background: "var(--surface-strong)", color: "var(--text)", padding: "2px 6px", borderRadius: "4px", fontWeight: "700", border: "1px solid var(--border)" }}>
+                          <span style={{ background: "var(--surface-strong)", color: "var(--text)", padding: "2px 4px", borderRadius: "4px", fontWeight: 600, border: "1px solid var(--border)" }}>
                             Net Equity: PKR {netEquity.toLocaleString()}
                           </span>
                           {divPayable > 0 && (
@@ -1805,20 +1806,20 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                               onClick={() => setDividendPayoutPartner(p)}
                               style={{ padding: "2px 8px", fontSize: "0.75rem" }}
                             >
-                              💵 Pay Dividend
+                              Pay Dividend
                             </button>
                           )}
                         </div>
                       </div>
 
-                      <div style={{ display: "flex", gap: "6px" }}>
+                      <div style={{ display: "flex", gap: "4px" }}>
                         <button
                           type="button"
                           className="secondary-btn btn-sm"
                           onClick={() => openEditPartner(p)}
                           title="Edit partner name, phone, and CNIC details"
                         >
-                          ✏️ Edit Details
+                          Edit Details
                         </button>
                         <button
                           type="button"
@@ -1826,7 +1827,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                           onClick={() => setSelectedPartnerForDeposit(p)}
                           title="Record capital deposit or personal drawing/withdrawal"
                         >
-                          ➕ Capital In / Out
+                          Capital In / Out
                         </button>
                         <button
                           type="button"
@@ -1834,7 +1835,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                           onClick={() => setSelectedPartnerForLedger(p)}
                           title="View complete partner account ledger and transaction history"
                         >
-                          📖 Ledger
+                          Ledger
                         </button>
                       </div>
                     </div>
@@ -1858,9 +1859,9 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                       <th style={{ minWidth: "130px", whiteSpace: "nowrap" }}>Branch</th>
                       <th style={{ minWidth: "130px", whiteSpace: "nowrap" }}>Code / Location</th>
                       <th style={{ minWidth: "220px", whiteSpace: "nowrap" }}>Configured Partner Equity Shares</th>
-                      <th style={{ minWidth: "120px", textAlign: "right", whiteSpace: "nowrap" }}>Total Allocation</th>
+                      <th style={{ minWidth: "120px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Total Allocation</th>
                       <th style={{ minWidth: "95px", textAlign: "center", whiteSpace: "nowrap" }}>Status</th>
-                      <th style={{ minWidth: "110px", textAlign: "right", whiteSpace: "nowrap" }}>Actions</th>
+                      <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1880,17 +1881,17 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                             id={`branch-equity-row-${b.id}`}
                             className={isLastEdited ? "highlight-pulse" : ""}
                             style={{
-                              background: isSelected ? "rgba(59, 130, 246, 0.08)" : "transparent",
+                              background: isSelected ? "var(--info-bg)" : "transparent",
                               transition: "background 0.3s ease"
                             }}
                           >
                             <td>
-                              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
                                 <strong>{b.name}</strong>
                                 {isSelected && (
                                   <span
                                     className="status-pill active"
-                                    style={{ fontSize: "0.7rem", padding: "1px 6px" }}
+                                    style={{ fontSize: "0.7rem", padding: "1px 4px" }}
                                     title="Shares loaded in editor panel below"
                                   >
                                     Editing Below
@@ -1901,7 +1902,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                             <td className="muted">{b.code || "—"} &bull; {b.address || "Branch"}</td>
                             <td>
                               {b.shares && b.shares.length > 0 ? (
-                                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                                <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
                                   {b.shares.map((s) => (
                                     <span
                                       key={s.partner_id}
@@ -1914,7 +1915,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                                         fontWeight: "600"
                                       }}
                                     >
-                                      🤝 {s.partner_name}: <strong style={{ color: "var(--primary)" }}>{Number(s.share_percentage).toFixed(2)}%</strong>
+                                      {s.partner_name}: <strong style={{ color: "var(--primary)" }}>{Number(s.share_percentage).toFixed(2)}%</strong>
                                     </span>
                                   ))}
                                 </div>
@@ -1924,7 +1925,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                                 </span>
                               )}
                             </td>
-                            <td style={{ textAlign: "right", fontWeight: "700" }}>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
                               <span style={{ color: b.isConfigured ? "var(--positive)" : "var(--danger)" }}>
                                 {b.totalPercentage ? `${b.totalPercentage.toFixed(2)}%` : "0.00%"}
                               </span>
@@ -1938,14 +1939,14 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                                 <span className="status-pill inactive" style={{ fontSize: "0.75rem" }}>Not Configured</span>
                               )}
                             </td>
-                            <td style={{ textAlign: "right" }}>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                               <button
                                 type="button"
                                 className="secondary-btn btn-sm"
-                                style={{ padding: "4px 10px", fontSize: "0.82rem" }}
+                                style={{ padding: "4px 8px", fontSize: "0.82rem" }}
                                 onClick={() => handleEditBranchShares(b.id)}
                               >
-                                ✏️ Edit Shares
+                                Edit Shares
                               </button>
                             </td>
                           </tr>
@@ -1983,10 +1984,10 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                 </label>
 
                 {selectedBranchShares && (
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "1.2rem" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "1.25rem" }}>
                     <span className="muted" style={{ fontSize: "0.85rem" }}>Active Branch:</span>
                     <strong style={{ color: "var(--primary)", fontSize: "0.95rem" }}>
-                      🏢 {branches.find((b) => String(b.id) === String(selectedBranchShares))?.name || "Selected Branch"}
+                      {branches.find((b) => String(b.id) === String(selectedBranchShares))?.name || "Selected Branch"}
                     </strong>
                   </div>
                 )}
@@ -2012,7 +2013,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                             <strong>{share.partner_name}</strong>
                           </td>
                           <td>
-                            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
                               <input
                                 type="number"
                                 step="0.01"
@@ -2039,7 +2040,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                       flexWrap: "wrap",
                       gap: "1rem",
                       padding: "0.75rem 1rem",
-                      background: "var(--surface-hover, rgba(0,0,0,0.02))",
+                      background: "var(--surface-hover)",
                       borderRadius: "8px",
                       border: "1px solid var(--border)"
                     }}
@@ -2047,12 +2048,12 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                     <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
                       <span
                         style={{
-                          fontWeight: "700",
+                          fontWeight: 600,
                           fontSize: "0.98rem",
                           color: Math.abs(currentShareTotal - 100) < 0.01 ? "var(--positive)" : "var(--danger)"
                         }}
                       >
-                        Total: {currentShareTotal.toFixed(2)}% {Math.abs(currentShareTotal - 100) < 0.01 ? "✓ Valid (100%)" : `(Must equal 100%)`}
+                        Total: {currentShareTotal.toFixed(2)}% {Math.abs(currentShareTotal - 100) < 0.01 ? "Valid (100%)" : `(Must equal 100%)`}
                       </span>
                       {branchShareData.length > 1 && (
                         <button
@@ -2070,7 +2071,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                           }}
                           title="Distribute 100% equally among all partners"
                         >
-                          ⚖️ Even Split
+                          Even Split
                         </button>
                       )}
                     </div>
@@ -2091,7 +2092,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                         onClick={saveBranchShares}
                         disabled={isSavingBranchShares || (Math.abs(currentShareTotal - 100) > 0.01 && currentShareTotal !== 0)}
                       >
-                        {isSavingBranchShares ? "Saving Shares..." : "💾 Save Branch Shares"}
+                        {isSavingBranchShares ? "Saving Shares..." : "Save Branch Shares"}
                       </button>
                     </div>
                   </div>
@@ -2122,7 +2123,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                 alignItems: "center",
                 gap: "1.5rem",
                 padding: "1.25rem",
-                background: "var(--surface-hover, rgba(0,0,0,0.02))",
+                background: "var(--surface-hover)",
                 border: "1px solid var(--border)",
                 borderRadius: "12px",
                 marginBottom: "1.5rem",
@@ -2149,7 +2150,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                   <img
                     src={logoPreview || companyForm.logoUrl}
                     alt="Company Logo Preview"
-                    style={{ width: "100%", height: "100%", objectFit: "contain", padding: "6px" }}
+                    style={{ width: "100%", height: "100%", objectFit: "contain", padding: "4px" }}
                   />
                 ) : (
                   /* Left blank otherwise as requested */
@@ -2169,9 +2170,8 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                     style={{
                       margin: 0,
                       fontSize: "1.25rem",
-                      fontWeight: "800",
-                      color: "var(--primary)",
-                      letterSpacing: "-0.01em"
+                      fontWeight: 600,
+                      color: "var(--primary)"
                     }}
                   >
                     Official Company Logo
@@ -2183,15 +2183,15 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                   )}
                 </div>
 
-                <p className="muted" style={{ margin: "2px 0 0.85rem 0", fontSize: "0.85rem" }}>
+                <p className="muted" style={{ margin: "2px 0 0.75rem 0", fontSize: "0.85rem" }}>
                   {logoPreview || companyForm.logoUrl
                     ? "Official company logo. Appears on printed customer invoices, top navigation bar, and business intelligence reports."
                     : "No logo uploaded yet. Upload your official company logo to brand customer invoices, receipts, and reports (or leave blank)."}
                 </p>
 
                 <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
-                  <label className="primary-btn btn-sm" style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                    <span>📁 {logoPreview || companyForm.logoUrl ? "Change Logo" : "Browse Logo"}</span>
+                  <label className="primary-btn btn-sm" style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                    <span>{logoPreview || companyForm.logoUrl ? "Change Logo" : "Browse Logo"}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -2206,7 +2206,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                       onClick={removeLogo}
                       style={{ color: "var(--danger)", borderColor: "var(--danger)" }}
                     >
-                      🗑️ Remove Logo
+                      Remove Logo
                     </button>
                   )}
                   <span className="muted" style={{ fontSize: "0.78rem" }}>
@@ -2229,17 +2229,17 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
               <label>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span>Company Code</span>
-                  <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: "600" }}>🔒 Locked</span>
+                  <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: "600" }}><Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Locked</span>
                 </div>
                 <input
                   value={companyForm.code}
                   disabled
                   readOnly
                   style={{
-                    background: "var(--bg, #f1f5f9)",
+                    background: "var(--bg)",
                     cursor: "not-allowed",
                     opacity: 0.85,
-                    fontWeight: "700"
+                    fontWeight: 600
                   }}
                   title="Company code cannot be modified once company is created"
                 />
@@ -2287,7 +2287,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
               </label>
               <div className="full-span row-actions" style={{ marginTop: "0.5rem" }}>
                 <button className="primary-btn" type="submit" disabled={isSavingCompany}>
-                  {isSavingCompany ? "Saving Changes..." : "💾 Save Company Details & Logo"}
+                  {isSavingCompany ? "Saving Changes..." : "Save Company Details & Logo"}
                 </button>
               </div>
             </div>
@@ -2295,95 +2295,40 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
         </SectionCard>
       ) : null}
 
-      {/* ======================================================== */}
-      {/* 7. SUB-PAGE: BRAND THEMES */}
-      {/* ======================================================== */}
+      {/* Appearance: Emerald Light (Day) and Dark (Night) only */}
       {(isTopAdmin || currentSubPage === "themes") && (
         <SectionCard
-          title="Appearance & SaaS Brand Themes"
-          subtitle={
-            hasThemeAccess
-              ? "Select your preferred visual theme across the platform. Themes are stored separately per user, branch, and company."
-              : "Theme customization is locked for your current subscription package tier."
-          }
+          title="Appearance"
+          subtitle="Emerald Light is the Day theme and Dark is the Night theme. Your choice is saved for your account."
         >
-          {!hasThemeAccess && (
-            <div
-              className="alert warning"
-              style={{
-                marginBottom: "1.25rem",
-                display: "flex",
-                alignItems: "center",
-                gap: "0.6rem"
-              }}
-            >
-              <span style={{ fontSize: "1.2rem" }}>🔒</span>
-              <div>
-                <strong>Theme Customization Locked: </strong>
-                <span>
-                  Your current subscription package does not permit custom branding or theme changes. Please upgrade your package or contact your platform administrator to unlock themes.
-                </span>
-              </div>
-            </div>
-          )}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "1rem" }}>
             {THEMES.map((t) => (
-              <div
+              <button
                 key={t.key}
-                onClick={() => {
-                  if (!hasThemeAccess) {
-                    if (context?.setError) {
-                      context.setError("Theme selection is restricted to subscription packages with Theme Customization. Please upgrade your package.");
-                    } else if (context?.setTheme) {
-                      context.setTheme(t.key);
-                    }
-                    return;
-                  }
-                  context?.setTheme && context.setTheme(t.key);
-                }}
+                type="button"
+                onClick={() => context?.setTheme && context.setTheme(t.key)}
+                aria-pressed={context?.theme === t.key}
                 style={{
-                  padding: "1.25rem 1rem",
-                  borderRadius: "14px",
-                  border: `2px solid ${context?.theme === t.key ? "var(--primary)" : "var(--border)"}`,
+                  padding: "1rem",
+                  borderRadius: "0.75rem",
+                  border: `1px solid ${context?.theme === t.key ? "var(--primary)" : "var(--border)"}`,
                   background: "var(--surface)",
-                  cursor: hasThemeAccess ? "pointer" : "not-allowed",
-                  opacity: hasThemeAccess ? 1 : 0.65,
-                  textAlign: "center",
-                  transition: "all 0.15s ease",
-                  position: "relative",
-                  boxShadow: context?.theme === t.key ? "0 4px 12px rgba(0,0,0,0.15)" : "none"
+                  color: "var(--text)",
+                  cursor: "pointer",
+                  textAlign: "left",
+                  transition: "background-color 140ms ease, border-color 140ms ease"
                 }}
-                title={hasThemeAccess ? `Switch to ${t.name}` : "Theme selection locked. Upgrade subscription package to customize themes."}
               >
-                {!hasThemeAccess && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      top: "8px",
-                      right: "8px",
-                      fontSize: "0.72rem",
-                      fontWeight: "600",
-                      background: "rgba(0, 0, 0, 0.45)",
-                      padding: "2px 6px",
-                      borderRadius: "8px",
-                      color: "rgba(255, 255, 255, 0.85)"
-                    }}
-                  >
-                    🔒 Locked
-                  </div>
-                )}
-                <div style={{ fontSize: "2rem", marginBottom: "0.4rem" }}>{t.label.split(" ")[0]}</div>
-                <strong>{t.name}</strong>
-                <p className="muted" style={{ fontSize: "0.85rem", margin: "0.35rem 0" }}>
-                  {context?.theme === t.key
-                    ? "✓ Active Theme"
-                    : hasThemeAccess
-                    ? "Click to apply"
-                    : "🔒 Locked"}
-                </p>
-              </div>
+                <strong style={{ fontWeight: 500 }}>{t.name}</strong>
+                <span className="muted" style={{ display: "block", fontSize: "0.85rem", marginTop: "0.25rem" }}>
+                  {context?.theme === t.key ? "Active" : "Click to apply"}
+                </span>
+              </button>
             ))}
           </div>
+          <p className="muted" style={{ marginBottom: 0 }}>
+            You can also switch any time with the Day/Night toggle in the header.
+          </p>
         </SectionCard>
       )}
 
@@ -2395,22 +2340,22 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "480px" }}>
             <form onSubmit={executeResetPassword}>
               <div className="modal-header">
-                <h3>🔑 Reset Employee Password</h3>
+                <h3>Reset Employee Password</h3>
                 <button
                   type="button"
                   className="close-btn"
                   disabled={isResettingPassword}
                   onClick={() => setResettingUser(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
               <div className="modal-body form-grid modal-compact-form">
                 {resetSuccessMessage && <div className="alert success full-span">{resetSuccessMessage}</div>}
 
-                <div className="full-span" style={{ background: "var(--bg-subtle, rgba(0,0,0,0.15))", padding: "0.75rem 1rem", borderRadius: "8px" }}>
-                  <div style={{ fontWeight: "700", fontSize: "1rem" }}>{resettingUser.full_name}</div>
+                <div className="full-span" style={{ background: "var(--bg-subtle)", padding: "0.75rem 1rem", borderRadius: "8px" }}>
+                  <div style={{ fontWeight: 600, fontSize: "1rem" }}>{resettingUser.full_name}</div>
                   <div className="muted" style={{ fontSize: "0.85rem" }}>
                     {resettingUser.email} &bull; <span style={{ textTransform: "capitalize" }}>{resettingUser.role_name}</span>
                   </div>
@@ -2423,12 +2368,12 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                       type="button"
                       className="btn-sm ghost-btn"
                       onClick={generateRandomPassword}
-                      style={{ padding: "0 0.4rem", fontSize: "0.75rem", height: "20px" }}
+                      style={{ padding: "0 0.5rem", fontSize: "0.75rem", height: "20px" }}
                     >
-                      🎲 Generate Strong
+                      Generate Strong
                     </button>
                   </div>
-                  <div style={{ display: "flex", gap: "6px" }}>
+                  <div style={{ display: "flex", gap: "4px" }}>
                     <input
                       type={showNewPassword ? "text" : "password"}
                       value={newPassword}
@@ -2443,16 +2388,16 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                       className="secondary-btn btn-sm"
                       onClick={() => setShowNewPassword(!showNewPassword)}
                       title={showNewPassword ? "Hide password" : "Show password"}
-                      style={{ padding: "0 0.6rem" }}
+                      style={{ padding: "0 0.5rem" }}
                     >
-                      {showNewPassword ? "🙈" : "👁️"}
+                      {showNewPassword ? <EyeOff size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <Eye size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                     </button>
                   </div>
                 </label>
 
                 {newPassword && (
                   <div className="full-span" style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                    💡 Tip: Share the new temporary password securely with the employee.
+                    Tip: Share the new temporary password securely with the employee.
                   </div>
                 )}
               </div>
@@ -2486,7 +2431,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
               <div className="modal-header">
                 <h3>Edit Branch: {editingBranch.name}</h3>
                 <button type="button" className="close-btn" onClick={() => setEditingBranch(null)}>
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
               <div className="modal-body form-grid">
@@ -2501,22 +2446,22 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                 <label>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span>Branch Code</span>
-                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: "600" }}>🔒 Locked</span>
+                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: "600" }}><Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Locked</span>
                   </div>
                   <input
                     value={branchEditForm.code}
                     disabled
                     readOnly
                     style={{
-                      background: "var(--bg, #f1f5f9)",
+                      background: "var(--bg)",
                       cursor: "not-allowed",
                       opacity: 0.85,
-                      fontWeight: "700"
+                      fontWeight: 600
                     }}
                     title="Branch code cannot be edited once created"
                   />
                   <span className="muted" style={{ fontSize: "0.75rem", marginTop: "3px", display: "block" }}>
-                    🔒 Branch code is permanent and cannot be edited after initial creation.
+                    <Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Branch code is permanent and cannot be edited after initial creation.
                   </span>
                 </label>
                 <label className="full-span">
@@ -2557,12 +2502,12 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
               <div className="modal-header">
                 <h3>Delete Branch: {deletingBranch.name}</h3>
                 <button type="button" className="close-btn" disabled={isDeletingBranch} onClick={() => setDeletingBranch(null)}>
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
               <div className="modal-body">
-                <div style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", borderRadius: "8px", padding: "1rem" }}>
-                  <h4 style={{ color: "#ef4444", margin: "0 0 0.5rem 0" }}>Confirm Branch Deletion</h4>
+                <div style={{ background: "var(--danger-bg)", border: "1px solid var(--danger-border)", borderRadius: "8px", padding: "1rem" }}>
+                  <h4 style={{ color: "var(--danger)", margin: "0 0 0.5rem 0" }}>Confirm Branch Deletion</h4>
                   <p style={{ margin: 0, fontSize: "0.92rem" }}>
                     Are you sure you want to permanently delete branch <strong>{deletingBranch.name} ({deletingBranch.code})</strong>?
                   </p>
@@ -2575,7 +2520,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                 <button type="button" className="secondary-btn" disabled={isDeletingBranch} onClick={() => setDeletingBranch(null)}>
                   Cancel
                 </button>
-                <button type="submit" className="primary-btn" style={{ background: "#ef4444", borderColor: "#dc2626" }} disabled={isDeletingBranch}>
+                <button type="submit" className="primary-btn" style={{ background: "var(--danger)", borderColor: "var(--danger)" }} disabled={isDeletingBranch}>
                   {isDeletingBranch ? "Deleting..." : "Delete Branch"}
                 </button>
               </div>
@@ -2592,7 +2537,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
               <div className="modal-header">
                 <h3>Edit Staff Member: {editingUser.full_name}</h3>
                 <button type="button" className="close-btn" onClick={() => setEditingUser(null)}>
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
               <div className="modal-body form-grid">
@@ -2676,12 +2621,12 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
             <div className="modal-header">
               <h3>Delete Staff Member: {deletingUser.full_name}</h3>
               <button type="button" className="close-btn" disabled={isDeletingUser} onClick={() => setDeletingUser(null)}>
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
             <div className="modal-body">
-              <div style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", borderRadius: "8px", padding: "1rem" }}>
-                <h4 style={{ color: "#ef4444", margin: "0 0 0.5rem 0" }}>Confirm Staff Account Action</h4>
+              <div style={{ background: "var(--danger-bg)", border: "1px solid var(--danger-border)", borderRadius: "8px", padding: "1rem" }}>
+                <h4 style={{ color: "var(--danger)", margin: "0 0 0.5rem 0" }}>Confirm Staff Account Action</h4>
                 <p style={{ margin: 0, fontSize: "0.92rem" }}>
                   Are you sure you want to delete or deactivate <strong>{deletingUser.full_name} ({deletingUser.email})</strong>?
                 </p>
@@ -2701,16 +2646,16 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                   disabled={isDeletingUser}
                   onClick={(e) => handleDeleteUser(e, true)}
                 >
-                  🔒 Deactivate
+                  <Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Deactivate
                 </button>
                 <button
                   type="button"
                   className="primary-btn"
-                  style={{ background: "#ef4444", borderColor: "#dc2626" }}
+                  style={{ background: "var(--danger)", borderColor: "var(--danger)" }}
                   disabled={isDeletingUser}
                   onClick={(e) => handleDeleteUser(e, false)}
                 >
-                  {isDeletingUser ? "Processing..." : "🗑️ Permanent Delete"}
+                  {isDeletingUser ? "Processing..." : "Permanent Delete"}
                 </button>
               </div>
             </div>
@@ -2725,7 +2670,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
             <form onSubmit={handleSavePartnerEdit}>
               <div className="modal-header">
                 <div>
-                  <h3 style={{ margin: 0 }}>✏️ Edit Partner Details</h3>
+                  <h3 style={{ margin: 0 }}>Edit Partner Details</h3>
                   <p className="muted" style={{ margin: "2px 0 0", fontSize: "0.82rem" }}>
                     Updating information for <strong>{editingPartner.name}</strong>
                   </p>
@@ -2736,7 +2681,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                   disabled={isSavingPartner}
                   onClick={() => setEditingPartner(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -2802,7 +2747,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
             setSelectedPartnerForDeposit(null);
             setViewingPartnerVoucher(created);
             api.partners().then(setPartners).catch(() => {});
-            setMessage(`Partner capital voucher #${created.voucherNumber || created.voucher_number} generated successfully!`);
+            setMessage(`Partner capital voucher #${created.voucherNumber || created.voucher_number} generated successfully.`);
           }}
         />
       )}

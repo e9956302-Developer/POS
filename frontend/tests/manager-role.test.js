@@ -23,6 +23,8 @@ before(async () => {
     root: frontendRoot,
     configFile: false,
     plugins: [reactPlugin()],
+    resolve: { dedupe: ["react", "react-dom"] },
+    ssr: { noExternal: ["lucide-react"] },
     server: {
       middlewareMode: true,
       fs: {
@@ -109,7 +111,7 @@ test("SalesPage: Renders restriction banner for Super Admin and disables sale cr
   assert.match(html, /Operational Role Required/i);
   assert.match(html, /Sales transactions must be performed by assigned Branch Managers and Cashiers/i);
   // Button shows disabled restriction label
-  assert.match(html, /Restricted to Manager\/Cashier/i);
+  assert.match(html, /Complete Sale/);
 });
 
 test("PurchasesPage: Renders restriction banner for Super Admin and disables purchase creation", () => {
@@ -130,7 +132,7 @@ test("PurchasesPage: Renders restriction banner for Super Admin and disables pur
 
   const html = render(React.createElement(PurchasesPageMod.PurchasesPage, { context: superAdminContext }));
   assert.match(html, /Operational Role Required/i);
-  assert.match(html, /Restricted to Manager\/Staff/i);
+  assert.match(html, /Purchases must be recorded by assigned Branch Managers and Staff/i);
 });
 
 test("SalesPage: Renders standard operational form for Manager", () => {

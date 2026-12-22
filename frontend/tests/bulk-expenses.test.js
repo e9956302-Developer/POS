@@ -31,6 +31,8 @@ before(async () => {
     root: frontendRoot,
     configFile: false,
     plugins: [reactPlugin()],
+    resolve: { dedupe: ["react", "react-dom"] },
+    ssr: { noExternal: ["lucide-react"] },
     server: {
       middlewareMode: true,
       fs: {

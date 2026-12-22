@@ -4,45 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
+      // Apply the saved theme before first paint: no flash, no slide.
+      // Emerald Light is the default; removed palettes migrate by lightness
+      // (removed light -> emerald, removed dark -> dark) and save back.
       (function() {
+        var theme = 'emerald';
         try {
-          var mode = localStorage.getItem('dm360-theme-mode');
-          var theme = 'night';
-          var isAuto = true;
-          if (mode === 'day' || mode === 'night') {
-            theme = mode;
-            isAuto = false;
-          } else {
-            try {
-              var localHour = new Date().getHours();
-              if (typeof localHour === 'number' && !isNaN(localHour)) {
-                theme = (localHour >= 6 && localHour < 19) ? 'day' : 'night';
-              } else {
-                throw new Error('Invalid local hour');
-              }
-            } catch (e1) {
-              try {
-                var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-                var h = parseInt(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23', hour12: false }).format(new Date()), 10);
-                if (!isNaN(h)) {
-                  theme = (h >= 6 && h < 19) ? 'day' : 'night';
-                }
-              } catch (e2) {
-                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-                  theme = 'day';
-                } else {
-                  theme = 'night';
-                }
-              }
-            }
+          var saved = localStorage.getItem('dm360-theme-mode');
+          if (saved === 'emerald' || saved === 'cobalt' || saved === 'high-contrast' || saved === 'day' || saved === 'light') {
+            theme = 'emerald';
+          } else if (saved === 'dark' || saved === 'crimson' || saved === 'night') {
+            theme = 'dark';
           }
-          document.documentElement.setAttribute('data-theme', theme);
-          document.documentElement.setAttribute('data-theme-auto', isAuto ? 'true' : 'false');
-          document.documentElement.classList.add('theme-preload');
-        } catch (e) {
-          document.documentElement.setAttribute('data-theme', 'night');
-          document.documentElement.setAttribute('data-theme-auto', 'true');
-        }
+          if (saved !== theme) localStorage.setItem('dm360-theme-mode', theme);
+        } catch (e) {}
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.classList.add('theme-preload');
       })();
     </script>
     <title>DigitalMarkaz360 - Poora Karobar, Ek Markaz</title>
@@ -50,7 +27,7 @@
     <meta name="description" content="DigitalMarkaz360 - Poora Karobar, Ek Markaz. Complete Cloud ERP, Inventory, and POS System." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Arabic:wght@400;500;600&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="root"></div>

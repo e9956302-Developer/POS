@@ -2,7 +2,7 @@ import React from "react";
 
 /**
  * TableActionHeader
- * Standard action column header that seamlessly integrates with the table row
+ * Standard action column header that sits inside the table row
  */
 export function TableActionHeader({ width, title = "Actions", className = "", style = {} }) {
   return (
@@ -21,7 +21,7 @@ export function TableActionHeader({ width, title = "Actions", className = "", st
 /**
  * TableActionCell
  * Standard action column body cell.
- * Integrates seamlessly with the row - no detached floating overlay,
+ * Sits inside the row - no detached floating overlay,
  * inheriting the exact row background across normal, hover, alternate, and selected states.
  */
 export function TableActionCell({ width, children, className = "", style = {}, onClick }) {
