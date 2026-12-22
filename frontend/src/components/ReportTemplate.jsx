@@ -65,16 +65,16 @@ export function ReportLetterhead({
               Retail Handset Dealership, Repair Services & Enterprise ERP
             </div>
             <div className="report-pdf-contact-line">
-              <span>📍 {branchAddress}</span>
+              <span>{branchAddress}</span>
               <span className="dot-sep">&bull;</span>
-              <span>📞 {branchPhone}</span>
+              <span>{branchPhone}</span>
             </div>
             <div className="report-pdf-branch-badge-row">
               <span className="report-pdf-branch-badge">
-                🏢 {branchName} ({branchCode})
+                {branchName} ({branchCode})
               </span>
               <span className="report-pdf-software-badge">
-                💻 {softwareName}
+                {softwareName}
               </span>
             </div>
           </div>
@@ -184,7 +184,7 @@ export function ReportSignatures({
       <div className="report-pdf-signatures-grid">
         {/* Column 1: Prepared By */}
         <div className="report-pdf-sign-box">
-          <div className="sign-role-title">PREPARED BY</div>
+          <div className="sign-role-title">Prepared by</div>
           <div className="sign-signature-space">
             <div className="sign-dotted-line" />
           </div>
@@ -217,7 +217,7 @@ export function ReportSignatures({
       <div className="report-pdf-compliance-footer">
         <div className="compliance-row">
           <span>
-            ⚖️ {disclaimer || "OFFICIAL FINANCIAL DOCUMENT — Issued automatically by DigitalMarkaz360 Enterprise ERP."}
+            {disclaimer || "Official financial document, issued automatically by DigitalMarkaz360."}
           </span>
           <span className="compliance-timestamp">
             Immutable Audit Trail Verified &bull; Document Tampering is Strictly Prohibited

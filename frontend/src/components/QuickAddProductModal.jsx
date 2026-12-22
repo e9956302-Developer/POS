@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { SearchableSelect } from "./SearchableSelect.jsx";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import { stripTrailingZeros } from "../utils/numberFormat.js";
+import { Package, X } from "lucide-react";
 
 export function QuickAddProductModal({ isOpen, onClose, onCreated, categories = [], branchId }) {
   const { t, isRtl, language } = useLanguage();
@@ -131,7 +132,7 @@ export function QuickAddProductModal({ isOpen, onClose, onCreated, categories = 
       >
         <div className="modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <span style={{ fontSize: "1.3rem" }}>📦</span>
+            <span style={{ fontSize: "1.3rem" }}><Package size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <h3 style={{ margin: 0 }}>{t("modals.quick_add_product", "Quick Add Simple Product")}</h3>
           </div>
           <button
@@ -140,7 +141,7 @@ export function QuickAddProductModal({ isOpen, onClose, onCreated, categories = 
             onClick={onClose}
             aria-label="Close"
           >
-            ✕
+            <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
           </button>
         </div>
 
@@ -180,7 +181,7 @@ export function QuickAddProductModal({ isOpen, onClose, onCreated, categories = 
                 </div>
 
                 {showNewCategory ? (
-                  <div style={{ display: "flex", gap: "0.35rem", marginTop: "0.2rem" }}>
+                  <div style={{ display: "flex", gap: "0.25rem", marginTop: "0.25rem" }}>
                     <input
                       type="text"
                       placeholder={t("modals.category", "Category name...")}
@@ -193,14 +194,14 @@ export function QuickAddProductModal({ isOpen, onClose, onCreated, categories = 
                           handleCreateCategory(e);
                         }
                       }}
-                      style={{ padding: "0.45rem 0.65rem", fontSize: "0.85rem" }}
+                      style={{ padding: "0.5rem 0.75rem", fontSize: "0.85rem" }}
                     />
                     <button
                       type="button"
                       className="primary-btn btn-sm"
                       onClick={handleCreateCategory}
                       disabled={isCreatingCategory || !newCategoryName.trim()}
-                      style={{ whiteSpace: "nowrap", padding: "0.45rem 0.75rem" }}
+                      style={{ whiteSpace: "nowrap", padding: "0.5rem 0.75rem" }}
                     >
                       {isCreatingCategory ? "..." : t("common.add", "Add")}
                     </button>
@@ -291,7 +292,7 @@ export function QuickAddProductModal({ isOpen, onClose, onCreated, categories = 
               className="primary-btn"
               disabled={isSubmitting}
             >
-              {isSubmitting ? t("modals.saving", "Saving...") : `➕ ${t("modals.create_product_btn", "Create Product")}`}
+              {isSubmitting ? t("modals.saving", "Saving...") : `${t("modals.create_product_btn", "Create Product")}`}
             </button>
           </div>
         </form>

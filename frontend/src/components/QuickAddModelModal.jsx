@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
+import { Smartphone, X } from "lucide-react";
 
 export function QuickAddModelModal({ isOpen, onClose, onCreated }) {
   const { t, isRtl, language } = useLanguage();
@@ -50,7 +51,7 @@ export function QuickAddModelModal({ isOpen, onClose, onCreated }) {
       >
         <div className="modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <span style={{ fontSize: "1.3rem" }}>📱</span>
+            <span style={{ fontSize: "1.3rem" }}><Smartphone size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <h3 style={{ margin: 0 }}>{t("modals.quick_add_model", "Quick Add Mobile Model")}</h3>
           </div>
           <button
@@ -59,7 +60,7 @@ export function QuickAddModelModal({ isOpen, onClose, onCreated }) {
             onClick={onClose}
             aria-label="Close"
           >
-            ✕
+            <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
           </button>
         </div>
 
@@ -137,7 +138,7 @@ export function QuickAddModelModal({ isOpen, onClose, onCreated }) {
               className="primary-btn"
               disabled={isSubmitting}
             >
-              {isSubmitting ? t("modals.saving", "Saving...") : `➕ ${t("modals.create_model_btn", "Create Phone Model")}`}
+              {isSubmitting ? t("modals.saving", "Saving...") : `${t("modals.create_model_btn", "Create Phone Model")}`}
             </button>
           </div>
         </form>

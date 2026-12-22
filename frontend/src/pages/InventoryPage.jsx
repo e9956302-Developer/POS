@@ -11,6 +11,7 @@ import { useLanguage } from "../context/LanguageContext.jsx";
 import { TableActionButton } from "../components/TableActionColumn.jsx";
 import { stripTrailingZeros } from "../utils/numberFormat.js";
 import { ConfirmModal } from "../components/ConfirmModal.jsx";
+import { Check, Info, Lock, Package, Pencil, Smartphone, Store, Trash2, TriangleAlert, X } from "lucide-react";
 
 function highlightMatch(text, query) {
   if (!text) return "";
@@ -1088,7 +1089,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
         notes: transferForm.notes,
         items
       });
-      setMessage(`Transfer ${res.transfer_number} dispatched successfully!`);
+      setMessage(`Transfer ${res.transfer_number} dispatched successfully.`);
       setTransferForm((prev) => ({
         ...prev,
         toBranchId: "",
@@ -1128,7 +1129,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
     setMessage("");
     try {
       const res = await api.receiveTransfer(id);
-      setMessage(`Transfer ${res.transfer_number} marked completed!`);
+      setMessage(`Transfer ${res.transfer_number} marked completed.`);
       loadTransfers();
       if (selectedTransfer?.id === id) {
         setSelectedTransfer(await api.transfer(id));
@@ -1299,14 +1300,14 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                     setShowQRModal(true);
                   }}
                 >
-                  🏷️ Print QR Tags ({Math.min(units.length, 50)})
+                  Print QR Tags ({Math.min(units.length, 50)})
                 </button>
                 <button
                   type="button"
                   className="ghost-btn btn-sm"
                   onClick={() => exportToCSV("IMEI_Inventory", units)}
                 >
-                  📥 Export CSV
+                  Export CSV
                 </button>
               </div>
             }
@@ -1534,12 +1535,12 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                 </label>
                 {!canCreate && (
                   <div className="alert info full-span" style={{ fontSize: "0.85rem" }}>
-                    ℹ️ <strong>{language === "ur" ? "اختیار محدود ہے:" : "Creation Restricted:"}</strong> {language === "ur" ? "آپ کے پاس نیا پروڈکٹ یا اسٹاک شامل کرنے کے اختیارات نہیں ہیں۔" : "Your account does not have permission to add new products or inventory."}
+                    <Info size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> <strong>{language === "ur" ? "اختیار محدود ہے:" : "Creation Restricted:"}</strong> {language === "ur" ? "آپ کے پاس نیا پروڈکٹ یا اسٹاک شامل کرنے کے اختیارات نہیں ہیں۔" : "Your account does not have permission to add new products or inventory."}
                   </div>
                 )}
                 <div className="full-span row-actions">
                   <button className="primary-btn" type="submit" disabled={!canCreate}>
-                    {canCreate ? `➕ ${t("inventory.create_product_btn", "Create Product")}` : `🔒 ${t("inventory.create_product_restricted", "Create Product (Restricted)")}`}
+                    {canCreate ? `${t("inventory.create_product_btn", "Create Product")}` : `${t("inventory.create_product_restricted", "Create Product (Restricted)")}`}
                   </button>
                 </div>
               </form>
@@ -1552,7 +1553,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
               <form className="form-grid" onSubmit={editingCategory ? handleSaveEditCategory : handleCreateCategory}>
                 <label className="full-span">
                   {editingCategory ? `${t("common.edit", "Edit Category Name")} (${editingCategory.name})` : t("inventory.category_name", "Category Name")}
-                  <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.35rem" }}>
+                  <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.25rem" }}>
                     <input
                       value={editingCategory ? editCategoryName : categoryName}
                       onChange={(e) => editingCategory ? setEditCategoryName(e.target.value) : setCategoryName(e.target.value)}
@@ -1566,7 +1567,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       title={editingCategory ? (!canEdit ? "Permission denied: Cannot edit category" : "") : (!canCreate ? "Permission denied: Cannot create category" : "")}
                       style={{ whiteSpace: "nowrap" }}
                     >
-                      {editingCategory ? `💾 ${t("common.update", "Update")}` : `➕ ${t("common.save", "Save")}`}
+                      {editingCategory ? `${t("common.update", "Update")}` : `${t("common.save", "Save")}`}
                     </button>
                     {editingCategory && (
                       <button
@@ -1588,7 +1589,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
               <div style={{ marginTop: "1rem", borderTop: "1px solid var(--border)", paddingTop: "0.75rem" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
                   <h4 style={{ margin: 0, fontSize: "0.88rem", color: "var(--text)" }}>
-                    📂 Saved Categories ({categories.length})
+                    Saved Categories ({categories.length})
                   </h4>
                 </div>
 
@@ -1601,9 +1602,9 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
                       <thead>
                         <tr style={{ background: "var(--surface-strong)", borderBottom: "1px solid var(--border)" }}>
-                          <th style={{ padding: "6px 10px", textAlign: "left", fontSize: "0.74rem", color: "var(--muted)", fontWeight: "600" }}>Category Name</th>
-                          <th style={{ padding: "6px 10px", textAlign: "left", fontSize: "0.74rem", color: "var(--muted)", fontWeight: "600" }}>Branch</th>
-                          <th style={{ padding: "6px 10px", textAlign: "right", fontSize: "0.74rem", color: "var(--muted)", fontWeight: "600", width: "130px" }}>Actions</th>
+                          <th style={{ padding: "4px 8px", textAlign: "left", fontSize: "0.74rem", color: "var(--muted)", fontWeight: "600" }}>Category Name</th>
+                          <th style={{ padding: "4px 8px", textAlign: "left", fontSize: "0.74rem", color: "var(--muted)", fontWeight: "600" }}>Branch</th>
+                          <th style={{ padding: "4px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontSize: "0.74rem", color: "var(--muted)", fontWeight: "600", width: "130px" }}>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1615,38 +1616,38 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                               background: editingCategory?.id === c.id ? "var(--surface-hover)" : "transparent"
                             }}
                           >
-                            <td style={{ padding: "6px 10px", fontWeight: "600", color: "var(--text)" }}>
+                            <td style={{ padding: "4px 8px", fontWeight: "600", color: "var(--text)" }}>
                               {c.name}
                             </td>
-                            <td style={{ padding: "6px 10px", color: "var(--muted)", fontSize: "0.78rem" }}>
+                            <td style={{ padding: "4px 8px", color: "var(--muted)", fontSize: "0.78rem" }}>
                               {c.branch_name || "All Branches"}
                             </td>
-                            <td style={{ padding: "6px 10px", textAlign: "right", whiteSpace: "nowrap" }}>
-                              <div style={{ display: "flex", gap: "0.3rem", justifyContent: "flex-end" }}>
+                            <td style={{ padding: "4px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                              <div style={{ display: "flex", gap: "0.25rem", justifyContent: "flex-end" }}>
                                 <button
                                   type="button"
                                   className="ghost-btn btn-sm"
-                                  style={{ padding: "2px 6px", fontSize: "0.75rem" }}
+                                  style={{ padding: "2px 4px", fontSize: "0.75rem" }}
                                   disabled={!canEdit}
                                   onClick={() => handleStartEditCategory(c)}
                                   title={!canEdit ? "Permission denied: Cannot edit category" : `Edit category ${c.name}`}
                                 >
-                                  ✏️ Edit
+                                  Edit
                                 </button>
                                 <button
                                   type="button"
                                   className="secondary-btn btn-sm"
                                   style={{
-                                    padding: "2px 6px",
+                                    padding: "2px 4px",
                                     fontSize: "0.75rem",
-                                    color: "var(--danger, #ef4444)",
-                                    borderColor: "rgba(239, 68, 68, 0.3)"
+                                    color: "var(--danger)",
+                                    borderColor: "var(--danger-border)"
                                   }}
                                   disabled={!canDelete}
                                   onClick={() => handleDeleteCategory(c)}
                                   title={!canDelete ? "Permission denied: Cannot delete category" : `Delete category ${c.name}`}
                                 >
-                                  🗑️ Delete
+                                  Delete
                                 </button>
                               </div>
                             </td>
@@ -1670,7 +1671,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                     setProductSearch(e.target.value);
                     setProductPage(1);
                   }}
-                  placeholder="🔍 Search name, SKU, or category..."
+                  placeholder="Search name, SKU, or category..."
                 />
               </label>
               <label>
@@ -1756,7 +1757,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         render: (_, p) =>
                           Number(p.opening_stock_quantity || 0) > 0 ? (
                             <div>
-                              <span style={{ fontWeight: "700", color: "#10b981" }}>
+                              <span style={{ fontWeight: 600, color: "var(--positive)" }}>
                                 {p.opening_stock_quantity} units
                               </span>
                               <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>
@@ -1798,7 +1799,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         {canEdit ? (
                           <TableActionButton
                             variant="edit"
-                            icon="✏️"
+                            icon={<Pencil size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label="Edit"
                             onClick={() => {
                               setEditingProduct(p);
@@ -1817,7 +1818,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         ) : (
                           <TableActionButton
                             variant="edit"
-                            icon="🔒"
+                            icon={<Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label="Edit"
                             disabled
                             title="Edit permission required for your role"
@@ -1826,7 +1827,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         {canDelete ? (
                           <TableActionButton
                             variant="delete"
-                            icon="🗑️"
+                            icon={<Trash2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label="Delete"
                             onClick={() => handleDeleteProduct(p)}
                             title={`Delete ${p.name}`}
@@ -1834,7 +1835,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         ) : (
                           <TableActionButton
                             variant="delete"
-                            icon="🔒"
+                            icon={<Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label="Delete"
                             disabled
                             title="Delete permission required for your role"
@@ -1901,7 +1902,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                 >
                   <div className="modal-header">
                     <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                      <span style={{ fontSize: "1.4rem" }}>✏️</span>
+                      <span style={{ fontSize: "1.4rem" }}><Pencil size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                       <h3 style={{ margin: 0 }}>Edit Product #{editingProduct.id}</h3>
                     </div>
                     <button
@@ -1909,7 +1910,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       className="close-btn"
                       onClick={() => setEditingProduct(null)}
                     >
-                      ✕
+                      <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                     </button>
                   </div>
                   <form onSubmit={handleEditProductSubmit}>
@@ -1997,7 +1998,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         Cancel
                       </button>
                       <button type="submit" className="primary-btn" disabled={!canEdit} title={!canEdit ? "Permission denied: Cannot edit product" : ""}>
-                        💾 Save Product
+                        Save Product
                       </button>
                     </div>
                   </form>
@@ -2067,7 +2068,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
               {/* Source Branch Inventory Status Badge */}
               <div className="full-span" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", padding: "0.5rem 0.75rem", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "8px", fontSize: "0.85rem" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                  <span>🏬</span>
+                  <span><Store size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                   <span>
                     {isUrdu ? "منتخب سورس برانچ انوینٹری:" : "Source Branch Inventory:"}
                   </span>
@@ -2086,9 +2087,9 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
 
               {/* Universal Scan -> Quantity -> Add Entry Row */}
               <div className="full-span" style={{ marginTop: "0.5rem" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
-                  <span style={{ fontSize: "0.82rem", fontWeight: "700", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--primary)" }}>
-                    ⚡ {isUrdu ? "اسٹاک ٹرانسفر آئٹم اینٹری" : "Stock Transfer Item Entry"}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
+                  <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--primary)" }}>
+                    {isUrdu ? "اسٹاک ٹرانسفر آئٹم اینٹری" : "Stock Transfer Item Entry"}
                   </span>
                   <span className="muted small">
                     {isUrdu ? "اسکین کریں یا پروڈکٹ ڈراپ ڈاؤن سے تلاش کریں" : "Scan code or search by name → Quantity → Add (Keyboard-first)"}
@@ -2100,26 +2101,26 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                   <div
                     className="alert alert-danger"
                     style={{
-                      padding: "0.6rem 0.85rem",
-                      marginBottom: "0.6rem",
+                      padding: "0.5rem 0.75rem",
+                      marginBottom: "0.5rem",
                       borderRadius: "6px",
                       fontSize: "0.88rem",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
-                      background: "rgba(239, 68, 68, 0.15)",
-                      border: "1px solid #ef4444",
-                      color: "#ef4444"
+                      background: "var(--danger-bg)",
+                      border: "1px solid var(--danger)",
+                      color: "var(--danger)"
                     }}
                   >
-                    <span>⚠️ {transferInlineError}</span>
+                    <span><TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {transferInlineError}</span>
                     <button
                       type="button"
                       className="ghost-btn btn-sm"
-                      style={{ padding: "0 4px", color: "#ef4444", cursor: "pointer" }}
+                      style={{ padding: "0 4px", color: "var(--danger)", cursor: "pointer" }}
                       onClick={() => setTransferInlineError("")}
                     >
-                      ✕
+                      <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                     </button>
                   </div>
                 )}
@@ -2131,10 +2132,10 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
-                      padding: "0.65rem 0.95rem",
-                      marginBottom: "0.6rem",
+                      padding: "0.75rem 1rem",
+                      marginBottom: "0.5rem",
                       borderRadius: "8px",
-                      background: "rgba(56, 189, 248, 0.12)",
+                      background: "var(--primary-subtle)",
                       border: "1px solid var(--primary)",
                       color: "var(--text)",
                       flexWrap: "wrap",
@@ -2142,15 +2143,15 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                     }}
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.88rem", flexWrap: "wrap" }}>
-                      <span style={{ fontSize: "1.1rem" }}>📱</span>
+                      <span style={{ fontSize: "1.1rem" }}><Smartphone size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                       <span>
                         {isUrdu ? "ماڈل منتخب:" : "Model Selected:"} <strong>{transferAwaitingPhoneModel.name}</strong>
                       </span>
-                      <span style={{ margin: "0 0.3rem", opacity: 0.5 }}>|</span>
-                      <span className="badge" style={{ background: "rgba(16, 185, 129, 0.15)", color: "#10b981", border: "1px solid #10b981", fontSize: "0.8rem", padding: "2px 8px", borderRadius: "4px" }}>
+                      <span style={{ margin: "0 0.25rem", opacity: 0.5 }}>|</span>
+                      <span className="badge" style={{ background: "var(--positive-bg)", color: "var(--positive)", border: "1px solid var(--positive)", fontSize: "0.8rem", padding: "2px 8px", borderRadius: "4px" }}>
                         {isUrdu ? `سورس اسٹاک: ${transferAwaitingPhoneModel.stock} فون` : `In Stock: ${transferAwaitingPhoneModel.stock} units`}
                       </span>
-                      <span style={{ margin: "0 0.3rem", opacity: 0.5 }}>|</span>
+                      <span style={{ margin: "0 0.25rem", opacity: 0.5 }}>|</span>
                       <span style={{ color: "var(--primary)", fontWeight: 600 }}>
                         {isUrdu ? "اب اس فون کا 15 ہندسوں کا IMEI بارکوڈ یا QR اسکین کریں" : "Now scan 15-digit IMEI barcode or QR tag"}
                       </span>
@@ -2163,9 +2164,9 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         setTransferAwaitingPhoneModel(null);
                         setTimeout(() => transferScannerInputRef.current?.focus(), 50);
                       }}
-                      style={{ padding: "2px 8px", fontSize: "0.8rem", color: "#ef4444" }}
+                      style={{ padding: "2px 8px", fontSize: "0.8rem", color: "var(--danger)" }}
                     >
-                      ✕ {isUrdu ? "منسوخ کریں" : "Cancel"}
+                      {isUrdu ? "منسوخ کریں" : "Cancel"}
                     </button>
                   </div>
                 )}
@@ -2181,9 +2182,9 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                   }}
                 >
                   {/* 1. Universal Scan Field */}
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
                     <label style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted)" }}>
-                      ⚡ {isUrdu ? "یونیورسل اسکینر" : "Universal Scan Field"}
+                      {isUrdu ? "یونیورسل اسکینر" : "Universal Scan Field"}
                     </label>
                     <div style={{ position: "relative", width: "100%" }}>
                       <input
@@ -2240,7 +2241,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                           fontSize: "0.9rem"
                         }}
                       >
-                        ⚡
+
                       </span>
                       {transferScanInput && (
                         <button
@@ -2261,20 +2262,20 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                             color: "var(--text-muted)",
                             fontSize: "1rem",
                             cursor: "pointer",
-                            padding: "0.2rem"
+                            padding: "0.25rem"
                           }}
                           title="Clear"
                         >
-                          ✕
+                          <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                         </button>
                       )}
                     </div>
                   </div>
 
                   {/* 2. Product Dropdown (Search by Name + Displays Selected Product) */}
-                  <div ref={productDropdownContainerRef} style={{ display: "flex", flexDirection: "column", gap: "0.3rem", position: "relative" }}>
+                  <div ref={productDropdownContainerRef} style={{ display: "flex", flexDirection: "column", gap: "0.25rem", position: "relative" }}>
                     <label style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted)" }}>
-                      📦 {isUrdu ? "پروڈکٹ / فون ماڈل" : "Product / Phone Model"}
+                      {isUrdu ? "پروڈکٹ / فون ماڈل" : "Product / Phone Model"}
                     </label>
                     <div style={{ position: "relative", width: "100%" }}>
                       <input
@@ -2380,11 +2381,11 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                             color: "var(--text-muted)",
                             fontSize: "1rem",
                             cursor: "pointer",
-                            padding: "0.2rem"
+                            padding: "0.25rem"
                           }}
                           title="Clear selection"
                         >
-                          ✕
+                          <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                         </button>
                       )}
                     </div>
@@ -2399,16 +2400,16 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                           left: 0,
                           right: 0,
                           zIndex: 1000,
-                          background: "var(--surface, #1e293b)",
-                          border: "1px solid var(--border, #334155)",
+                          background: "var(--surface)",
+                          border: "1px solid var(--border)",
                           borderRadius: "8px",
-                          boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3)",
+                          boxShadow: "var(--shadow-md)",
                           maxHeight: "360px",
                           overflowY: "auto"
                         }}
                       >
                         {productDropdownItems.length === 0 ? (
-                          <div style={{ padding: "0.85rem 1rem", textAlign: "center", color: "var(--text-muted)", fontSize: "0.88rem" }}>
+                          <div style={{ padding: "0.75rem 1rem", textAlign: "center", color: "var(--text-muted)", fontSize: "0.88rem" }}>
                             {productDropdownQuery
                               ? (isUrdu ? `کوئی پروڈکٹ '${productDropdownQuery}' سے مطابقت نہیں رکھتا` : `No products match '${productDropdownQuery}'`)
                               : (isUrdu ? "کوئی آئٹم دستیاب نہیں ہے" : "No items available at this branch")}
@@ -2422,9 +2423,9 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                                 display: "flex",
                                 alignItems: "center",
                                 justifyContent: "space-between",
-                                padding: "0.6rem 0.85rem",
-                                borderBottom: idx < productDropdownItems.length - 1 ? "1px solid var(--border, rgba(255,255,255,0.06))" : "none",
-                                background: idx === productDropdownHighlightedIndex ? "rgba(56, 189, 248, 0.15)" : "transparent",
+                                padding: "0.5rem 0.75rem",
+                                borderBottom: idx < productDropdownItems.length - 1 ? "1px solid var(--border)" : "none",
+                                background: idx === productDropdownHighlightedIndex ? "var(--primary-subtle)" : "transparent",
                                 cursor: item.inStock ? "pointer" : "not-allowed",
                                 opacity: item.inStock ? 1 : 0.45,
                                 transition: "background 0.15s ease"
@@ -2437,8 +2438,8 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                               }}
                             >
                               <div style={{ display: "flex", flexDirection: "column", gap: "2px", overflow: "hidden", paddingRight: "0.5rem" }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}>
-                                  <span style={{ fontSize: "0.95rem" }}>{item.itemType === "phone_model" ? "📱" : "📦"}</span>
+                                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                                  <span style={{ fontSize: "0.95rem" }}>{item.itemType === "phone_model" ? <Smartphone size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <Package size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}</span>
                                   <span style={{ fontWeight: 600, fontSize: "0.9rem", color: item.inStock ? "var(--text)" : "var(--text-muted)" }}>
                                     {highlightMatch(item.name, productDropdownQuery)}
                                   </span>
@@ -2450,7 +2451,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
 
                               <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "2px", whiteSpace: "nowrap" }}>
                                 {item.salePrice && (
-                                  <span style={{ fontSize: "0.88rem", fontWeight: 700, color: "var(--primary)" }}>
+                                  <span style={{ fontSize: "0.88rem", fontWeight: 600, color: "var(--primary)" }}>
                                     {item.salePrice}
                                   </span>
                                 )}
@@ -2458,7 +2459,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                                   style={{
                                     fontSize: "0.78rem",
                                     fontWeight: 600,
-                                    color: item.inStock ? "#10b981" : "#ef4444"
+                                    color: item.inStock ? "var(--positive)" : "var(--danger)"
                                   }}
                                 >
                                   {item.stockLabel}
@@ -2479,9 +2480,9 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                   </div>
 
                   {/* 3. Quantity */}
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
                     <label style={{ fontSize: "0.8rem", fontWeight: "600", color: "var(--text-muted)" }}>
-                      🔢 {isUrdu ? "تعداد" : "Quantity"}
+                      {isUrdu ? "تعداد" : "Quantity"}
                     </label>
                     {/* disabled={selectedEntryItem?.itemType === "handset"} */}
                     <input
@@ -2539,7 +2540,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         width: "100%",
                         height: "42px",
                         whiteSpace: "nowrap",
-                        fontWeight: 700,
+                        fontWeight: 600,
                         fontSize: "0.95rem"
                       }}
                       onClick={handleAddEntryItem}
@@ -2566,8 +2567,8 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
 
               {/* Transfer Line Items Table */}
               <div className="full-span" style={{ marginTop: "1rem" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.6rem", flexWrap: "wrap", gap: "0.5rem" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem", flexWrap: "wrap", gap: "0.5rem" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                     <h4 style={{ margin: 0, fontSize: "1rem" }}>
                       {isUrdu ? "منتقلی اشیاء کی فہرست" : "Transfer Line Items"}
                     </h4>
@@ -2577,8 +2578,8 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         padding: "2px 8px",
                         borderRadius: "12px",
                         background: "var(--primary)",
-                        color: "#ffffff",
-                        fontWeight: "700"
+                        color: "var(--primary-contrast)",
+                        fontWeight: 600
                       }}
                     >
                       {transferCounts.total}
@@ -2593,9 +2594,9 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       type="button"
                       className="ghost-btn btn-sm"
                       onClick={() => setShowClearTransferConfirm(true)}
-                      style={{ color: "#ef4444", fontSize: "0.8rem", padding: "2px 8px" }}
+                      style={{ color: "var(--danger)", fontSize: "0.8rem", padding: "2px 8px" }}
                     >
-                      🗑️ {isUrdu ? "تمام صاف کریں" : "Clear All"}
+                      {isUrdu ? "تمام صاف کریں" : "Clear All"}
                     </button>
                   )}
                 </div>
@@ -2611,7 +2612,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       color: "var(--text-muted)"
                     }}
                   >
-                    <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>📦</div>
+                    <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}><Package size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></div>
                     <div style={{ fontWeight: 600, fontSize: "0.95rem", color: "var(--text)", marginBottom: "0.25rem" }}>
                       {isUrdu ? "ٹرانسفر لسٹ خالی ہے" : "No items added to transfer yet"}
                     </div>
@@ -2643,14 +2644,14 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                               </td>
                               <td>
                                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                                  <span style={{ fontSize: "1.1rem" }}>{isHandset ? "📱" : "📦"}</span>
+                                  <span style={{ fontSize: "1.1rem" }}>{isHandset ? <Smartphone size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <Package size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}</span>
                                   <div>
                                     <div style={{ fontWeight: 600, fontSize: "0.9rem" }}>
                                       {item.name || (isHandset ? "Mobile Handset" : "Product")}
                                     </div>
                                     {isHandset ? (
-                                      <div style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", marginTop: "2px" }}>
-                                        <span style={{ fontSize: "0.75rem", fontFamily: "var(--font-mono, monospace)", background: "rgba(56, 189, 248, 0.12)", color: "var(--primary)", padding: "1px 6px", borderRadius: "4px", border: "1px solid rgba(56, 189, 248, 0.3)" }}>
+                                      <div style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", marginTop: "2px" }}>
+                                        <span style={{ fontSize: "0.75rem", fontFamily: "var(--font-mono, monospace)", background: "var(--primary-subtle)", color: "var(--primary)", padding: "1px 4px", borderRadius: "4px", border: "1px solid var(--primary-subtle)" }}>
                                           IMEI: {item.imei}
                                         </span>
                                       </div>
@@ -2669,8 +2670,8 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                                     padding: "2px 8px",
                                     borderRadius: "10px",
                                     fontWeight: 600,
-                                    background: isHandset ? "rgba(168, 85, 247, 0.15)" : "rgba(34, 197, 94, 0.15)",
-                                    color: isHandset ? "#a855f7" : "#22c55e"
+                                    background: isHandset ? "var(--primary-subtle)" : "var(--positive-bg)",
+                                    color: isHandset ? "var(--primary)" : "var(--positive)"
                                   }}
                                 >
                                   {isHandset ? (isUrdu ? "موبائل فون" : "Handset") : (isUrdu ? "سامان" : "Product")}
@@ -2680,7 +2681,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                                 {isHandset ? (
                                   <span style={{ fontWeight: 600 }}>1</span>
                                 ) : (
-                                  <div style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
+                                  <div style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}>
                                     <button
                                       type="button"
                                       className="ghost-btn btn-sm"
@@ -2699,7 +2700,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                                         const q = Math.max(1, parseInt(item.quantity, 10) || 1);
                                         updateTransferItemQty(idx, q);
                                       }}
-                                      style={{ width: "50px", textAlign: "center", padding: "0.2rem 0.3rem", fontSize: "0.88rem", fontWeight: 700 }}
+                                      style={{ width: "50px", textAlign: "center", padding: "0.25rem 0.25rem", fontSize: "0.88rem", fontWeight: 600 }}
                                     />
                                     <button
                                       type="button"
@@ -2719,9 +2720,9 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                                   type="button"
                                   onClick={() => removeTransferItem(idx)}
                                   title="Remove item"
-                                  style={{ color: "#ef4444", fontSize: "1rem" }}
+                                  style={{ color: "var(--danger)", fontSize: "1rem" }}
                                 >
-                                  ✕
+                                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                                 </button>
                               </td>
                             </tr>
@@ -2740,9 +2741,9 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                   type="submit"
                   disabled={!canCreate || transferForm.items.length === 0}
                   title={!canCreate ? "Permission denied: Cannot dispatch transfer" : ""}
-                  style={{ padding: "0.8rem 1.6rem", fontSize: "0.95rem", fontWeight: "700" }}
+                  style={{ padding: "0.75rem 1.5rem", fontSize: "0.95rem", fontWeight: 600 }}
                 >
-                  🚀 {isUrdu ? `اسٹاک ٹرانسفر بھیجیں (${transferCounts.total} آئٹمز)` : `Dispatch Stock Transfer (${transferCounts.total} items)`}
+                  {isUrdu ? `اسٹاک ٹرانسفر بھیجیں (${transferCounts.total} آئٹمز)` : `Dispatch Stock Transfer (${transferCounts.total} items)`}
                 </button>
               </div>
             </form>
@@ -2758,7 +2759,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                     setTransferSearch(e.target.value);
                     setTransferPage(1);
                   }}
-                  placeholder="🔍 Search transfer #, branch, or staff..."
+                  placeholder="Search transfer #, branch, or staff..."
                 />
               </label>
               <label>
@@ -2807,8 +2808,8 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         label: "Route",
                         priority: 1,
                         truncate: true,
-                        tooltip: (t) => `${t.from_branch_name} ➔ ${t.to_branch_name}`,
-                        render: (_, t) => `${t.from_branch_name} ➔ ${t.to_branch_name}`
+                        tooltip: (t) => `${t.from_branch_name} ${t.to_branch_name}`,
+                        render: (_, t) => `${t.from_branch_name} ${t.to_branch_name}`
                       },
                       {
                         key: "status",
@@ -2902,9 +2903,9 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
               <div id="transfer-details-card" style={{ marginTop: "1.5rem", padding: "1rem", border: "1px solid var(--border)", borderRadius: "8px", background: "var(--surface)", scrollMarginTop: "90px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <h4>Transfer Details: {selectedTransfer.transfer_number}</h4>
-                  <button className="ghost-btn" onClick={() => setSelectedTransfer(null)}>✕ Close</button>
+                  <button className="ghost-btn" onClick={() => setSelectedTransfer(null)}>Close</button>
                 </div>
-                <p><strong>Route:</strong> {selectedTransfer.from_branch_name} ➔ {selectedTransfer.to_branch_name}</p>
+                <p><strong>Route:</strong> {selectedTransfer.from_branch_name} {selectedTransfer.to_branch_name}</p>
                 <p><strong>Notes:</strong> {selectedTransfer.notes || "None"}</p>
                 <div className="table-wrap" style={{ overflowX: "auto", width: "100%" }}>
                   <table style={{ minWidth: "520px", width: "100%" }}>
@@ -2919,7 +2920,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                     <tbody>
                       {selectedTransfer.items?.map((item) => (
                         <tr key={item.id}>
-                          <td>{item.mobile_unit_id ? "📱 Handset" : `📦 ${item.product_name}`}</td>
+                          <td>{item.mobile_unit_id ? "Handset" : `${item.product_name}`}</td>
                           <td>{item.imei || item.product_sku || "—"}</td>
                           <td>{item.quantity}</td>
                           <td><span className="status-pill">{item.item_status}</span></td>
@@ -3023,8 +3024,8 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                                 setReturnForm({ ...returnForm, items: newItems });
                               }}
                             >
-                              <option value="handset">📱 Handset</option>
-                              <option value="product">📦 Product</option>
+                              <option value="handset">Handset</option>
+                              <option value="product">Product</option>
                             </select>
                           </td>
                           <td>
@@ -3059,11 +3060,11 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                                 }}
                                 style={{
                                   width: "100%",
-                                  padding: "0.45rem 0.65rem",
+                                  padding: "0.5rem 0.75rem",
                                   borderRadius: "8px",
-                                  border: "1.5px solid var(--border, #cbd5e1)",
-                                  background: "var(--input-bg, var(--surface, #ffffff))",
-                                  color: "var(--text, #111827)",
+                                  border: "1.5px solid var(--border)",
+                                  background: "var(--input-bg, var(--surface))",
+                                  color: "var(--text)",
                                   fontSize: "0.88rem",
                                   fontWeight: item.productId ? 600 : 400
                                 }}
@@ -3134,7 +3135,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                                 });
                               }}
                             >
-                              ✕
+                              <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                             </button>
                           </td>
                         </tr>
@@ -3175,7 +3176,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                     setReturnSearch(e.target.value);
                     setReturnPage(1);
                   }}
-                  placeholder="🔍 Search return #, branch, staff, reason..."
+                  placeholder="Search return #, branch, staff, reason..."
                 />
               </label>
               <label>

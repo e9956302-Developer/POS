@@ -14,6 +14,7 @@ import { PartyPaymentModal } from "../components/PartyPaymentModal.jsx";
 import { PaymentDetailModal } from "../components/PaymentDetailModal.jsx";
 import { TableActionButton } from "../components/TableActionColumn.jsx";
 import { useLanguage } from "../context/LanguageContext.jsx";
+import { Banknote, Eye, MessageCircle, Pencil, Receipt, TriangleAlert, Undo2, X } from "lucide-react";
 
 function printInvoice() {
   window.print();
@@ -585,7 +586,7 @@ export function InvoicesPage({ context }) {
                 setMessage("");
               }}
             >
-              🛒 {t("invoices.sales_invoices", "Sale Invoices")}
+              {t("invoices.sales_invoices", "Sale Invoices")}
             </button>
             <button
               type="button"
@@ -599,7 +600,7 @@ export function InvoicesPage({ context }) {
                 setMessage("");
               }}
             >
-              📦 {t("invoices.purchase_bills", "Purchase Bills")}
+              {t("invoices.purchase_bills", "Purchase Bills")}
             </button>
           </div>
         }
@@ -614,7 +615,7 @@ export function InvoicesPage({ context }) {
               display: "flex",
               flexWrap: "wrap",
               alignItems: "center",
-              gap: "0.6rem",
+              gap: "0.5rem",
               flex: "1 1 560px",
               minWidth: 0
             }}
@@ -639,14 +640,14 @@ export function InvoicesPage({ context }) {
               <option value="unpaid">{t("invoices.status_unpaid", "Unpaid")}</option>
             </select>
             <button className="primary-btn" type="submit">
-              🔍 {t("invoices.search_btn", "Search")}
+              {t("invoices.search_btn", "Search")}
             </button>
             <button
               type="button"
               className="ghost-btn"
               onClick={() => exportToCSV(`${type}_invoices`, filteredInvoicesList.length ? filteredInvoicesList : invoicesList)}
             >
-              📥 {t("invoices.export_csv", "Export CSV")}
+              {t("invoices.export_csv", "Export CSV")}
             </button>
             {(search || statusFilter !== "all") && (
               <button
@@ -669,7 +670,7 @@ export function InvoicesPage({ context }) {
             onSubmit={loadInvoice}
             style={{
               display: "flex",
-              gap: "0.4rem",
+              gap: "0.5rem",
               marginLeft: "auto",
               alignItems: "center",
               flex: "0 0 auto"
@@ -712,7 +713,7 @@ export function InvoicesPage({ context }) {
                   <span>
                     <strong>{row.invoice_number || `#${row.id}`}</strong>
                     {Boolean(row.is_deleted) && (
-                      <span className="badge" style={{ marginLeft: "0.4rem", background: "rgba(239, 68, 68, 0.15)", color: "#ef4444" }}>
+                      <span className="badge" style={{ marginLeft: "0.5rem", background: "var(--danger-bg)", color: "var(--danger)" }}>
                         Voided
                       </span>
                     )}
@@ -745,16 +746,16 @@ export function InvoicesPage({ context }) {
                     style={{
                       background:
                         val === "paid"
-                          ? "rgba(16, 185, 129, 0.12)"
+                          ? "var(--positive-bg)"
                           : val === "partial"
-                            ? "rgba(245, 158, 11, 0.12)"
-                            : "rgba(239, 68, 68, 0.12)",
+                            ? "var(--warning-bg)"
+                            : "var(--danger-bg)",
                       color:
                         val === "paid"
-                          ? "#10b981"
+                          ? "var(--positive)"
                           : val === "partial"
-                            ? "#f59e0b"
-                            : "#ef4444"
+                            ? "var(--warning)"
+                            : "var(--danger)"
                     }}
                   >
                     {val === "paid" ? "Paid" : val === "partial" ? "Partially Paid" : "Unpaid"}
@@ -767,7 +768,7 @@ export function InvoicesPage({ context }) {
                 priority: 2,
                 align: "right",
                 render: (val) => (
-                  <span style={{ color: Number(val) > 0 ? "#f59e0b" : "#64748b" }}>
+                  <span style={{ color: Number(val) > 0 ? "var(--warning)" : "var(--text-muted)" }}>
                     PKR {Number(val || 0).toLocaleString()}
                   </span>
                 )
@@ -794,7 +795,7 @@ export function InvoicesPage({ context }) {
                 label: "Paid",
                 priority: 4,
                 align: "right",
-                render: (val) => <span style={{ color: "#10b981" }}>PKR {Number(val || 0).toLocaleString()}</span>
+                render: (val) => <span style={{ color: "var(--positive)" }}>PKR {Number(val || 0).toLocaleString()}</span>
               }
             ]}
             data={invoicesList}
@@ -809,7 +810,7 @@ export function InvoicesPage({ context }) {
                 <div className="table-actions-vertical">
                   <TableActionButton
                     variant="receipt"
-                    icon="🧾"
+                    icon={<Receipt size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                     label="Slip"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -819,7 +820,7 @@ export function InvoicesPage({ context }) {
                   />
                   <TableActionButton
                     variant={isSelected ? "primary" : "view"}
-                    icon="👁️"
+                    icon={<Eye size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                     label={isSelected ? "Viewing" : "View"}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -830,7 +831,7 @@ export function InvoicesPage({ context }) {
                   {!row.is_deleted && Number(row.balance_amount || 0) > 0 && (row.customer_id || row.vendor_id) && canPostPayment && (
                     <TableActionButton
                       variant="details"
-                      icon="💵"
+                      icon={<Banknote size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                       label="Record Payment"
                       onClick={(e) => {
                         e.stopPropagation();
@@ -842,7 +843,7 @@ export function InvoicesPage({ context }) {
                   {!row.is_deleted && canEdit && (
                     <TableActionButton
                       variant="edit"
-                      icon="✏️"
+                      icon={<Pencil size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                       label="Edit"
                       onClick={async (e) => {
                         e.stopPropagation();
@@ -860,7 +861,7 @@ export function InvoicesPage({ context }) {
                   )}
                   <TableActionButton
                     variant="return"
-                    icon="↩️"
+                    icon={<Undo2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                     label="Return"
                     onClick={async (e) => {
                       e.stopPropagation();
@@ -877,7 +878,7 @@ export function InvoicesPage({ context }) {
                   {Number(row.balance_amount) > 0 && (row.customer_phone || row.vendor_phone || row.phone) && (
                     <TableActionButton
                       variant="whatsapp"
-                      icon="💬"
+                      icon={<MessageCircle size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                       label="WhatsApp"
                       onClick={(e) => {
                         e.stopPropagation();
@@ -919,22 +920,22 @@ export function InvoicesPage({ context }) {
             {invoice.is_deleted ? (
               <div
                 style={{
-                  background: "rgba(239, 68, 68, 0.12)",
-                  border: "1px solid #ef4444",
+                  background: "var(--danger-bg)",
+                  border: "1px solid var(--danger)",
                   borderRadius: "10px",
                   padding: "1rem",
                   marginBottom: "1rem"
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#ef4444", fontWeight: 700 }}>
-                  <span style={{ fontSize: "1.2rem" }}>⚠️</span>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--danger)", fontWeight: 600 }}>
+                  <span style={{ fontSize: "1.2rem" }}><TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                   <span>THIS TRANSACTION IS VOIDED / DELETED</span>
                 </div>
-                <div style={{ marginTop: "0.35rem", fontSize: "0.9rem" }}>
+                <div style={{ marginTop: "0.25rem", fontSize: "0.9rem" }}>
                   <strong>Reason:</strong> {invoice.deletion_reason || "Transaction voided by staff"}
                 </div>
                 {invoice.deleted_at && (
-                  <div className="muted small" style={{ marginTop: "0.2rem" }}>
+                  <div className="muted small" style={{ marginTop: "0.25rem" }}>
                     Deleted on: {new Date(invoice.deleted_at).toLocaleString()}
                   </div>
                 )}
@@ -959,10 +960,10 @@ export function InvoicesPage({ context }) {
                     <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
                       Software: {context?.session?.business_software_name || context?.session?.software_name || "DigitalMarkaz360"}
                     </div>
-                    <p style={{ margin: "4px 0 0", fontWeight: "700" }}>{type === "sale" ? "Sale Bill / Cash Memo" : "Purchase Bill"}</p>
+                    <p style={{ margin: "4px 0 0", fontWeight: 600 }}>{type === "sale" ? "Sale Bill / Cash Memo" : "Purchase Bill"}</p>
                   </div>
                 </div>
-                <div className="right" style={{ textAlign: "right" }}>
+                <div className="right" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                   <p><strong>Invoice:</strong> {invoice.invoice_number}</p>
                   <p><strong>Date:</strong> {invoice.sale_date || invoice.purchase_date ? String(invoice.sale_date || invoice.purchase_date).slice(0, 10) : "—"}</p>
                 </div>
@@ -994,8 +995,8 @@ export function InvoicesPage({ context }) {
                       <th style={{ width: "45px", minWidth: "45px", whiteSpace: "nowrap" }}>#</th>
                       <th style={{ minWidth: "180px", whiteSpace: "nowrap" }}>Item Description</th>
                       <th style={{ width: "70px", minWidth: "70px", textAlign: "center", whiteSpace: "nowrap" }}>Qty</th>
-                      <th style={{ width: "120px", minWidth: "120px", textAlign: "right", whiteSpace: "nowrap" }}>Rate</th>
-                      <th style={{ width: "125px", minWidth: "125px", textAlign: "right", whiteSpace: "nowrap" }}>Total</th>
+                      <th style={{ width: "120px", minWidth: "120px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Rate</th>
+                      <th style={{ width: "125px", minWidth: "125px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Total</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1014,8 +1015,8 @@ export function InvoicesPage({ context }) {
                             {item.product_sku ? <div className="muted" style={{ fontSize: "0.85rem" }}>SKU: {item.product_sku}</div> : null}
                           </td>
                           <td style={{ textAlign: "center", width: "70px", minWidth: "70px" }}>{qty}</td>
-                          <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>PKR {rate.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
-                          <td style={{ textAlign: "right", whiteSpace: "nowrap", fontWeight: "600" }}>PKR {(rate * qty).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>PKR {rate.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", fontWeight: "600" }}>PKR {(rate * qty).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
                         </tr>
                       );
                     })}
@@ -1029,14 +1030,14 @@ export function InvoicesPage({ context }) {
                   className="primary-btn"
                   onClick={() => handleOpenInvoiceReceipt(invoice, type, "standard")}
                 >
-                  🖨️ {t("invoices.print_a4", "Print A4 Invoice")}
+                  {t("invoices.print_a4", "Print A4 Invoice")}
                 </button>
                 <button
                   type="button"
                   className="secondary-btn"
                   onClick={() => handleOpenInvoiceReceipt(invoice, type, "thermal")}
                 >
-                  🧾 {t("invoices.print_thermal", "58mm/80mm Thermal Receipt")}
+                  {t("invoices.print_thermal", "58mm/80mm Thermal Receipt")}
                 </button>
                 <button
                   type="button"
@@ -1046,7 +1047,7 @@ export function InvoicesPage({ context }) {
                     setShowReturnModal(true);
                   }}
                 >
-                  ↩️ {t("invoices.return_items_btn", "Return Items from this Bill")}
+                  {t("invoices.return_items_btn", "Return Items from this Bill")}
                 </button>
                 {!invoice.is_deleted && canEdit && (
                   <button
@@ -1055,7 +1056,7 @@ export function InvoicesPage({ context }) {
                     onClick={() => openEditModal()}
                     title="Edit products, prices, quantities, or party details if wrong entry was made"
                   >
-                    ✏️ {t("invoices.edit_bill_btn", "Edit Bill & Products")}
+                    {t("invoices.edit_bill_btn", "Edit Bill & Products")}
                   </button>
                 )}
                 {!invoice.is_deleted && canDelete && (
@@ -1065,7 +1066,7 @@ export function InvoicesPage({ context }) {
                     style={{ color: "var(--danger)", borderColor: "var(--danger)" }}
                     onClick={() => setShowDeleteModal(true)}
                   >
-                    🗑️ {t("invoices.void_bill_btn", "Void Bill")}
+                    {t("invoices.void_bill_btn", "Void Bill")}
                   </button>
                 )}
               </div>
@@ -1085,7 +1086,7 @@ export function InvoicesPage({ context }) {
                   className="primary-btn btn-sm"
                   onClick={() => openRecordPaymentModal(invoice, type)}
                 >
-                  💵 {t("invoices.record_payment_btn", "Record Payment")}
+                  {t("invoices.record_payment_btn", "Record Payment")}
                 </button>
               ) : null
             }
@@ -1101,7 +1102,7 @@ export function InvoicesPage({ context }) {
                   style={{
                     display: "grid",
                     gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
-                    gap: "0.6rem",
+                    gap: "0.5rem",
                     padding: "0.75rem",
                     borderRadius: "8px",
                     background: "var(--surface)",
@@ -1114,11 +1115,11 @@ export function InvoicesPage({ context }) {
                   </div>
                   <div>
                     <span className="muted small" style={{ display: "block" }}>Paid</span>
-                    <strong style={{ color: "#10b981" }}>PKR {Number(invoice.paid_amount || 0).toLocaleString()}</strong>
+                    <strong style={{ color: "var(--positive)" }}>PKR {Number(invoice.paid_amount || 0).toLocaleString()}</strong>
                   </div>
                   <div>
                     <span className="muted small" style={{ display: "block" }}>Balance Due</span>
-                    <strong style={{ color: Number(invoice.balance_amount || 0) > 0 ? "#f59e0b" : "#10b981" }}>
+                    <strong style={{ color: Number(invoice.balance_amount || 0) > 0 ? "var(--warning)" : "var(--positive)" }}>
                       PKR {Number(invoice.balance_amount || 0).toLocaleString()}
                     </strong>
                   </div>
@@ -1154,7 +1155,7 @@ export function InvoicesPage({ context }) {
                             display: "flex",
                             justifyContent: "space-between",
                             alignItems: "center",
-                            padding: "0.6rem 0.75rem",
+                            padding: "0.5rem 0.75rem",
                             borderRadius: "8px",
                             border: "1px solid var(--border)",
                             background: "var(--surface)"
@@ -1169,7 +1170,7 @@ export function InvoicesPage({ context }) {
                               {invoice.initial_payment.payment_method || invoice.payment_method || "cash"}
                             </div>
                           </div>
-                          <strong style={{ color: "#10b981" }}>
+                          <strong style={{ color: "var(--positive)" }}>
                             PKR {initAmt.toLocaleString()} {verb}
                           </strong>
                         </div>
@@ -1182,7 +1183,7 @@ export function InvoicesPage({ context }) {
                             display: "flex",
                             justifyContent: "space-between",
                             alignItems: "center",
-                            padding: "0.6rem 0.75rem",
+                            padding: "0.5rem 0.75rem",
                             borderRadius: "8px",
                             border: "1px solid var(--border)",
                             background: "var(--surface)"
@@ -1194,7 +1195,7 @@ export function InvoicesPage({ context }) {
                               className="ghost-btn btn-sm"
                               onClick={() => setDetailPaymentId(alloc.payment_id)}
                               title="Open payment detail & print receipt"
-                              style={{ padding: 0, fontWeight: 700, fontSize: "0.88rem", color: "var(--primary)", textDecoration: "underline" }}
+                              style={{ padding: 0, fontWeight: 600, fontSize: "0.88rem", color: "var(--primary)", textDecoration: "underline" }}
                             >
                               {alloc.payment_number || `Payment #${alloc.payment_id}`}
                             </button>
@@ -1207,7 +1208,7 @@ export function InvoicesPage({ context }) {
                               <div className="muted small" style={{ fontStyle: "italic" }}>"{alloc.notes}"</div>
                             )}
                           </div>
-                          <strong style={{ color: "#10b981" }}>
+                          <strong style={{ color: "var(--positive)" }}>
                             PKR {Number(alloc.applied_amount || 0).toLocaleString()} {verb}
                           </strong>
                         </div>
@@ -1223,7 +1224,7 @@ export function InvoicesPage({ context }) {
                       className="primary-btn"
                       onClick={() => openRecordPaymentModal(invoice, type)}
                     >
-                      💵 {t("invoices.record_payment_btn", "Record Payment")}
+                      {t("invoices.record_payment_btn", "Record Payment")}
                     </button>
                   </div>
                 )}
@@ -1246,7 +1247,7 @@ export function InvoicesPage({ context }) {
                   disabled={isDeleting}
                   onClick={() => setShowDeleteModal(false)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -1271,7 +1272,7 @@ export function InvoicesPage({ context }) {
                   </ul>
                 </div>
 
-                <label className="full-span" style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
+                <label className="full-span" style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
                   <span>Reason for Deletion / Voiding *</span>
                   <textarea
                     rows={2}
@@ -1327,7 +1328,7 @@ export function InvoicesPage({ context }) {
             <form onSubmit={handleSaveEdit}>
               <div className="modal-header">
                 <h3>
-                  ✏️ Edit {type === "sale" ? "Sale Order" : "Purchase Bill"}: #{invoice.invoice_number}
+                  Edit {type === "sale" ? "Sale Order" : "Purchase Bill"}: #{invoice.invoice_number}
                 </h3>
                 <button
                   type="button"
@@ -1335,7 +1336,7 @@ export function InvoicesPage({ context }) {
                   disabled={isSavingEdit}
                   onClick={() => setShowEditModal(false)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -1415,7 +1416,7 @@ export function InvoicesPage({ context }) {
 
                     <div style={{ marginBottom: "1rem" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
-                        <h4 style={{ margin: 0 }}>📦 Sold Handsets & Products</h4>
+                        <h4 style={{ margin: 0 }}>Sold Handsets & Products</h4>
                         <span className="muted small">Edit IMEIs, models, accessories, quantities, or prices</span>
                       </div>
 
@@ -1471,7 +1472,7 @@ export function InvoicesPage({ context }) {
                         <>
                           <label>
                             <span>
-                              Purchaser Name <span style={{ color: "var(--danger, #ef4444)" }}>*</span>
+                              Purchaser Name <span style={{ color: "var(--danger)" }}>*</span>
                             </span>
                             <input
                               type="text"
@@ -1481,7 +1482,7 @@ export function InvoicesPage({ context }) {
                               required
                             />
                             {editPurchaserNameError && (
-                              <span className="field-error" style={{ color: "var(--danger, #ef4444)", fontSize: "0.8rem", marginTop: "4px", display: "block" }}>
+                              <span className="field-error" style={{ color: "var(--danger)", fontSize: "0.8rem", marginTop: "4px", display: "block" }}>
                                 {editPurchaserNameError}
                               </span>
                             )}
@@ -1489,7 +1490,7 @@ export function InvoicesPage({ context }) {
 
                           <label>
                             <span>
-                              Purchaser CNIC <span style={{ color: "var(--danger, #ef4444)" }}>*</span>
+                              Purchaser CNIC <span style={{ color: "var(--danger)" }}>*</span>
                             </span>
                             <input
                               type="text"
@@ -1499,7 +1500,7 @@ export function InvoicesPage({ context }) {
                               required
                             />
                             {editPurchaserCnicError && (
-                              <span className="field-error" style={{ color: "var(--danger, #ef4444)", fontSize: "0.8rem", marginTop: "4px", display: "block" }}>
+                              <span className="field-error" style={{ color: "var(--danger)", fontSize: "0.8rem", marginTop: "4px", display: "block" }}>
                                 {editPurchaserCnicError}
                               </span>
                             )}
@@ -1511,7 +1512,7 @@ export function InvoicesPage({ context }) {
                     {/* 2 & 3. PRODUCT SEARCH & ADDED PRODUCTS TABLE */}
                     <div style={{ marginBottom: "1.25rem" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
-                        <h4 style={{ margin: 0 }}>📦 Purchased Handsets & Products</h4>
+                        <h4 style={{ margin: 0 }}>Purchased Handsets & Products</h4>
                         <span className="muted small">Edit IMEIs, models, accessories, quantities, or costs</span>
                       </div>
 
@@ -1529,7 +1530,7 @@ export function InvoicesPage({ context }) {
                       marginBottom: "1.25rem"
                     }}>
                       <h4 style={{ margin: "0 0 1rem 0", fontSize: "1rem", fontWeight: "600" }}>
-                        💳 Payment Summary
+                        Payment Summary
                       </h4>
                       <div className="form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "1rem" }}>
                         {/* 1. Subtotal */}
@@ -1584,7 +1585,7 @@ export function InvoicesPage({ context }) {
                             readOnly
                             disabled
                             value={`PKR ${editNetAmount.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`}
-                            style={{ fontWeight: "700", color: "var(--primary)", cursor: "not-allowed" }}
+                            style={{ fontWeight: 600, color: "var(--primary)", cursor: "not-allowed" }}
                           />
                         </label>
 
@@ -1615,7 +1616,7 @@ export function InvoicesPage({ context }) {
                             disabled
                             value={`PKR ${editBalanceAmount.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`}
                             style={{
-                              fontWeight: "700",
+                              fontWeight: 600,
                               color: editBalanceAmount > 0 ? "var(--danger)" : "var(--positive)",
                               cursor: "not-allowed"
                             }}
@@ -1663,7 +1664,7 @@ export function InvoicesPage({ context }) {
                   </>
                 )}
 
-                <label className="full-span" style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
+                <label className="full-span" style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
                   <span>Notes / Remarks</span>
                   <textarea
                     rows={2}
@@ -1689,7 +1690,7 @@ export function InvoicesPage({ context }) {
                   disabled={isSavingEdit || !canEdit}
                   title={!canEdit ? "Permission denied: Cannot edit transaction" : ""}
                 >
-                  {isSavingEdit ? "Saving Corrections..." : "💾 Save Changes & Reconcile Stock"}
+                  {isSavingEdit ? "Saving Corrections..." : "Save Changes & Reconcile Stock"}
                 </button>
               </div>
             </form>
@@ -1731,7 +1732,7 @@ export function InvoicesPage({ context }) {
           initialTransaction={partyPaymentState.initialTransaction}
           onPaymentSuccess={async () => {
             setPartyPaymentState({ isOpen: false, partyId: null, direction: "in", initialTransaction: null });
-            setMessage("Payment recorded successfully!");
+            setMessage("Payment recorded successfully.");
             fetchInvoiceDirectory();
             if (invoice?.id) {
               await loadInvoiceById(invoice.id);

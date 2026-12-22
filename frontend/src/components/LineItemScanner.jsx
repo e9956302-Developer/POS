@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { SearchableSelect } from "./SearchableSelect.jsx";
 import { stripTrailingZeros } from "../utils/numberFormat.js";
+import { Package, Smartphone, X } from "lucide-react";
 
 export function LineItemScanner({ models: rawModels = [], products: rawProducts = [], mode = "sale", items: rawItems = [], onChange, nameOnly = false }) {
   const models = useMemo(() => (Array.isArray(rawModels) ? rawModels : []), [rawModels]);
@@ -84,8 +85,8 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
               </th>
               <th style={{ minWidth: "160px", whiteSpace: "nowrap" }}>IMEI / Details</th>
               <th style={{ width: "75px", minWidth: "75px", textAlign: "center", whiteSpace: "nowrap" }}>Qty</th>
-              <th style={{ width: "125px", minWidth: "125px", textAlign: "right", whiteSpace: "nowrap" }}>{mode === "purchase" ? "Unit Cost" : "Unit Price"}</th>
-              <th style={{ width: "120px", minWidth: "120px", textAlign: "right", whiteSpace: "nowrap" }}>Subtotal</th>
+              <th style={{ width: "125px", minWidth: "125px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{mode === "purchase" ? "Unit Cost" : "Unit Price"}</th>
+              <th style={{ width: "120px", minWidth: "120px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Subtotal</th>
               <th style={{ width: "45px", minWidth: "45px", textAlign: "center", whiteSpace: "nowrap" }} />
             </tr>
           </thead>
@@ -121,7 +122,7 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
                           }
                         }}
                         style={{
-                          padding: "0.3rem 0.5rem",
+                          padding: "0.25rem 0.5rem",
                           fontSize: "0.82rem",
                           borderRadius: "6px",
                           background: "var(--input-bg)",
@@ -129,8 +130,8 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
                           border: "1px solid var(--border)"
                         }}
                       >
-                        <option value="handset">{nameOnly ? "Cell Phone" : "📱 Cell Phone"}</option>
-                        <option value="product">{nameOnly ? "Product" : "📦 Product"}</option>
+                        <option value="handset">{nameOnly ? "Cell Phone" : "Cell Phone"}</option>
+                        <option value="product">{nameOnly ? "Product" : "Product"}</option>
                       </select>
                     </td>
 
@@ -147,7 +148,7 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
                             <option key={m.id} value={m.id}>
                               {nameOnly
                                 ? [m.company, m.model_name, m.variant, m.storage, m.color].filter(Boolean).join(" ")
-                                : `📱 ${m.company} ${m.model_name} ${m.variant ? `(${m.variant})` : ""} ${m.storage ? `• ${m.storage}` : ""} ${m.color ? `• ${m.color}` : ""}`}
+                                : `${m.company} ${m.model_name} ${m.variant ? `(${m.variant})` : ""} ${m.storage ? `• ${m.storage}` : ""} ${m.color ? `• ${m.color}` : ""}`}
                             </option>
                           ))}
                         </SearchableSelect>
@@ -161,7 +162,7 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
                           <option value="">{nameOnly ? "Choose Product" : "-- Choose Product --"}</option>
                           {products.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {nameOnly ? p.name : `📦 ${p.name} ${p.sku ? `(${p.sku})` : ""} - Stock: ${p.stock_quantity ?? 0}`}
+                              {nameOnly ? p.name : `${p.name} ${p.sku ? `(${p.sku})` : ""} - Stock: ${p.stock_quantity ?? 0}`}
                             </option>
                           ))}
                         </SearchableSelect>
@@ -178,7 +179,7 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
                             fontFamily: "var(--font-mono, monospace)",
                             fontWeight: item.imei ? 600 : 400,
                             letterSpacing: "0.5px",
-                            padding: "0.3rem 0.5rem",
+                            padding: "0.25rem 0.5rem",
                             fontSize: "0.84rem",
                             borderRadius: "6px",
                             background: "var(--input-bg)",
@@ -195,7 +196,7 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
 
                     <td style={{ textAlign: "center" }}>
                       {isHandset ? (
-                        <span className="muted" style={{ fontWeight: "700", color: "var(--text)" }}>
+                        <span className="muted" style={{ fontWeight: 600, color: "var(--text)" }}>
                           1
                         </span>
                       ) : (
@@ -214,7 +215,7 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
                           style={{
                             width: "65px",
                             textAlign: "center",
-                            padding: "0.3rem 0.4rem",
+                            padding: "0.25rem 0.5rem",
                             fontSize: "0.84rem",
                             borderRadius: "6px",
                             background: "var(--input-bg)",
@@ -246,7 +247,7 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
                         style={{
                           textAlign: "right",
                           fontWeight: "600",
-                          padding: "0.3rem 0.5rem",
+                          padding: "0.25rem 0.5rem",
                           fontSize: "0.84rem",
                           borderRadius: "6px",
                           background: "var(--input-bg)",
@@ -256,7 +257,7 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
                       />
                     </td>
 
-                    <td style={{ textAlign: "right", fontWeight: "700", color: "var(--text)", whiteSpace: "nowrap" }}>
+                    <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600, color: "var(--text)", whiteSpace: "nowrap" }}>
                       PKR {lineTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                     </td>
 
@@ -266,9 +267,9 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
                         type="button"
                         onClick={() => removeRow(index)}
                         title="Remove row"
-                        style={{ color: "var(--danger)", padding: "0.2rem 0.4rem" }}
+                        style={{ color: "var(--danger)", padding: "0.25rem 0.5rem" }}
                       >
-                        ✕
+                        <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                       </button>
                     </td>
                   </tr>
@@ -282,7 +283,7 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
       <div
         className="row-actions"
         style={{
-          marginTop: "0.85rem",
+          marginTop: "0.75rem",
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
@@ -295,17 +296,17 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
             className="secondary-btn btn-sm"
             type="button"
             onClick={addHandsetRow}
-            style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontWeight: "600" }}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontWeight: "600" }}
           >
-            <span>📱</span> Add Cell Phone (IMEI)
+            <span><Smartphone size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> Add Cell Phone (IMEI)
           </button>
           <button
             className="secondary-btn btn-sm"
             type="button"
             onClick={addProductRow}
-            style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontWeight: "600" }}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontWeight: "600" }}
           >
-            <span>📦</span> Add Simple Product
+            <span><Package size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> Add Simple Product
           </button>
         </div>
         <strong style={{ fontSize: "1.05rem", color: "var(--text)" }}>

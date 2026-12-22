@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { SectionCard } from "../components/SectionCard.jsx";
+import { Building2, CircleCheck, Coins, Hourglass, Package, Store, Users, X } from "lucide-react";
 
 export function TopDashboard({ context, onNavigate }) {
   const [stats, setStats] = useState(null);
@@ -142,14 +143,14 @@ export function TopDashboard({ context, onNavigate }) {
             onClick={loadDashboardData}
             title="Refresh dashboard numbers"
           >
-            🔄 Refresh Stats
+            Refresh Stats
           </button>
           <button
             type="button"
             className="primary-btn"
             onClick={() => onNavigate && onNavigate("top_businesses")}
           >
-            🏢 Manage Businesses
+            Manage Businesses
           </button>
         </div>
       </div>
@@ -167,7 +168,7 @@ export function TopDashboard({ context, onNavigate }) {
           tabIndex={0}
         >
           <div className="metric-header">
-            <span className="metric-icon">🏢</span>
+            <span className="metric-icon"><Building2 size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <span className="metric-badge positive">{biz.active} Active</span>
           </div>
           <div className="metric-value">{biz.total}</div>
@@ -186,7 +187,7 @@ export function TopDashboard({ context, onNavigate }) {
           tabIndex={0}
         >
           <div className="metric-header">
-            <span className="metric-icon">🏬</span>
+            <span className="metric-icon"><Store size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <span className="metric-badge positive">{branches.active} Active</span>
           </div>
           <div className="metric-value">{branches.total}</div>
@@ -205,7 +206,7 @@ export function TopDashboard({ context, onNavigate }) {
           tabIndex={0}
         >
           <div className="metric-header">
-            <span className="metric-icon">👥</span>
+            <span className="metric-icon"><Users size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <span className="metric-badge positive">{admins.active} Active</span>
           </div>
           <div className="metric-value">{admins.total}</div>
@@ -224,7 +225,7 @@ export function TopDashboard({ context, onNavigate }) {
           tabIndex={0}
         >
           <div className="metric-header">
-            <span className="metric-icon">📦</span>
+            <span className="metric-icon"><Package size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <span className="metric-badge accent">{pkgs.active} Enabled</span>
           </div>
           <div className="metric-value">{pkgs.total}</div>
@@ -243,7 +244,7 @@ export function TopDashboard({ context, onNavigate }) {
           tabIndex={0}
         >
           <div className="metric-header">
-            <span className="metric-icon">⏳</span>
+            <span className="metric-icon"><Hourglass size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             {payments.pendingCount > 0 && (
               <span className="metric-badge warning pulse">{payments.pendingCount} Needs Review</span>
             )}
@@ -264,7 +265,7 @@ export function TopDashboard({ context, onNavigate }) {
           tabIndex={0}
         >
           <div className="metric-header">
-            <span className="metric-icon">💰</span>
+            <span className="metric-icon"><Coins size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <span className="metric-badge positive">{payments.verifiedCount} Verified</span>
           </div>
           <div className="metric-value">PKR {Number(payments.verifiedRevenue).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
@@ -279,7 +280,7 @@ export function TopDashboard({ context, onNavigate }) {
       {/* Subscription Health Summary Bar */}
       <div className="subscription-health-strip">
         <div className="strip-title">
-          <span>📡 Subscription Health</span>
+          <span>Subscription Health</span>
           <span className="muted">{subs.total} Total Branch Subscriptions</span>
         </div>
         <div className="strip-pills">
@@ -412,7 +413,7 @@ export function TopDashboard({ context, onNavigate }) {
             </div>
           ) : (
             <div className="empty-state-card">
-              <span className="empty-icon">🎉</span>
+              <span className="empty-icon"><CircleCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
               <p>No pending payments awaiting verification right now.</p>
               <button
                 type="button"
@@ -498,7 +499,7 @@ export function TopDashboard({ context, onNavigate }) {
             </div>
           ) : (
             <div className="empty-state-card">
-              <span className="empty-icon">✅</span>
+              <span className="empty-icon"><CircleCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
               <p>All active branch subscriptions are in good standing.</p>
             </div>
           )}
@@ -548,7 +549,7 @@ export function TopDashboard({ context, onNavigate }) {
                 disabled={isSubmitting}
                 onClick={() => setActivePaymentModal(null)}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
             <div className="modal-body">
@@ -619,7 +620,7 @@ export function TopDashboard({ context, onNavigate }) {
                   disabled={isSubmitting}
                   onClick={() => setActivePaymentModal(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
               <div className="modal-body">
@@ -671,7 +672,7 @@ export function TopDashboard({ context, onNavigate }) {
                   disabled={isSubmitting}
                   onClick={() => setExtendingBranch(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
               <div className="modal-body">

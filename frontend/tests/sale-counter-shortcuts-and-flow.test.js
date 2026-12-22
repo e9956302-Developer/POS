@@ -59,7 +59,7 @@ test("Sale Counter: 1. Payment panel starts level with customer info row & two-c
   // 5. Complete Sale button pinned at bottom with exact label "Complete Sale"
   assert.match(
     checkoutJSX,
-    /<button[^>]*ref=\{completeSaleBtnRef\}[^>]*>[\s\S]*?<span>💳<\/span>\s*<span>(?:\{t\("sales\.complete_sale",\s*"Complete Sale"\)\}|Complete Sale)<\/span>/s,
+    /<button[^>]*ref=\{completeSaleBtnRef\}[^>]*>[\s\S]*?(?:\{t\("sales\.complete_sale",\s*"Complete Sale"\)\}|Complete Sale)/s,
     "Complete Sale button must have label always exactly 'Complete Sale'"
   );
 });
@@ -211,7 +211,7 @@ test("Sale Counter: 5. Top bar shortcut indicators, popover on narrow screens & 
   );
 
   // 2. Compact popover toggle on viewports < 80rem
-  assert.match(shortcutsSource, /⌨/, "Keyboard icon on collapsed shortcuts button");
+  assert.match(shortcutsSource, /Keyboard/, "Keyboard line icon on collapsed shortcuts button");
   assert.match(shortcutsSource, /Shortcuts/, "Shortcuts label on collapsed button");
   assert.match(shortcutsSource, /event\.key === "Escape"/, "Popover closes on Escape");
   assert.match(shortcutsSource, /handleClickOutside/, "Popover closes on click outside");
@@ -223,8 +223,8 @@ test("Sale Counter: 5. Top bar shortcut indicators, popover on narrow screens & 
   // 3. Layout integration
   assert.match(appSource, /isSaleCounter:\s*subKey === "sales_new"/, "App.jsx flags isSaleCounter for POS counter");
   assert.match(classicLayoutSource, /<SaleCounterShortcuts \/>/, "ClassicLayout renders SaleCounterShortcuts");
-  assert.match(modernLayoutSource, /<SaleCounterShortcuts \/>/, "ModernLayout renders SaleCounterShortcuts");
-  assert.match(executiveLayoutSource, /<SaleCounterShortcuts \/>/, "ExecutiveLayout renders SaleCounterShortcuts");
+  assert.match(modernLayoutSource, /ClassicLayout/, "ModernLayout aliases the one shell");
+  assert.match(executiveLayoutSource, /ClassicLayout/, "ExecutiveLayout aliases the one shell");
 
   // 4. Field Tooltips
   assert.match(entryRowSource, /title=\{[^}]*mode === "sale"[^}]*"Universal Scan Field \(F8\)"/, "Universal Scan Field has tooltip 'Universal Scan Field (F8)'");

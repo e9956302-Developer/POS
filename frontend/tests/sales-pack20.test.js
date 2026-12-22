@@ -160,12 +160,8 @@ test("PACK #20 - Part 6: Sidebar auto-collapse, no duplicate controls, single ze
   assert.doesNotMatch(classicSource, /if \(isSalesPage\) \{\s*setIsCollapsed\(true\);\s*\}/, "ClassicLayout does not auto-collapse on sales page");
   assert.match(classicSource, /\{!isSalesPage && \(\s*<>\s*<div className="theme-section">/, "ClassicLayout hides theme and language controls in sidebar on sales page");
 
-  assert.match(modernSource, /reports:\s*false/, "ModernLayout reports collapsed by default");
-  assert.doesNotMatch(modernSource, /if \(isSalesPage\) \{\s*setIsCollapsed\(true\);\s*\}/, "ModernLayout does not auto-collapse on sales page");
-  assert.match(modernSource, /\{!isSalesPage && \(\s*<>\s*<div className="modern-footer-theme"/, "ModernLayout hides duplicate theme controls in sidebar on sales page");
-
-  assert.match(executiveSource, /reports:\s*false/, "ExecutiveLayout reports collapsed by default");
-  assert.doesNotMatch(executiveSource, /if \(isSalesPage\) \{\s*setIsCollapsed\(true\);\s*\}/, "ExecutiveLayout does not auto-collapse on sales page");
+  assert.match(modernSource, /ClassicLayout/, "ModernLayout aliases the one shell");
+  assert.match(executiveSource, /ClassicLayout/, "ExecutiveLayout aliases the one shell");
 
   // 2. Heading completely removed in compact layout
   assert.doesNotMatch(salesSource, /Universal Scanner & Search Field/, "Old long heading removed");

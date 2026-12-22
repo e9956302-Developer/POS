@@ -10,6 +10,7 @@ import {
   TableActionButton
 } from "../components/TableActionColumn.jsx";
 import { ConfirmModal } from "../components/ConfirmModal.jsx";
+import { Ban, Building2, Eye, Lock, Pencil, Plus, Receipt, Search, Store, Trash2, X, Zap } from "lucide-react";
 
 export function deriveCompanyCode(name) {
   if (!name || !name.trim()) return "";
@@ -482,14 +483,14 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
             className={`toggle-tab-btn ${viewMode === "companies" ? "active" : ""}`}
             onClick={() => setViewMode("companies")}
           >
-            🏢 Companies ({companyPagination.total || companies.length})
+            Companies ({companyPagination.total || companies.length})
           </button>
           <button
             type="button"
             className={`toggle-tab-btn ${viewMode === "branches" ? "active" : ""}`}
             onClick={() => setViewMode("branches")}
           >
-            🏬 All Store Branches ({branchPagination.total || branches.length})
+            All Store Branches ({branchPagination.total || branches.length})
           </button>
         </div>
       </div>
@@ -510,14 +511,14 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
               className="primary-btn"
               onClick={() => setShowCreateCompanyModal(true)}
             >
-              ➕ Register New Company
+              Register New Company
             </button>
           }
         >
           {/* Companies Toolbar */}
           <div className="table-filter-bar">
             <div className="search-field">
-              <span className="search-icon">🔍</span>
+              <span className="search-icon"><Search size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
               <input
                 type="text"
                 placeholder="Search by company name, code, email..."
@@ -534,7 +535,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                     setTimeout(loadCompanies, 0);
                   }}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               )}
             </div>
@@ -631,8 +632,8 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                             size="sm"
                           />
                           {!Boolean(c.is_active) && (
-                            <span style={{ fontSize: "0.72rem", color: "#f87171", fontWeight: 600 }} title="Deactivated by SaaS Admin. Users under this company will be instructed to contact SaaS Admin.">
-                              ⛔ Deactivated by SaaS Admin
+                            <span style={{ fontSize: "0.72rem", color: "var(--danger)", fontWeight: 600 }} title="Deactivated by SaaS Admin. Users under this company will be instructed to contact SaaS Admin.">
+                              <Ban size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Deactivated by SaaS Admin
                             </span>
                           )}
                         </div>
@@ -643,14 +644,14 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                       <TableActionCell>
                         <TableActionButton
                           variant="details"
-                          icon="👁️"
+                          icon={<Eye size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                           label="Details"
                           onClick={() => openCompanyDetail(c.id)}
                           title="View detailed company overview"
                         />
                         <TableActionButton
                           variant="edit"
-                          icon="✏️"
+                          icon={<Pencil size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                           label="Edit"
                           onClick={() => {
                             setEditingCompany(c);
@@ -667,7 +668,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                         />
                         <TableActionButton
                           variant="add"
-                          icon="➕"
+                          icon={<Plus size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                           label="Branch"
                           onClick={() => {
                             setBranchForm({
@@ -684,7 +685,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                         />
                         <TableActionButton
                           variant="delete"
-                          icon="🗑️"
+                          icon={<Trash2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                           label="Delete"
                           disabled={Number(c.data_count || 0) > 0}
                           onClick={() => promptDeleteCompany(c)}
@@ -711,7 +712,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
             </div>
           ) : (
             <div className="empty-state-card">
-              <span className="empty-icon">🏢</span>
+              <span className="empty-icon"><Building2 size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
               <p>No companies found matching your criteria.</p>
               <button
                 type="button"
@@ -748,14 +749,14 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                 setShowCreateBranchModal(true);
               }}
             >
-              ➕ Provision New Branch
+              Provision New Branch
             </button>
           }
         >
           {/* Branches Toolbar */}
           <div className="table-filter-bar">
             <div className="search-field">
-              <span className="search-icon">🔍</span>
+              <span className="search-icon"><Search size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
               <input
                 type="text"
                 placeholder="Search branch name, code, company..."
@@ -772,7 +773,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                     setTimeout(loadBranches, 0);
                   }}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               )}
             </div>
@@ -854,8 +855,8 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                         <td>
                           <strong>{b.name}</strong>
                           <p className="font-mono text-muted small">{b.code}</p>
-                          {b.phone && <p className="small muted">📞 {b.phone}</p>}
-                          {b.address && <p className="small muted">📍 {b.address}</p>}
+                          {b.phone && <p className="small muted">{b.phone}</p>}
+                          {b.address && <p className="small muted">{b.address}</p>}
                         </td>
                         <td>
                           <button
@@ -903,8 +904,8 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                               size="sm"
                             />
                             {!Boolean(b.is_active) && (
-                              <span style={{ fontSize: "0.72rem", color: "#f87171", fontWeight: 600 }} title="Deactivated by SaaS Admin. Branch staff cannot operate and will be told to contact SaaS Admin.">
-                                ⛔ Deactivated by SaaS Admin
+                              <span style={{ fontSize: "0.72rem", color: "var(--danger)", fontWeight: 600 }} title="Deactivated by SaaS Admin. Branch staff cannot operate and will be told to contact SaaS Admin.">
+                                <Ban size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Deactivated by SaaS Admin
                               </span>
                             )}
                           </div>
@@ -912,7 +913,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                         <TableActionCell>
                           <TableActionButton
                             variant="edit"
-                            icon="✏️"
+                            icon={<Pencil size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label="Edit"
                             onClick={() => {
                               setEditingBranch(b);
@@ -929,7 +930,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                           />
                           <TableActionButton
                             variant="extend"
-                            icon="⚡"
+                            icon={<Zap size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label="Extend"
                             onClick={() => {
                               setExtendingBranch(b);
@@ -941,7 +942,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                           />
                           <TableActionButton
                             variant="delete"
-                            icon="🗑️"
+                            icon={<Trash2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label="Delete"
                             disabled={Number(b.data_count || 0) > 0}
                             onClick={() => promptDeleteBranch(b)}
@@ -969,7 +970,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
             </div>
           ) : (
             <div className="empty-state-card">
-              <span className="empty-icon">🏬</span>
+              <span className="empty-icon"><Store size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
               <p>No store branches found matching your filter criteria.</p>
             </div>
           )}
@@ -992,7 +993,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                 className="close-btn"
                 onClick={() => setSelectedCompanyDetail(null)}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
 
@@ -1068,10 +1069,10 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                       });
                     }}
                   >
-                    ✏️ Edit Profile & Footer Note
+                    Edit Profile & Footer Note
                   </button>
                 </div>
-                <div style={{ padding: "0.85rem 1rem", background: "var(--surface-strong)", border: "1px solid var(--border)", borderRadius: "8px" }}>
+                <div style={{ padding: "0.75rem 1rem", background: "var(--surface-strong)", border: "1px solid var(--border)", borderRadius: "8px" }}>
                   {selectedCompanyDetail.receipt_footer ? (
                     <p style={{ margin: 0, fontStyle: "italic", color: "var(--text)" }}>
                       &ldquo;{selectedCompanyDetail.receipt_footer}&rdquo;
@@ -1144,7 +1145,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                           <td style={{ textAlign: "center", verticalAlign: "middle" }}>
                             <TableActionButton
                               variant="extend"
-                              icon="⚡"
+                              icon={<Zap size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                               label="Extend"
                               onClick={() => {
                                 setExtendingBranch(b);
@@ -1163,7 +1164,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
             </div>
 
             <div className="modal-footer" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
                 <span className="muted small" style={{ fontWeight: 600 }}>Company Status:</span>
                 <ToggleSwitch
                   checked={selectedCompanyDetail.is_active}
@@ -1203,7 +1204,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                   disabled={isSubmitting}
                   onClick={() => setShowCreateCompanyModal(false)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -1257,7 +1258,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                       <button
                         type="button"
                         className="btn-sm ghost-btn"
-                        style={{ padding: "0 0.35rem", fontSize: "0.72rem", height: "18px" }}
+                        style={{ padding: "0 0.25rem", fontSize: "0.72rem", height: "18px" }}
                         onClick={() => {
                           const auto = deriveCompanyCode(companyForm.name);
                           if (auto) {
@@ -1270,7 +1271,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                         }}
                         title="Auto-derive code from company name"
                       >
-                        ⚡ Auto-Generate
+                        Auto-Generate
                       </button>
                     </div>
                     <input
@@ -1323,7 +1324,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                   <label className="full-span">
                     <span>Receipt / Invoice Footer Note</span>
                     <input
-                      placeholder="e.g. Thank you for shopping with us! Goods once sold can be exchanged within 3 days."
+                      placeholder="e.g. Thank you for shopping with us. Goods once sold can be exchanged within 3 days."
                       value={companyForm.receiptFooter}
                       onChange={(e) => setCompanyForm({ ...companyForm, receiptFooter: e.target.value })}
                     />
@@ -1360,7 +1361,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                           <button
                             type="button"
                             className="btn-sm ghost-btn"
-                            style={{ padding: "0 0.35rem", fontSize: "0.72rem", height: "18px" }}
+                            style={{ padding: "0 0.25rem", fontSize: "0.72rem", height: "18px" }}
                             onClick={() => {
                               const comp = companyForm.code || deriveCompanyCode(companyForm.name);
                               if (comp) {
@@ -1369,7 +1370,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                             }}
                             title="Auto-derive branch code based on company code"
                           >
-                            ⚡ Auto
+                            Auto
                           </button>
                         </div>
                         <input
@@ -1469,7 +1470,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                   disabled={isSubmitting}
                   onClick={() => setEditingCompany(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -1486,17 +1487,17 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                 <label>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span>Company Code</span>
-                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: "600" }}>🔒 Locked</span>
+                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: "600" }}><Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Locked</span>
                   </div>
                   <input
                     value={editCompanyForm.code}
                     disabled
                     readOnly
                     style={{
-                      background: "var(--bg, #f1f5f9)",
+                      background: "var(--bg)",
                       cursor: "not-allowed",
                       opacity: 0.85,
-                      fontWeight: "700"
+                      fontWeight: 600
                     }}
                     title="Company code cannot be modified once created"
                   />
@@ -1531,7 +1532,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                   <span>Receipt / Invoice Footer Note</span>
                   <textarea
                     rows={2}
-                    placeholder="e.g. Thank you for shopping with us! Warranty claims valid within 7 days with original invoice."
+                    placeholder="e.g. Thank you for shopping with us. Warranty claims valid within 7 days with original invoice."
                     value={editCompanyForm.receiptFooter}
                     onChange={(e) => setEditCompanyForm({ ...editCompanyForm, receiptFooter: e.target.value })}
                   />
@@ -1574,7 +1575,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                   disabled={isSubmitting}
                   onClick={() => setShowCreateBranchModal(false)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -1631,7 +1632,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                     <button
                       type="button"
                       className="btn-sm ghost-btn"
-                      style={{ padding: "0 0.35rem", fontSize: "0.72rem", height: "18px" }}
+                      style={{ padding: "0 0.25rem", fontSize: "0.72rem", height: "18px" }}
                       onClick={() => {
                         const targetBiz = allCompaniesList.find((c) => String(c.id) === String(branchForm.businessId));
                         if (targetBiz) {
@@ -1644,7 +1645,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                       }}
                       title="Auto-derive branch code based on selected company"
                     >
-                      ⚡ Auto
+                      Auto
                     </button>
                   </div>
                   <input
@@ -1698,23 +1699,23 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                     <div
                       className="full-span"
                       style={{
-                        padding: "0.6rem 0.8rem",
-                        background: isLimitReached ? "rgba(245, 158, 11, 0.08)" : "rgba(59, 130, 246, 0.05)",
+                        padding: "0.5rem 0.75rem",
+                        background: isLimitReached ? "var(--warning-bg)" : "var(--info-bg)",
                         borderRadius: "6px",
-                        border: `1px solid ${isLimitReached ? "#f59e0b" : "rgba(59, 130, 246, 0.2)"}`
+                        border: `1px solid ${isLimitReached ? "var(--warning)" : "var(--info-border)"}`
                       }}
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <span style={{ fontSize: "0.85rem", fontWeight: 600, color: isLimitReached ? "#b45309" : "#1e40af" }}>
-                          🏢 Branch Allocation: {existingCount} / {limitVal === 0 ? "Unlimited" : `${limitVal} allowed`}
+                        <span style={{ fontSize: "0.85rem", fontWeight: 600, color: isLimitReached ? "var(--warning)" : "var(--info)" }}>
+                          Branch Allocation: {existingCount} / {limitVal === 0 ? "Unlimited" : `${limitVal} allowed`}
                         </span>
                         {isLimitReached && (
                           <span className="status-pill status-warning" style={{ fontSize: "0.72rem" }}>Limit Reached</span>
                         )}
                       </div>
                       {isLimitReached && (
-                        <div style={{ marginTop: "0.4rem" }}>
-                          <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.82rem", color: "#b45309", cursor: "pointer" }}>
+                        <div style={{ marginTop: "0.5rem" }}>
+                          <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.82rem", color: "var(--warning)", cursor: "pointer" }}>
                             <input
                               type="checkbox"
                               checked={branchForceOverride}
@@ -1762,7 +1763,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                   disabled={isSubmitting}
                   onClick={() => setEditingBranch(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -1779,17 +1780,17 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                 <label>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span>Branch Code</span>
-                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: "600" }}>🔒 Locked</span>
+                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: "600" }}><Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Locked</span>
                   </div>
                   <input
                     value={editBranchForm.code}
                     disabled
                     readOnly
                     style={{
-                      background: "var(--bg, #f1f5f9)",
+                      background: "var(--bg)",
                       cursor: "not-allowed",
                       opacity: 0.85,
-                      fontWeight: "700"
+                      fontWeight: 600
                     }}
                     title="Branch code cannot be modified once created"
                   />
@@ -1816,7 +1817,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                   <span>Assigned Package (Fixed for Branch)</span>
                   <div
                     style={{
-                      padding: "0.75rem 0.9rem",
+                      padding: "0.75rem 1rem",
                       background: "var(--surface-strong)",
                       border: "1px solid var(--border)",
                       borderRadius: "12px",
@@ -1826,8 +1827,8 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                       gap: "0.5rem"
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                      <span>🔒</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                      <span><Lock size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                       <strong>
                         {plansList.find((p) => Number(p.id) === Number(editBranchForm.planId))?.name || "Assigned Package"}
                       </strong>
@@ -1892,7 +1893,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
                   disabled={isSubmitting}
                   onClick={() => setExtendingBranch(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 

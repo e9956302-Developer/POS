@@ -4,6 +4,7 @@ import { SectionCard } from "../components/SectionCard.jsx";
 import { StatCard } from "../components/StatCard.jsx";
 import { BarChart, DonutChart } from "../components/Charts.jsx";
 import { getTodayDateStringPK } from "../utils/date.js";
+import { Ban, Building2, Coins, TriangleAlert } from "lucide-react";
 
 function formatDisplayDate(dateStr) {
   if (!dateStr) return "";
@@ -178,7 +179,7 @@ export function DashboardPage({ context, onNavigate }) {
                 </button>
                 {dateError && (
                   <div className="dashboard-date-inline-error" role="alert">
-                    <span>⚠️</span> {dateError}
+                    <span><TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> {dateError}
                   </div>
                 )}
               </div>
@@ -212,10 +213,10 @@ export function DashboardPage({ context, onNavigate }) {
   ];
 
   const financialFlowDonut = [
-    { label: "Cash Collected", value: Number(summary.sales?.collected || 0), color: "#10b981" },
-    { label: "Receivables Pending", value: Number(summary.receivables?.pendingReceivables || 0), color: "#3b82f6" },
-    { label: "Purchases Paid", value: Number(summary.purchases?.paidOut || 0), color: "#f59e0b" },
-    { label: "Expenses", value: Number(summary.expenses?.totalExpenses || 0), color: "#ef4444" }
+    { label: "Cash Collected", value: Number(summary.sales?.collected || 0), color: "var(--positive)" },
+    { label: "Receivables Pending", value: Number(summary.receivables?.pendingReceivables || 0), color: "var(--info)" },
+    { label: "Purchases Paid", value: Number(summary.purchases?.paidOut || 0), color: "var(--warning)" },
+    { label: "Expenses", value: Number(summary.expenses?.totalExpenses || 0), color: "var(--danger)" }
   ].filter((d) => d.value > 0);
 
   return (
@@ -246,8 +247,8 @@ export function DashboardPage({ context, onNavigate }) {
           <div
             className="alert-banner"
             style={{
-              background: "rgba(239, 68, 68, 0.08)",
-              border: "1px solid rgba(239, 68, 68, 0.25)",
+              background: "var(--danger-bg)",
+              border: "1px solid var(--danger-border)",
               borderRadius: "10px",
               padding: "0.75rem 1rem",
               marginBottom: "1rem",
@@ -256,7 +257,7 @@ export function DashboardPage({ context, onNavigate }) {
               gap: "0.75rem"
             }}
           >
-            <span style={{ fontSize: "1.2rem" }}>🏢</span>
+            <span style={{ fontSize: "1.2rem" }}><Building2 size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <div style={{ fontSize: "0.88rem" }}>
               <strong>Notice:</strong> Branch <strong>{selectedBranch.name} ({selectedBranch.code})</strong> subscription is currently expired. Operational checkout and inventory modifications are restricted for staff, but comprehensive dashboard metrics, historical sales, and financial balances remain fully accessible to the Company Admin.
             </div>
@@ -295,7 +296,7 @@ export function DashboardPage({ context, onNavigate }) {
               </button>
               {dateError && (
                 <div className="dashboard-date-inline-error" role="alert">
-                  <span>⚠️</span> {dateError}
+                  <span><TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> {dateError}
                 </div>
               )}
             </div>
@@ -363,7 +364,7 @@ export function DashboardPage({ context, onNavigate }) {
                 style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}
                 title="Open Profit & Loss in Reports section"
               >
-                <span>📊</span> Open Profit & Loss →
+                <Coins size={18} strokeWidth={1.5} aria-hidden="true" /> Open Profit & Loss →
               </button>
             </div>
           }
@@ -375,19 +376,19 @@ export function DashboardPage({ context, onNavigate }) {
                 border: "1px solid var(--border)",
                 borderRadius: "10px",
                 padding: "16px",
-                background: "var(--card-bg, rgba(255, 255, 255, 0.02))",
+                background: "var(--card-bg)",
                 display: "flex",
                 flexDirection: "column",
-                gap: "10px"
+                gap: "8px"
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontWeight: "700", fontSize: "0.95rem" }}>📅 Daily Profit Waterfall ({displayPeriodStr})</span>
+                <span style={{ fontWeight: 600, fontSize: "0.95rem" }}>Daily Profit Waterfall ({displayPeriodStr})</span>
                 <span
                   className={`status-pill ${summary.profit.isProfitable ? "status-success" : "status-danger"}`}
                   style={{ fontSize: "0.75rem", padding: "2px 8px" }}
                 >
-                  {summary.profit.isProfitable ? "● Net Profitable" : "⚠️ Operating Loss"}
+                  {summary.profit.isProfitable ? "● Net Profitable" : "Operating Loss"}
                 </span>
               </div>
 
@@ -397,33 +398,33 @@ export function DashboardPage({ context, onNavigate }) {
                   <strong>PKR {Number(summary.profit.grossSales).toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
                 </div>
                 {summary.profit.saleRefunds > 0 && (
-                  <div style={{ display: "flex", justifyContent: "space-between", color: "#ef4444" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", color: "var(--danger)" }}>
                     <span>Less: Customer Refunds:</span>
                     <span>-PKR {Number(summary.profit.saleRefunds).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
                   </div>
                 )}
                 {summary.profit.repairRevenue > 0 && (
-                  <div style={{ display: "flex", justifyContent: "space-between", color: "#10b981" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", color: "var(--positive)" }}>
                     <span>Add: Delivered Repairs:</span>
                     <span>+PKR {Number(summary.profit.repairRevenue).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
                   </div>
                 )}
-                <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px dashed var(--border)", paddingTop: "6px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px dashed var(--border)", paddingTop: "4px" }}>
                   <span className="muted">Net Operating Turnover:</span>
-                  <strong style={{ color: "#3b82f6" }}>PKR {Number(summary.profit.netTurnover).toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
+                  <strong style={{ color: "var(--info)" }}>PKR {Number(summary.profit.netTurnover).toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", color: "#f59e0b" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", color: "var(--warning)" }}>
                   <span>Less: Cost of Goods (COGS):</span>
                   <span>-PKR {Number(summary.profit.totalCogs).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--border)", paddingTop: "6px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--border)", paddingTop: "4px" }}>
                   <span>Gross Trading Profit:</span>
-                  <strong style={{ color: summary.profit.grossProfit >= 0 ? "#10b981" : "#ef4444" }}>
+                  <strong style={{ color: summary.profit.grossProfit >= 0 ? "var(--positive)" : "var(--danger)" }}>
                     PKR {Number(summary.profit.grossProfit).toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                    <span style={{ fontSize: "0.75rem", marginLeft: "6px", opacity: 0.85 }}>({summary.profit.grossMarginPct}%)</span>
+                    <span style={{ fontSize: "0.75rem", marginLeft: "4px", opacity: 0.85 }}>({summary.profit.grossMarginPct}%)</span>
                   </strong>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", color: "#ef4444" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", color: "var(--danger)" }}>
                   <span>Less: Operating Expenses:</span>
                   <span>-PKR {Number(summary.profit.totalExpenses).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
                 </div>
@@ -438,9 +439,9 @@ export function DashboardPage({ context, onNavigate }) {
                   }}
                 >
                   <strong>Net Operating Profit:</strong>
-                  <strong style={{ color: summary.profit.netProfit >= 0 ? "#10b981" : "#ef4444" }}>
+                  <strong style={{ color: summary.profit.netProfit >= 0 ? "var(--positive)" : "var(--danger)" }}>
                     PKR {Number(summary.profit.netProfit).toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                    <span style={{ fontSize: "0.78rem", marginLeft: "6px", opacity: 0.85 }}>({summary.profit.netMarginPct}%)</span>
+                    <span style={{ fontSize: "0.78rem", marginLeft: "4px", opacity: 0.85 }}>({summary.profit.netMarginPct}%)</span>
                   </strong>
                 </div>
               </div>
@@ -453,14 +454,14 @@ export function DashboardPage({ context, onNavigate }) {
                   border: "1px solid var(--border)",
                   borderRadius: "10px",
                   padding: "16px",
-                  background: "var(--card-bg, rgba(255, 255, 255, 0.02))",
+                  background: "var(--card-bg)",
                   display: "flex",
                   flexDirection: "column",
-                  gap: "10px"
+                  gap: "8px"
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontWeight: "700", fontSize: "0.95rem" }}>📈 Month-to-Date (MTD) Profit Performance</span>
+                  <span style={{ fontWeight: 600, fontSize: "0.95rem" }}>Month-to-Date (MTD) Profit Performance</span>
                   <span
                     className={`status-pill ${summary.profit.mtd.isProfitable ? "status-success" : "status-danger"}`}
                     style={{ fontSize: "0.75rem", padding: "2px 8px" }}
@@ -474,18 +475,18 @@ export function DashboardPage({ context, onNavigate }) {
                     <span className="muted">MTD Net Turnover:</span>
                     <strong>PKR {Number(summary.profit.mtd.netTurnover).toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
                   </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", color: "#f59e0b" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", color: "var(--warning)" }}>
                     <span>MTD Total COGS:</span>
                     <span>-PKR {Number(summary.profit.mtd.totalCogs).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
                   </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--border)", paddingTop: "6px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--border)", paddingTop: "4px" }}>
                     <span>MTD Gross Trading Profit:</span>
-                    <strong style={{ color: summary.profit.mtd.grossProfit >= 0 ? "#10b981" : "#ef4444" }}>
+                    <strong style={{ color: summary.profit.mtd.grossProfit >= 0 ? "var(--positive)" : "var(--danger)" }}>
                       PKR {Number(summary.profit.mtd.grossProfit).toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                      <span style={{ fontSize: "0.75rem", marginLeft: "6px", opacity: 0.85 }}>({summary.profit.mtd.grossMarginPct}%)</span>
+                      <span style={{ fontSize: "0.75rem", marginLeft: "4px", opacity: 0.85 }}>({summary.profit.mtd.grossMarginPct}%)</span>
                     </strong>
                   </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", color: "#ef4444" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", color: "var(--danger)" }}>
                     <span>MTD Operating Expenses:</span>
                     <span>-PKR {Number(summary.profit.mtd.expenses).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
                   </div>
@@ -500,13 +501,13 @@ export function DashboardPage({ context, onNavigate }) {
                     }}
                   >
                     <strong>MTD Net Operating Profit:</strong>
-                    <strong style={{ color: summary.profit.mtd.netProfit >= 0 ? "#10b981" : "#ef4444" }}>
+                    <strong style={{ color: summary.profit.mtd.netProfit >= 0 ? "var(--positive)" : "var(--danger)" }}>
                       PKR {Number(summary.profit.mtd.netProfit).toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                      <span style={{ fontSize: "0.78rem", marginLeft: "6px", opacity: 0.85 }}>({summary.profit.mtd.netMarginPct}%)</span>
+                      <span style={{ fontSize: "0.78rem", marginLeft: "4px", opacity: 0.85 }}>({summary.profit.mtd.netMarginPct}%)</span>
                     </strong>
                   </div>
-                  <div style={{ marginTop: "10px", fontSize: "0.8rem", color: "var(--text-muted)", background: "rgba(59, 130, 246, 0.05)", padding: "8px 12px", borderRadius: "6px", border: "1px solid rgba(59, 130, 246, 0.15)" }}>
-                    💡 <strong>Profit Margin Tip:</strong> Net profit margin measures the actual profit kept from each rupee of turnover after accounting for cost of goods sold and operating overheads.
+                  <div style={{ marginTop: "8px", fontSize: "0.8rem", color: "var(--text-muted)", background: "var(--info-bg)", padding: "8px 12px", borderRadius: "6px", border: "1px solid var(--info-border)" }}>
+                     <strong>Profit Margin Tip:</strong> Net profit margin measures the actual profit kept from each rupee of turnover after accounting for cost of goods sold and operating overheads.
                   </div>
                 </div>
               </div>
@@ -519,7 +520,7 @@ export function DashboardPage({ context, onNavigate }) {
       {!isLoading && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "20px" }}>
           <SectionCard title="Financial Flow Comparison" subtitle="Daily turnover, procurement, and overhead metrics.">
-            <BarChart data={comparisonChartData} height={220} color="#3b82f6" />
+            <BarChart data={comparisonChartData} height={220} color="var(--info)" />
           </SectionCard>
 
           <SectionCard title="Cash & Working Capital Balance" subtitle="Breakdown of collections, dues, and operating expenses.">
@@ -550,16 +551,16 @@ export function DashboardPage({ context, onNavigate }) {
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "center",
-                      borderLeft: isExp ? "4px solid #ef4444" : isGrace ? "4px solid #f59e0b" : "4px solid #10b981",
+                      borderLeft: isExp ? "4px solid var(--danger)" : isGrace ? "4px solid var(--warning)" : "4px solid var(--positive)",
                       paddingLeft: "12px"
                     }}
                   >
                     <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
                         <strong>{b.name}</strong>
                         <span className="small muted font-mono">({b.code})</span>
                       </div>
-                      <div style={{ fontSize: "0.82rem", color: "var(--text-muted, #64748b)", marginTop: "2px" }}>
+                      <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginTop: "2px" }}>
                         Package: {b.plan_name || "Starter"}
                         {b.current_period_ends_on && ` • Ends: ${new Date(b.current_period_ends_on).toLocaleDateString()}`}
                         {b.trial_ends_on && !b.current_period_ends_on && ` • Trial: ${new Date(b.trial_ends_on).toLocaleDateString()}`}
@@ -568,15 +569,15 @@ export function DashboardPage({ context, onNavigate }) {
                     <div>
                       {isExp ? (
                         <span className="status-pill status-danger" style={{ fontSize: "0.75rem", padding: "3px 8px" }}>
-                          ⛔ Expired
+                          <Ban size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Expired
                         </span>
                       ) : isGrace ? (
                         <span className="status-pill status-warning" style={{ fontSize: "0.75rem", padding: "3px 8px" }}>
-                          ⚠️ Grace Period
+                          <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Grace Period
                         </span>
                       ) : isSoon ? (
                         <span className="status-pill status-warning" style={{ fontSize: "0.75rem", padding: "3px 8px" }}>
-                          ⚠️ Expiring Soon ({b.days_left}d)
+                          <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Expiring Soon ({b.days_left}d)
                         </span>
                       ) : isTrial ? (
                         <span className="status-pill status-info" style={{ fontSize: "0.75rem", padding: "3px 8px" }}>
@@ -601,25 +602,25 @@ export function DashboardPage({ context, onNavigate }) {
               summary.notifications.map((notification) => (
                 <article key={notification.id} className="list-row" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem" }}>
                   <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "4px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "4px", flexWrap: "wrap", marginBottom: "4px" }}>
                       <strong>{notification.title}</strong>
                       {notification.branch_name && (
                         <span
                           className="badge"
                           style={{
                             fontSize: "0.72rem",
-                            padding: "1px 6px",
-                            background: "rgba(59, 130, 246, 0.1)",
-                            color: "#3b82f6",
-                            border: "1px solid rgba(59, 130, 246, 0.25)",
+                            padding: "1px 4px",
+                            background: "var(--info-bg)",
+                            color: "var(--info)",
+                            border: "1px solid var(--info-border)",
                             borderRadius: "4px"
                           }}
                         >
-                          🏢 {notification.branch_name} {notification.branch_code ? `(${notification.branch_code})` : ""}
+                          {notification.branch_name} {notification.branch_code ? `(${notification.branch_code})` : ""}
                         </span>
                       )}
                     </div>
-                    <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted, #64748b)" }}>{notification.message}</p>
+                    <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)" }}>{notification.message}</p>
                   </div>
                   <span className="muted small" style={{ whiteSpace: "nowrap" }}>{notification.due_date || "No due date"}</span>
                 </article>

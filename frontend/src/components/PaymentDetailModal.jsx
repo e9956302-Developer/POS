@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { api } from "../api.js";
+import { Banknote, Hourglass, Receipt, X } from "lucide-react";
 
 export function PaymentDetailModal({
   isOpen,
@@ -76,11 +77,11 @@ export function PaymentDetailModal({
           overflow: "hidden"
         }}
       >
-        <div className="modal-header no-print" style={{ padding: "0.85rem 1.25rem", borderBottom: "1px solid var(--border)" }}>
+        <div className="modal-header no-print" style={{ padding: "0.75rem 1.25rem", borderBottom: "1px solid var(--border)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <span style={{ fontSize: "1.3rem" }}>{isReceipt ? "🧾" : "💸"}</span>
+            <span style={{ fontSize: "1.3rem" }}>{isReceipt ? <Receipt size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <Banknote size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}</span>
             <div>
-              <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700 }}>
+              <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 600 }}>
                 {payment ? `${isReceipt ? "Payment Receipt" : "Supplier Payment"} — ${payment.paymentNumber}` : "Payment Details"}
               </h3>
               {payment && (
@@ -90,16 +91,16 @@ export function PaymentDetailModal({
               )}
             </div>
           </div>
-          <button type="button" className="close-btn" onClick={onClose} title="Close">
-            ✕
+          <button aria-label="Close" type="button" className="close-btn" onClick={onClose} title="Close">
+            <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
           </button>
         </div>
 
-        <div className="modal-body printable-receipt-container" style={{ padding: "1.1rem 1.25rem", overflowY: "auto", display: "flex", flexDirection: "column", gap: "1rem" }}>
+        <div className="modal-body printable-receipt-container" style={{ padding: "1rem 1.25rem", overflowY: "auto", display: "flex", flexDirection: "column", gap: "1rem" }}>
           {error && <div className="alert danger no-print">{error}</div>}
           {loading ? (
             <div style={{ padding: "2rem", textAlign: "center", color: "var(--text-muted)" }}>
-              ⏳ Loading payment details...
+              <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Loading payment details...
             </div>
           ) : payment ? (
             <>
@@ -109,7 +110,7 @@ export function PaymentDetailModal({
                   display: "grid",
                   gridTemplateColumns: "repeat(auto-fit, minmax(clamp(10rem, 28%, 14rem), 1fr))",
                   gap: "0.75rem",
-                  padding: "0.9rem",
+                  padding: "1rem",
                   background: "var(--surface)",
                   border: "1px solid var(--border)",
                   borderRadius: "0.625rem",
@@ -178,9 +179,9 @@ export function PaymentDetailModal({
                         <tr>
                           <th style={{ textAlign: "left" }}>Transaction #</th>
                           <th style={{ textAlign: "center" }}>Date</th>
-                          <th style={{ textAlign: "right" }}>Balance Before</th>
-                          <th style={{ textAlign: "right" }}>Applied Amount</th>
-                          <th style={{ textAlign: "right" }}>Balance After</th>
+                          <th style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Balance Before</th>
+                          <th style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Applied Amount</th>
+                          <th style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Balance After</th>
                           <th style={{ textAlign: "center" }}>Status</th>
                         </tr>
                       </thead>
@@ -189,11 +190,11 @@ export function PaymentDetailModal({
                           <tr key={a.id}>
                             <td><strong>{a.referenceNumber}</strong></td>
                             <td style={{ textAlign: "center" }}>{a.transactionDate || "—"}</td>
-                            <td style={{ textAlign: "right" }}>PKR {Number(a.balanceBefore || 0).toLocaleString()}</td>
-                            <td style={{ textAlign: "right", fontWeight: 700, color: "#10b981" }}>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>PKR {Number(a.balanceBefore || 0).toLocaleString()}</td>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600, color: "var(--positive)" }}>
                               PKR {Number(a.appliedAmount || 0).toLocaleString()}
                             </td>
-                            <td style={{ textAlign: "right", fontWeight: 600 }}>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
                               PKR {Number(a.balanceAfter || 0).toLocaleString()}
                             </td>
                             <td style={{ textAlign: "center" }}>{a.statusAfter}</td>
@@ -209,11 +210,11 @@ export function PaymentDetailModal({
                 {Number(payment.advanceAmount || 0) > 0 && (
                   <div
                     style={{
-                      marginTop: "0.6rem",
-                      padding: "0.55rem 0.85rem",
+                      marginTop: "0.5rem",
+                      padding: "0.5rem 0.75rem",
                       borderRadius: "0.5rem",
-                      background: "rgba(245, 158, 11, 0.1)",
-                      border: "1px solid rgba(245, 158, 11, 0.3)",
+                      background: "var(--warning-bg)",
+                      border: "1px solid var(--warning-border)",
                       fontSize: "0.85rem"
                     }}
                   >
@@ -234,7 +235,7 @@ export function PaymentDetailModal({
                     placeholder="Reason for reversal (required)..."
                     value={deleteReason}
                     onChange={(e) => setDeleteReason(e.target.value)}
-                    style={{ width: "100%", padding: "0.4rem 0.6rem", borderRadius: "0.375rem", border: "1px solid var(--border)" }}
+                    style={{ width: "100%", padding: "0.5rem 0.5rem", borderRadius: "0.375rem", border: "1px solid var(--border)" }}
                   />
                   <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
                     <button type="button" className="ghost-btn btn-sm" onClick={() => setConfirmDelete(false)} disabled={isDeleting}>
@@ -254,7 +255,7 @@ export function PaymentDetailModal({
           <div>
             {canDeletePayment && payment && payment.status !== "reversed" && !confirmDelete && (
               <button type="button" className="danger-btn btn-sm" onClick={() => setConfirmDelete(true)}>
-                ↩️ Reverse Payment
+                Reverse Payment
               </button>
             )}
           </div>
@@ -263,8 +264,8 @@ export function PaymentDetailModal({
               Close
             </button>
             {payment && (
-              <button type="button" className="primary-btn" onClick={() => window.print()} style={{ background: "#059669", borderColor: "#047857" }}>
-                🖨️ Print Receipt
+              <button type="button" className="primary-btn" onClick={() => window.print()} style={{ background: "var(--positive)", borderColor: "var(--positive)" }}>
+                Print Receipt
               </button>
             )}
           </div>

@@ -1,5 +1,6 @@
 import React from "react";
 import { useLanguage } from "../context/LanguageContext.jsx";
+import { Globe } from "lucide-react";
 
 export function LanguageSwitcher({
   variant = "pill", // "pill" | "compact" | "badge" | "icon"
@@ -27,20 +28,20 @@ export function LanguageSwitcher({
           display: "inline-flex",
           alignItems: "center",
           justifyContent: "center",
-          gap: "0.35rem",
-          padding: "0.35rem 0.65rem",
+          gap: "0.25rem",
+          padding: "0.25rem 0.75rem",
           borderRadius: "8px",
-          border: "1px solid var(--border, #334155)",
-          background: "var(--surface-strong, rgba(255, 255, 255, 0.05))",
-          color: "var(--text, #f1f5f9)",
+          border: "1px solid var(--border)",
+          background: "var(--surface-strong)",
+          color: "var(--text)",
           fontSize: "0.82rem",
           fontWeight: "600",
           cursor: "pointer",
-          transition: "all 0.15s ease",
+          transition: "background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease",
           ...style
         }}
       >
-        <span style={{ fontSize: "1rem", lineHeight: 1 }}>🌐</span>
+        <span style={{ fontSize: "1rem", lineHeight: 1 }}><Globe size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
         <span style={{ fontFamily: isUrdu ? "var(--font-sans)" : "'Noto Nastaliq Urdu', 'Noto Sans Arabic', sans-serif" }}>
           {isUrdu ? "EN" : "اردو"}
         </span>
@@ -58,26 +59,26 @@ export function LanguageSwitcher({
       style={{
         display: "inline-flex",
         alignItems: "center",
-        gap: "0.45rem",
-        padding: "0.38rem 0.85rem",
+        gap: "0.5rem",
+        padding: "0.5rem 0.75rem",
         borderRadius: "9999px",
         border: isUrdu
-          ? "1.5px solid #059669"
-          : "1.5px solid var(--border, #334155)",
+          ? "1.5px solid var(--positive)"
+          : "1.5px solid var(--border)",
         background: isUrdu
-          ? "rgba(5, 150, 105, 0.15)"
-          : "var(--surface, rgba(255, 255, 255, 0.04))",
-        color: isUrdu ? "#10b981" : "var(--text, #f1f5f9)",
+          ? "var(--positive-bg)"
+          : "var(--surface)",
+        color: isUrdu ? "var(--positive)" : "var(--text)",
         fontSize: "0.85rem",
-        fontWeight: "700",
+        fontWeight: 600,
         cursor: "pointer",
-        transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
-        boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
+        transition: "background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+        boxShadow: "var(--shadow-xs)",
         userSelect: "none",
         ...style
       }}
     >
-      <span style={{ fontSize: "1.05rem", lineHeight: 1 }}>🌐</span>
+      <span style={{ fontSize: "1.05rem", lineHeight: 1 }}><Globe size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
       <span
         style={{
           fontFamily: isUrdu

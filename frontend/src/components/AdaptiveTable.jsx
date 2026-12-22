@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useMemo } from "react";
+import { ChevronDown, ChevronRight, Info, Search } from "lucide-react";
 
 /**
  * AdaptiveTable
@@ -157,9 +158,9 @@ export function AdaptiveTable({
                     padding: "0.5rem 0.25rem",
                     userSelect: "none"
                   }}
-                  title="Click › on any row to view hidden details"
+                  title="Expand a row to view hidden details"
                 >
-                  <span style={{ fontSize: "0.75rem", opacity: 0.7 }}>ℹ️</span>
+                  <span style={{ fontSize: "0.75rem", opacity: 0.7 }}><Info size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                 </th>
               )}
 
@@ -203,7 +204,7 @@ export function AdaptiveTable({
                 <td colSpan={totalCols} className="adaptive-empty-cell" style={{ textAlign: "center", padding: "2rem" }}>
                   <div className="empty-state-content">
                     <span className="empty-icon" style={{ fontSize: "1.75rem", display: "block", marginBottom: "0.5rem" }}>
-                      🔍
+                      <Search size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                     </span>
                     <p className="muted">{emptyMessage}</p>
                   </div>
@@ -228,7 +229,7 @@ export function AdaptiveTable({
                         style={{
                           textAlign: "center",
                           verticalAlign: "middle",
-                          padding: "0.4rem 0.25rem",
+                          padding: "0.5rem 0.25rem",
                           width: "36px"
                         }}
                         onClick={(e) => toggleRow(rowKey, e)}
@@ -240,9 +241,9 @@ export function AdaptiveTable({
                           title={isExpanded ? "Collapse extra details" : "Expand extra details"}
                           aria-label={isExpanded ? "Collapse extra details" : "Expand extra details"}
                           style={{
-                            background: isExpanded ? "var(--primary, #3b82f6)" : "rgba(0, 0, 0, 0.05)",
-                            color: isExpanded ? "#ffffff" : "var(--text, #1e293b)",
-                            border: "1px solid var(--border, rgba(0,0,0,0.1))",
+                            background: isExpanded ? "var(--primary)" : "rgba(0, 0, 0, 0.05)",
+                            color: isExpanded ? "var(--primary-contrast)" : "var(--text)",
+                            border: "1px solid var(--border)",
                             borderRadius: "4px",
                             width: "24px",
                             height: "24px",
@@ -253,10 +254,10 @@ export function AdaptiveTable({
                             fontSize: "0.75rem",
                             lineHeight: 1,
                             padding: 0,
-                            transition: "all 0.15s ease"
+                            transition: "background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease"
                           }}
                         >
-                          {isExpanded ? "▼" : "▶"}
+                          {isExpanded ? <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                         </button>
                       </td>
                     )}
@@ -321,9 +322,9 @@ export function AdaptiveTable({
                         colSpan={totalCols}
                         className="adaptive-details-container-td"
                         style={{
-                          background: "var(--surface-strong, rgba(0, 0, 0, 0.02))",
-                          padding: "0.85rem 1.25rem",
-                          borderBottom: "2px solid var(--border, rgba(0,0,0,0.1))"
+                          background: "var(--surface-strong)",
+                          padding: "0.75rem 1.25rem",
+                          borderBottom: "2px solid var(--border)"
                         }}
                       >
                         <div
@@ -348,11 +349,10 @@ export function AdaptiveTable({
                                 <span
                                   className="adaptive-detail-label"
                                   style={{
-                                    fontWeight: 700,
+                                    fontWeight: 600,
                                     fontSize: "0.75rem",
-                                    textTransform: "uppercase",
-                                    color: "var(--text-muted, #64748b)",
-                                    letterSpacing: "0.04em"
+
+                                    color: "var(--text-muted)",
                                   }}
                                 >
                                   {col.label}
@@ -360,7 +360,7 @@ export function AdaptiveTable({
                                 <span
                                   className="adaptive-detail-value"
                                   style={{
-                                    color: "var(--text, #1e293b)",
+                                    color: "var(--text)",
                                     wordBreak: "break-word"
                                   }}
                                 >

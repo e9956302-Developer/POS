@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { api } from "../api.js";
+import { Hourglass, X } from "lucide-react";
 
 function round2(n) {
   return Math.round((Number(n) || 0) * 100) / 100;
@@ -218,18 +219,18 @@ export function PartnerDividendPayoutModal({
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", maxHeight: "92vh" }}>
           <div className="modal-header">
             <div>
-              <h3 style={{ margin: 0 }}>💵 Pay Dividend — {partner.name}</h3>
+              <h3 style={{ margin: 0 }}>Pay Dividend — {partner.name}</h3>
               <span className="muted small">
                 Total Remaining Dividend Payable: <strong>PKR {totalRemaining.toLocaleString()}</strong>
               </span>
             </div>
-            <button type="button" className="close-btn" onClick={onClose}>✕</button>
+            <button aria-label="Close" type="button" className="close-btn" onClick={onClose}><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
           </div>
 
-          <div className="modal-body" style={{ overflowY: "auto", display: "flex", flexDirection: "column", gap: "0.9rem" }}>
+          <div className="modal-body" style={{ overflowY: "auto", display: "flex", flexDirection: "column", gap: "1rem" }}>
             {error && <div className="alert error" role="alert">{error}</div>}
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(clamp(9rem, 22%, 13rem), 1fr))", gap: "0.6rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(clamp(9rem, 22%, 13rem), 1fr))", gap: "0.5rem" }}>
               <div><span className="muted small">Total Profit Share Declared So Far</span><br /><strong>PKR {Number(overallDeclared).toLocaleString()}</strong></div>
               <div><span className="muted small">Total Taken Out So Far</span><br /><strong>PKR {Number(overallTakenOut).toLocaleString()}</strong></div>
               <div><span className="muted small">Current Balance Payable</span><br /><strong>PKR {Number(overallBalance).toLocaleString()}</strong></div>
@@ -277,10 +278,10 @@ export function PartnerDividendPayoutModal({
               <label>
                 <span>Paid From (Account) *{accountBalance !== null ? ` — Balance PKR ${accountBalance.toLocaleString()}` : ""}</span>
                 <select value={account} onChange={(e) => { setAccount(e.target.value); setPaymentMethod(e.target.value); }}>
-                  <option value="cash">💵 Cash Drawer</option>
-                  <option value="bank_transfer">🏦 Bank Account</option>
-                  <option value="mobile_wallet">📱 Mobile Wallet</option>
-                  <option value="cheque">📑 Cheque</option>
+                  <option value="cash">Cash Drawer</option>
+                  <option value="bank_transfer">Bank Account</option>
+                  <option value="mobile_wallet">Mobile Wallet</option>
+                  <option value="cheque">Cheque</option>
                 </select>
               </label>
               <label>
@@ -321,7 +322,7 @@ export function PartnerDividendPayoutModal({
 
             <div className="table-wrap" style={{ border: "1px solid var(--border)", borderRadius: "0.5rem" }}>
               {loading ? (
-                <div style={{ padding: "1.5rem", textAlign: "center" }}>⏳ Loading open declarations...</div>
+                <div style={{ padding: "1.5rem", textAlign: "center" }}><Hourglass size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Loading open declarations...</div>
               ) : openLines.length === 0 ? (
                 <div style={{ padding: "1.5rem", textAlign: "center" }} className="muted">No unpaid dividend declarations found.</div>
               ) : (
@@ -331,13 +332,13 @@ export function PartnerDividendPayoutModal({
                       <th style={{ textAlign: "left" }}>Declaration #</th>
                       <th style={{ textAlign: "left" }}>Branch</th>
                       <th style={{ textAlign: "left" }}>Profit Period</th>
-                      <th style={{ textAlign: "right" }}>Share %</th>
-                      <th style={{ textAlign: "right" }}>Declared</th>
-                      <th style={{ textAlign: "right" }}>Taken Out</th>
-                      <th style={{ textAlign: "right" }}>Remaining</th>
+                      <th style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Share %</th>
+                      <th style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Declared</th>
+                      <th style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Taken Out</th>
+                      <th style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Remaining</th>
                       <th>Status</th>
-                      <th style={{ textAlign: "right" }}>Take Out Now</th>
-                      <th style={{ textAlign: "right" }}>Balance After</th>
+                      <th style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Take Out Now</th>
+                      <th style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Balance After</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -346,14 +347,14 @@ export function PartnerDividendPayoutModal({
                         <td><strong>{l.declaration_number}</strong></td>
                         <td>{l.branch_name}</td>
                         <td>{l.period_start ? `${String(l.period_start).slice(0, 10)} to ${String(l.period_end).slice(0, 10)}` : "—"}</td>
-                        <td style={{ textAlign: "right" }}>{Number(l.share_percentage || 0).toFixed(2)}%</td>
-                        <td style={{ textAlign: "right" }}>PKR {Number(l.declared_amount).toLocaleString()}</td>
-                        <td style={{ textAlign: "right" }}>PKR {Number(l.paid_amount).toLocaleString()}</td>
-                        <td style={{ textAlign: "right", color: "#f59e0b", fontWeight: 700 }}>
+                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{Number(l.share_percentage || 0).toFixed(2)}%</td>
+                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>PKR {Number(l.declared_amount).toLocaleString()}</td>
+                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>PKR {Number(l.paid_amount).toLocaleString()}</td>
+                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--warning)", fontWeight: 600 }}>
                           PKR {Number(l.remaining_payable).toLocaleString()}
                         </td>
                         <td>{String(l.status || "").replaceAll("_", " ")}</td>
-                        <td style={{ textAlign: "right" }}>
+                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                           <input
                             type="number"
                             min="0"
@@ -362,10 +363,10 @@ export function PartnerDividendPayoutModal({
                             value={l.appliedAmount}
                             onChange={(e) => handleLineChange(l.id, e.target.value)}
                             disabled={Number(l.remaining_payable) <= 0}
-                            style={{ width: "7rem", textAlign: "right" }}
+                            style={{ width: "7rem", textAlign: "right", fontVariantNumeric: "tabular-nums" }}
                           />
                         </td>
-                        <td style={{ textAlign: "right" }}>PKR {Math.max(0, round2(Number(l.remaining_payable || 0) - Number(l.appliedAmount || 0))).toLocaleString()}</td>
+                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>PKR {Math.max(0, round2(Number(l.remaining_payable || 0) - Number(l.appliedAmount || 0))).toLocaleString()}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -395,7 +396,7 @@ export function PartnerDividendPayoutModal({
             <div style={{ display: "flex", gap: "0.5rem" }}>
               <button type="button" className="ghost-btn" onClick={onClose} disabled={submitting}>Cancel</button>
               <button type="submit" className="primary-btn" disabled={submitting || totalRemaining <= 0 || !selectedBranchId || (accountBalance !== null && Number(amountInput || 0) > accountBalance)}>
-                {submitting ? "Paying..." : "💾 Confirm Payout"}
+                {submitting ? "Paying..." : "Confirm Payout"}
               </button>
             </div>
           </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { Keyboard } from "lucide-react";
 
 /**
  * PurchaseHeaderShortcuts
@@ -7,7 +8,7 @@ import React, { useState, useEffect, useRef } from "react";
  * F2 Save Vendor Purchase · F8 Scan Field · F9 Discount · F10 Payment Modes
  * 
  * - Aligned to the RIGHT side on a single line
- * - Collapses to "⌨ Shortcuts" trigger on < 80rem (1280px) with popover
+ * - Collapses to "Shortcuts" trigger on < 80rem (1280px) with popover
  * - Popover closes on Esc or outside click
  * - tabIndex={-1}, muted theme text color
  */
@@ -83,13 +84,13 @@ export default function PurchaseHeaderShortcuts({ isUrdu = false }) {
           onClick={() => setPopoverOpen((prev) => !prev)}
           title="Keyboard Shortcuts"
         >
-          ⌨ {isUrdu ? "شارٹ کٹس" : "Shortcuts"}
+          <Keyboard size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {isUrdu ? "شارٹ کٹس" : "Shortcuts"}
         </button>
 
         {popoverOpen && (
           <div className="purchase-shortcuts-popover" tabIndex={-1}>
             <div className="purchase-shortcuts-popover-header">
-              <span>⌨ {isUrdu ? "کی بورڈ شارٹ کٹس" : "Keyboard Shortcuts"}</span>
+              <span><Keyboard size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {isUrdu ? "کی بورڈ شارٹ کٹس" : "Keyboard Shortcuts"}</span>
             </div>
             <div className="purchase-shortcuts-popover-content">
               {shortcutItems.map((item) => (

@@ -228,13 +228,9 @@ test("Requirement 5: Top bar shortcuts display and field tooltips", () => {
   );
 
   // Layouts render PurchaseHeaderShortcuts
-  for (const [name, code] of [["Classic", classicSource], ["Modern", modernSource], ["Executive", executiveSource]]) {
-    assert.match(
-      code,
-      /<PurchaseHeaderShortcuts/,
-      `${name} layout must render PurchaseHeaderShortcuts`
-    );
-  }
+  assert.match(classicSource, /<PurchaseHeaderShortcuts/, "The one shell renders PurchaseHeaderShortcuts");
+  assert.match(modernSource, /ClassicLayout/, "ModernLayout aliases the one shell");
+  assert.match(executiveSource, /ClassicLayout/, "ExecutiveLayout aliases the one shell");
 
   // Width < 80rem media query collapses to popover
   assert.match(

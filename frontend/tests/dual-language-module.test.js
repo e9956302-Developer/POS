@@ -13,7 +13,7 @@ test("Dual Language Module: SYSTEM_MODULES and backend catalogs include dual_lan
   const dualLangModule = SYSTEM_MODULES.find((m) => m.key === "dual_language");
   assert.ok(dualLangModule, "dual_language must exist in SYSTEM_MODULES catalog");
   assert.equal(dualLangModule.category, "Appearance & Branding", "Category should be Appearance & Branding");
-  assert.equal(dualLangModule.icon, "🌐", "Icon should be 🌐");
+  assert.equal(dualLangModule.icon, "", "No emoji icon; nav uses Lucide line icons");
   assert.match(dualLangModule.label, /Dual Language/i, "Label should indicate Dual Language Support");
 
   // Backend catalog check
@@ -77,13 +77,11 @@ test("Dual Language Module: Layouts conditionally gate LanguageSwitcher with has
   assert.ok(classic.includes("hasLanguageAccess"), "ClassicLayout must accept hasLanguageAccess prop");
   assert.ok(classic.includes("{hasLanguageAccess && <LanguageSwitcher"), "ClassicLayout must gate LanguageSwitcher");
 
-  const modern = fs.readFileSync(path.resolve(__dirname, "../src/components/layouts/ModernLayout.jsx"), "utf8");
-  assert.ok(modern.includes("hasLanguageAccess"), "ModernLayout must accept hasLanguageAccess prop");
-  assert.ok(modern.includes("{hasLanguageAccess && <LanguageSwitcher"), "ModernLayout must gate LanguageSwitcher");
-
-  const executive = fs.readFileSync(path.resolve(__dirname, "../src/components/layouts/ExecutiveLayout.jsx"), "utf8");
-  assert.ok(executive.includes("hasLanguageAccess"), "ExecutiveLayout must accept hasLanguageAccess prop");
-  assert.ok(executive.includes("{hasLanguageAccess && <LanguageSwitcher"), "ExecutiveLayout must gate LanguageSwitcher");
+  // One shell: Modern/Executive alias ClassicLayout, which gates above.
+  for (const alias of ["ModernLayout.jsx", "ExecutiveLayout.jsx"]) {
+    const src = fs.readFileSync(path.resolve(__dirname, "../src/components/layouts", alias), "utf8");
+    assert.ok(src.includes("ClassicLayout"), `${alias} aliases the one shell`);
+  }
 });
 
 test("Dual Language Module: LanguageSwitcher component source handles isLocked and hasAccess props", () => {

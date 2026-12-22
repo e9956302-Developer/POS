@@ -5,10 +5,13 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const layouts = ["ClassicLayout.jsx", "ExecutiveLayout.jsx", "ModernLayout.jsx"].map((name) => ({
-  name,
-  source: readFileSync(join(here, "../src/components/layouts", name), "utf8"),
-}));
+// One shell for every portal; Executive/Modern are aliases of ClassicLayout.
+const shellSource = readFileSync(join(here, "../src/components/layouts/ClassicLayout.jsx"), "utf8");
+const layouts = [{ name: "ClassicLayout.jsx", source: shellSource }];
+for (const alias of ["ExecutiveLayout.jsx", "ModernLayout.jsx"]) {
+  const aliasSource = readFileSync(join(here, "../src/components/layouts", alias), "utf8");
+  if (!/ClassicLayout/.test(aliasSource)) throw new Error(`${alias} must alias the one shell`);
+}
 
 function sidebarOf(source) {
   const start = source.indexOf("<aside");
@@ -39,7 +42,7 @@ test("header logout remains reachable in every layout", () => {
 test("header theme control remains and empty sidebar footer leaves no divider", () => {
   for (const { name, source } of layouts) {
     const afterSidebar = source.slice(source.indexOf("</aside>"));
-    assert.match(afterSidebar, /handleCycleTheme/, `${name} header theme`);
+    assert.match(afterSidebar, /DayNightSwitch/, `${name} header Day/Night toggle`);
     assert.match(
       source,
       /!isSalesPage && \(hasLanguageAccess \|\| availedPackages\.length > 0\)/,

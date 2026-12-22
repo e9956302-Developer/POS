@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import { api } from "../api.js";
 import { PaginationBar } from "../components/PaginationBar.jsx";
 import { SearchableSelect } from "../components/SearchableSelect.jsx";
+import { Bot, Check, Circle, CircleCheck, CircleX, Globe, Hourglass, Lock, Monitor, RefreshCw, Search, ShieldCheck, Smartphone, Tablet, TriangleAlert, Users, X } from "lucide-react";
 
 function formatDate(val) {
   if (!val) return "N/A";
@@ -69,37 +70,37 @@ function getStatusBadge(status) {
     case "success":
       return {
         label: "Success",
-        icon: "✓",
+        icon: <Check size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />,
         className: "login-status-success"
       };
     case "failed_password":
       return {
         label: "Wrong Password",
-        icon: "✕",
+        icon: <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />,
         className: "login-status-failed"
       };
     case "account_locked":
       return {
         label: "Account Locked",
-        icon: "🔒",
+        icon: <Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />,
         className: "login-status-locked"
       };
     case "rate_limited":
       return {
         label: "Rate Limited",
-        icon: "⏳",
+        icon: <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />,
         className: "login-status-ratelimit"
       };
     case "mfa_failed":
       return {
         label: "MFA Failed",
-        icon: "🛡️",
+        icon: <ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />,
         className: "login-status-mfa"
       };
     default:
       return {
         label: status || "Unknown",
-        icon: "•",
+        icon: <Circle size={8} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />,
         className: "login-status-default"
       };
   }
@@ -107,10 +108,10 @@ function getStatusBadge(status) {
 
 function getDeviceIcon(deviceType) {
   const dt = (deviceType || "").toLowerCase();
-  if (dt.includes("mobile")) return "📱";
-  if (dt.includes("tablet")) return "📟";
-  if (dt.includes("bot") || dt.includes("api")) return "🤖";
-  return "💻";
+  if (dt.includes("mobile")) return <Smartphone size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />;
+  if (dt.includes("tablet")) return <Tablet size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />;
+  if (dt.includes("bot") || dt.includes("api")) return <Bot size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />;
+  return <Monitor size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />;
 }
 
 export function TopLoginLogsPage({ context }) {
@@ -234,7 +235,7 @@ export function TopLoginLogsPage({ context }) {
       <div className="top-admin-header-row">
         <div>
           <h1 className="top-admin-title">
-            <span className="title-icon">🛡️</span> User Login & System Forensics
+            <span className="title-icon"><ShieldCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> User Login & System Forensics
           </h1>
           <p className="top-admin-subtitle">
             Immutable tracking of when, from which system, browser, OS, and IP address all users authenticate across the platform.
@@ -252,19 +253,19 @@ export function TopLoginLogsPage({ context }) {
             }}
             disabled={loading}
           >
-            <span>🔄</span> {loading ? "Refreshing..." : "Refresh Logs"}
+            <span><RefreshCw size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> {loading ? "Refreshing..." : "Refresh Logs"}
           </button>
         </div>
       </div>
 
-      {error && <div className="alert-error-banner">⚠️ {error}</div>}
+      {error && <div className="alert-error-banner"><TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {error}</div>}
 
       {/* 2. Top Summary KPI Cards */}
       <div className="login-stats-grid">
         <div className="login-stat-card">
           <div className="stat-card-top">
             <span className="stat-label">Total Logins Today</span>
-            <span className="stat-icon-wrap icon-blue">🌐</span>
+            <span className="stat-icon-wrap icon-blue"><Globe size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
           </div>
           <div className="stat-number">{stats.totalToday.toLocaleString()}</div>
           <div className="stat-subtext">Across all companies & staff</div>
@@ -273,7 +274,7 @@ export function TopLoginLogsPage({ context }) {
         <div className="login-stat-card">
           <div className="stat-card-top">
             <span className="stat-label">Successful Logins</span>
-            <span className="stat-icon-wrap icon-green">✅</span>
+            <span className="stat-icon-wrap icon-green"><CircleCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
           </div>
           <div className="stat-number stat-text-green">{stats.successToday.toLocaleString()}</div>
           <div className="stat-subtext">Authenticated successfully</div>
@@ -282,7 +283,7 @@ export function TopLoginLogsPage({ context }) {
         <div className="login-stat-card">
           <div className="stat-card-top">
             <span className="stat-label">Failed / Locked Attempts</span>
-            <span className="stat-icon-wrap icon-red">⚠️</span>
+            <span className="stat-icon-wrap icon-red"><TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
           </div>
           <div className="stat-number stat-text-red">{stats.failedToday.toLocaleString()}</div>
           <div className="stat-subtext">Wrong passwords or lockouts</div>
@@ -291,7 +292,7 @@ export function TopLoginLogsPage({ context }) {
         <div className="login-stat-card">
           <div className="stat-card-top">
             <span className="stat-label">Unique Active Users</span>
-            <span className="stat-icon-wrap icon-purple">👥</span>
+            <span className="stat-icon-wrap icon-purple"><Users size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
           </div>
           <div className="stat-number">{stats.uniqueUsersToday.toLocaleString()}</div>
           <div className="stat-subtext">Active accounts today</div>
@@ -300,7 +301,7 @@ export function TopLoginLogsPage({ context }) {
         <div className="login-stat-card">
           <div className="stat-card-top">
             <span className="stat-label">Unique IP Addresses</span>
-            <span className="stat-icon-wrap icon-amber">💻</span>
+            <span className="stat-icon-wrap icon-amber"><Monitor size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
           </div>
           <div className="stat-number">{stats.uniqueIpsToday.toLocaleString()}</div>
           <div className="stat-subtext">Distinct network locations</div>
@@ -311,7 +312,7 @@ export function TopLoginLogsPage({ context }) {
       <div className="table-controls-card">
         <form onSubmit={handleSearchSubmit} className="login-filter-row">
           <div className="search-input-group">
-            <span className="search-icon">🔍</span>
+            <span className="search-icon"><Search size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <input
               type="text"
               placeholder="Search user email, name, IP address, device, or company..."
@@ -328,7 +329,7 @@ export function TopLoginLogsPage({ context }) {
                   setPage(1);
                 }}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             )}
           </div>
@@ -344,11 +345,11 @@ export function TopLoginLogsPage({ context }) {
               className="select-input filter-dropdown"
             >
               <option value="all">All Login Statuses</option>
-              <option value="success">✅ Success Only</option>
-              <option value="failed_password">❌ Failed Password</option>
-              <option value="account_locked">🔒 Account Locked</option>
-              <option value="rate_limited">⏳ Rate Limited</option>
-              <option value="mfa_failed">🛡️ MFA Failed</option>
+              <option value="success">Success Only</option>
+              <option value="failed_password">Failed Password</option>
+              <option value="account_locked">Account Locked</option>
+              <option value="rate_limited">Rate Limited</option>
+              <option value="mfa_failed">MFA Failed</option>
             </select>
 
             {/* Role Filter */}
@@ -459,11 +460,11 @@ export function TopLoginLogsPage({ context }) {
                         <>
                           <div className="company-text">{row.business_name}</div>
                           {row.branch_name && (
-                            <span className="branch-tag">📍 {row.branch_name}</span>
+                            <span className="branch-tag">{row.branch_name}</span>
                           )}
                         </>
                       ) : (
-                        <span className="saas-platform-tag">🌐 SaaS Administration</span>
+                        <span className="saas-platform-tag"><Globe size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> SaaS Administration</span>
                       )}
                     </td>
 
@@ -496,7 +497,7 @@ export function TopLoginLogsPage({ context }) {
                           title="Copy IP Address"
                           onClick={() => handleCopyIp(row.ip_address)}
                         >
-                          {copiedIp === row.ip_address ? "✓" : "📋"}
+                          {copiedIp === row.ip_address ? <Check size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <ClipboardList size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                         </button>
                       </div>
                       {row.ip_address === "127.0.0.1" || row.ip_address === "::1" || row.ip_address?.startsWith("::ffff:127.0.0.1") ? (
@@ -526,7 +527,7 @@ export function TopLoginLogsPage({ context }) {
                         title="View Full Technical Details"
                         onClick={() => setInspectItem(row)}
                       >
-                        🔍 Inspect
+                        Inspect
                       </button>
                     </td>
                   </tr>
@@ -558,10 +559,10 @@ export function TopLoginLogsPage({ context }) {
           <div className="modal-dialog forensic-modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>
-                <span>🛡️</span> Login Forensics Inspection • Record #{inspectItem.id}
+                <span><ShieldCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> Login Forensics Inspection • Record #{inspectItem.id}
               </h3>
               <button type="button" className="close-btn" onClick={() => setInspectItem(null)}>
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
 
@@ -576,10 +577,10 @@ export function TopLoginLogsPage({ context }) {
                       {formatRoleName(inspectItem.role_name)}
                     </span>
                     {inspectItem.business_name && (
-                      <span className="branch-tag">🏢 {inspectItem.business_name}</span>
+                      <span className="branch-tag">{inspectItem.business_name}</span>
                     )}
                     {inspectItem.branch_name && (
-                      <span className="branch-tag">📍 {inspectItem.branch_name}</span>
+                      <span className="branch-tag">{inspectItem.branch_name}</span>
                     )}
                   </div>
                 </div>
@@ -607,7 +608,7 @@ export function TopLoginLogsPage({ context }) {
                       className="copy-ip-btn"
                       onClick={() => handleCopyIp(inspectItem.ip_address)}
                     >
-                      {copiedIp === inspectItem.ip_address ? "✓ Copied" : "📋 Copy"}
+                      {copiedIp === inspectItem.ip_address ? "Copied" : "Copy"}
                     </button>
                   </div>
                 </div>

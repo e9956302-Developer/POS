@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { api } from "../api.js";
+import { Hourglass, Receipt, X } from "lucide-react";
 
 /**
  * PartnerDepositModal - Form to deposit capital or record drawing/withdrawal
@@ -65,14 +66,14 @@ export function PartnerDepositModal({ partner, branches = [], onClose, onSuccess
           <div className="modal-header">
             <div>
               <h3 style={{ margin: 0 }}>
-                {isDeposit ? "➕ Deposit Partner Capital" : "➖ Record Partner Withdrawal"}
+                {isDeposit ? "Deposit Partner Capital" : "Record Partner Withdrawal"}
               </h3>
               <p className="muted" style={{ margin: "2px 0 0", fontSize: "0.82rem" }}>
                 Partner: <strong>{partner.name}</strong> {partner.cnic ? `(${partner.cnic})` : ""}
               </p>
             </div>
-            <button type="button" className="close-btn" onClick={onClose}>
-              ✕
+            <button aria-label="Close" type="button" className="close-btn" onClick={onClose}>
+              <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
             </button>
           </div>
 
@@ -85,9 +86,9 @@ export function PartnerDepositModal({ partner, branches = [], onClose, onSuccess
                 value={transactionType}
                 onChange={(e) => setTransactionType(e.target.value)}
               >
-                <option value="capital_injection">➕ Capital Deposit / Investment (Money In)</option>
-                <option value="drawing">➖ Partner Personal Drawing / Advance (Money Out)</option>
-                <option value="capital_withdrawal">➖ Permanent Capital Reduction / Exit (Money Out)</option>
+                <option value="capital_injection">Capital Deposit / Investment (Money In)</option>
+                <option value="drawing">Partner Personal Drawing / Advance (Money Out)</option>
+                <option value="capital_withdrawal">Permanent Capital Reduction / Exit (Money Out)</option>
               </select>
             </label>
 
@@ -125,7 +126,7 @@ export function PartnerDepositModal({ partner, branches = [], onClose, onSuccess
                 placeholder="e.g. 500000"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                style={{ fontWeight: "700" }}
+                style={{ fontWeight: 600 }}
                 required
               />
             </label>
@@ -139,10 +140,10 @@ export function PartnerDepositModal({ partner, branches = [], onClose, onSuccess
                   setPaymentMethod(e.target.value);
                 }}
               >
-                <option value="cash">💵 Cash Drawer / Cash in Hand</option>
-                <option value="bank_transfer">🏦 Bank Account</option>
-                <option value="mobile_wallet">📱 Mobile Wallet</option>
-                <option value="cheque">📑 Cheque Clearing</option>
+                <option value="cash">Cash Drawer / Cash in Hand</option>
+                <option value="bank_transfer">Bank Account</option>
+                <option value="mobile_wallet">Mobile Wallet</option>
+                <option value="cheque">Cheque Clearing</option>
               </select>
             </label>
 
@@ -152,10 +153,10 @@ export function PartnerDepositModal({ partner, branches = [], onClose, onSuccess
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
               >
-                <option value="cash">💵 Cash In Register / Hand</option>
-                <option value="bank_transfer">🏦 Bank Wire / IBFT</option>
-                <option value="cheque">📜 Cheque</option>
-                <option value="online">📱 Online / Mobile Wallet</option>
+                <option value="cash">Cash In Register / Hand</option>
+                <option value="bank_transfer">Bank Wire / IBFT</option>
+                <option value="cheque">Cheque</option>
+                <option value="online">Online / Mobile Wallet</option>
               </select>
             </label>
 
@@ -238,13 +239,13 @@ export function PartnerLedgerModal({ partner, onClose, onOpenVoucher }) {
       <div className="modal-dialog modal-large" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <h3 style={{ margin: 0 }}>📖 Partner Capital Account Ledger</h3>
+            <h3 style={{ margin: 0 }}>Partner Capital Account Ledger</h3>
             <p className="muted" style={{ margin: "2px 0 0", fontSize: "0.84rem" }}>
               Partner: <strong>{partner.name}</strong> | Phone: {partner.phone || "—"} | CNIC: {partner.cnic || "—"}
             </p>
           </div>
-          <button type="button" className="close-btn" onClick={onClose}>
-            ✕
+          <button aria-label="Close" type="button" className="close-btn" onClick={onClose}>
+            <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
           </button>
         </div>
 
@@ -256,34 +257,34 @@ export function PartnerLedgerModal({ partner, onClose, onOpenVoucher }) {
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-              gap: "10px",
-              background: "var(--card-bg, #f8fafc)",
+              gap: "8px",
+              background: "var(--card-bg)",
               padding: "12px",
               borderRadius: "8px",
               border: "1px solid var(--border)"
             }}
           >
             <div>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase" }}>Total Capital Injected</div>
-              <div style={{ fontSize: "1.15rem", fontWeight: "800", color: "#059669" }}>
+              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", }}>Total Capital Injected</div>
+              <div style={{ fontSize: "1.15rem", fontWeight: 600, color: "var(--positive)" }}>
                 Rs. {Math.round(data.summary?.totalInjected || 0).toLocaleString()}
               </div>
             </div>
             <div>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase" }}>Dividends Disbursed</div>
-              <div style={{ fontSize: "1.15rem", fontWeight: "800", color: "#1d4ed8" }}>
+              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", }}>Dividends Disbursed</div>
+              <div style={{ fontSize: "1.15rem", fontWeight: 600, color: "var(--info)" }}>
                 Rs. {Math.round(data.summary?.totalDividends || 0).toLocaleString()}
               </div>
             </div>
             <div>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase" }}>Personal Drawings</div>
-              <div style={{ fontSize: "1.15rem", fontWeight: "800", color: "#d97706" }}>
+              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", }}>Personal Drawings</div>
+              <div style={{ fontSize: "1.15rem", fontWeight: 600, color: "var(--warning)" }}>
                 Rs. {Math.round(data.summary?.totalDrawings || 0).toLocaleString()}
               </div>
             </div>
             <div>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase" }}>Current Equity Balance</div>
-              <div style={{ fontSize: "1.25rem", fontWeight: "900", color: (data.summary?.currentBalance || 0) >= 0 ? "#059669" : "#dc2626" }}>
+              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", }}>Current Equity Balance</div>
+              <div style={{ fontSize: "1.25rem", fontWeight: 600, color: (data.summary?.currentBalance || 0) >= 0 ? "var(--positive)" : "var(--danger)" }}>
                 Rs. {Math.round(data.summary?.currentBalance || 0).toLocaleString()}
               </div>
             </div>
@@ -299,7 +300,7 @@ export function PartnerLedgerModal({ partner, onClose, onOpenVoucher }) {
                   <th style={{ minWidth: "135px", whiteSpace: "nowrap" }}>Branch</th>
                   <th style={{ minWidth: "165px", whiteSpace: "nowrap" }}>Type / Classification</th>
                   <th style={{ minWidth: "105px", whiteSpace: "nowrap" }}>Method</th>
-                  <th style={{ minWidth: "135px", textAlign: "right", whiteSpace: "nowrap" }}>Amount (PKR)</th>
+                  <th style={{ minWidth: "135px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Amount (PKR)</th>
                   <th style={{ minWidth: "65px", textAlign: "center", whiteSpace: "nowrap" }}>Slip</th>
                 </tr>
               </thead>
@@ -307,7 +308,7 @@ export function PartnerLedgerModal({ partner, onClose, onOpenVoucher }) {
                 {loading ? (
                   <tr>
                     <td colSpan={7} style={{ textAlign: "center", padding: "2rem", color: "var(--text-muted)" }}>
-                      ⏳ Loading transactions...
+                      <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Loading transactions...
                     </td>
                   </tr>
                 ) : data.transactions.length === 0 ? (
@@ -322,7 +323,7 @@ export function PartnerLedgerModal({ partner, onClose, onOpenVoucher }) {
                     return (
                       <tr key={tx.id}>
                         <td>{tx.transaction_date}</td>
-                        <td style={{ fontFamily: "var(--font-mono, monospace)", fontWeight: "700" }}>{tx.voucher_number}</td>
+                        <td style={{ fontFamily: "var(--font-mono, monospace)", fontWeight: 600 }}>{tx.voucher_number}</td>
                         <td>{tx.branch_name}</td>
                         <td>
                           <span
@@ -330,9 +331,9 @@ export function PartnerLedgerModal({ partner, onClose, onOpenVoucher }) {
                               padding: "2px 8px",
                               borderRadius: "10px",
                               fontSize: "0.75rem",
-                              fontWeight: "700",
-                              background: isIn ? "#ecfdf5" : "#eff6ff",
-                              color: isIn ? "#059669" : "#1d4ed8"
+                              fontWeight: 600,
+                              background: isIn ? "var(--positive-bg)" : "var(--info-bg)",
+                              color: isIn ? "var(--positive)" : "var(--info)"
                             }}
                           >
                             {tx.transaction_type === "capital_injection"
@@ -350,18 +351,18 @@ export function PartnerLedgerModal({ partner, onClose, onOpenVoucher }) {
                           )}
                         </td>
                         <td style={{ textTransform: "capitalize", fontSize: "0.82rem" }}>{tx.payment_method}</td>
-                        <td className={`num-cell ${isIn ? "positive-amount" : "negative-amount"}`} style={{ fontWeight: "700" }}>
+                        <td className={`num-cell ${isIn ? "positive-amount" : "negative-amount"}`} style={{ fontWeight: 600 }}>
                           {isIn ? `+Rs. ${Math.round(tx.amount).toLocaleString()}` : `-Rs. ${Math.round(tx.amount).toLocaleString()}`}
                         </td>
                         <td style={{ textAlign: "center" }}>
                           <button
                             type="button"
                             className="ghost-btn btn-sm"
-                            style={{ padding: "2px 6px", fontSize: "0.75rem" }}
+                            style={{ padding: "2px 4px", fontSize: "0.75rem" }}
                             onClick={() => onOpenVoucher(tx)}
                             title="View official voucher slip"
                           >
-                            🧾
+                            <Receipt size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                           </button>
                         </td>
                       </tr>
