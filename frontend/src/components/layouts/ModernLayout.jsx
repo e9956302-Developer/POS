@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { ThemeSwitcher } from "../ThemeSwitcher.jsx";
 import { LanguageSwitcher } from "../LanguageSwitcher.jsx";
 import { useLanguage } from "../../context/LanguageContext.jsx";
 import { SaleCounterShortcuts } from "../SaleCounterShortcuts.jsx";
@@ -28,7 +27,6 @@ export function ModernLayout({
   hasThemeAccess,
   hasLanguageAccess = true,
   handleCycleTheme,
-  handleSelectTheme,
   THEMES,
   notifications,
   unreadNotifCount,
@@ -218,6 +216,7 @@ export function ModernLayout({
           </nav>
 
           {/* Sidebar Footer */}
+          {!isSalesPage && (hasLanguageAccess || availedPackages.length > 0) && (
           <div className="modern-sidebar-footer">
             {!isCollapsed ? (
               <div className="modern-footer-expanded">
@@ -225,13 +224,6 @@ export function ModernLayout({
                   <>
                     <div className="modern-footer-theme" style={{ marginBottom: "0.5rem" }}>
                       {hasLanguageAccess && <LanguageSwitcher hasAccess={hasLanguageAccess} />}
-                    </div>
-                    <div className="modern-footer-theme">
-                      <ThemeSwitcher
-                        currentTheme={theme}
-                        onSelectTheme={handleSelectTheme}
-                        isLocked={!hasThemeAccess}
-                      />
                     </div>
 
                     {availedPackages.length > 0 && (
@@ -243,42 +235,18 @@ export function ModernLayout({
                     )}
                   </>
                 )}
-
-                <button
-                  type="button"
-                  className="modern-logout-btn"
-                  onClick={() => setShowLogoutConfirm(true)}
-                  title="Logout"
-                >
-                  <span>🚪</span>
-                  <span>Logout</span>
-                </button>
               </div>
             ) : (
               <div className="modern-footer-collapsed">
                 {!isSalesPage && (
                   <>
                     {hasLanguageAccess && <LanguageSwitcher compact />}
-                    <ThemeSwitcher
-                      currentTheme={theme}
-                      onSelectTheme={handleSelectTheme}
-                      collapsed
-                      isLocked={!hasThemeAccess}
-                    />
                   </>
                 )}
-                <button
-                  type="button"
-                  className="modern-logout-btn-icon"
-                  onClick={() => setShowLogoutConfirm(true)}
-                  title={`Logout (${session.full_name || session.fullName})`}
-                  aria-label="Logout"
-                >
-                  🚪
-                </button>
               </div>
             )}
           </div>
+          )}
         </div>
       </aside>
 

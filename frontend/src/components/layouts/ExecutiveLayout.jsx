@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { ThemeSwitcher } from "../ThemeSwitcher.jsx";
 import { LanguageSwitcher } from "../LanguageSwitcher.jsx";
 import { useLanguage } from "../../context/LanguageContext.jsx";
 import { SaleCounterShortcuts } from "../SaleCounterShortcuts.jsx";
@@ -28,7 +27,6 @@ export function ExecutiveLayout({
   hasThemeAccess = true,
   hasLanguageAccess = true,
   handleCycleTheme = () => {},
-  handleSelectTheme = () => {},
   THEMES = [],
   notifications = [],
   unreadNotifCount = 0,
@@ -232,6 +230,7 @@ export function ExecutiveLayout({
           </nav>
 
           {/* Sidebar Footer */}
+          {!isSalesPage && (hasLanguageAccess || availedPackages.length > 0) && (
           <div className="executive-sidebar-footer">
             {!isCollapsed ? (
               <div className="executive-footer-expanded">
@@ -239,13 +238,6 @@ export function ExecutiveLayout({
                   <>
                     <div className="executive-footer-theme" style={{ marginBottom: "0.5rem" }}>
                       {hasLanguageAccess && <LanguageSwitcher hasAccess={hasLanguageAccess} />}
-                    </div>
-                    <div className="executive-footer-theme">
-                      <ThemeSwitcher
-                        currentTheme={theme}
-                        onSelectTheme={handleSelectTheme}
-                        isLocked={!hasThemeAccess}
-                      />
                     </div>
 
                     {availedPackages.length > 0 && (
@@ -257,42 +249,18 @@ export function ExecutiveLayout({
                     )}
                   </>
                 )}
-
-                <button
-                  type="button"
-                  className="executive-logout-btn"
-                  onClick={() => setShowLogoutConfirm(true)}
-                  title="Logout"
-                >
-                  <span>🚪</span>
-                  <span>Logout</span>
-                </button>
               </div>
             ) : (
               <div className="executive-footer-collapsed">
                 {!isSalesPage && (
                   <>
                     {hasLanguageAccess && <LanguageSwitcher compact />}
-                    <ThemeSwitcher
-                      currentTheme={theme}
-                      onSelectTheme={handleSelectTheme}
-                      collapsed
-                      isLocked={!hasThemeAccess}
-                    />
                   </>
                 )}
-                <button
-                  type="button"
-                  className="executive-logout-btn-icon"
-                  onClick={() => setShowLogoutConfirm(true)}
-                  title={`Logout (${userName})`}
-                  aria-label="Logout"
-                >
-                  🚪
-                </button>
               </div>
             )}
           </div>
+          )}
         </div>
       </aside>
 
