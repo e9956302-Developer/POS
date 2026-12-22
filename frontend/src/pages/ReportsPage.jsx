@@ -20,6 +20,10 @@ export const REPORT_TABS = [
   { key: "dividends", subKey: "dividends", label: "Partner Dividends", icon: "🤝", subtitle: "Branch Equity & Profit Allocation" }
 ];
 
+// Screen-only header removal (owner ruling 22 Dec 2026): these three reports
+// hide the company/branch/dates letterhead panel on screen; print keeps it.
+const SCREEN_HEADER_HIDDEN_TABS = ["pnl", "salaries", "dividends"];
+
 export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
   const [activeTab, setActiveTab] = useState(() => {
     if (activeSubPage) {
@@ -578,7 +582,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
         </div>
       </div>
 
-      {/* 3. Executive Corporate Letterhead for Statement Presentation */}
+      {/* 3. Executive Corporate Letterhead for Statement Presentation.
+          Hidden on screen for P&L, Salaries & Payroll, Partner Dividends;
+          print rendering is unchanged for every report. */}
+      <div className={SCREEN_HEADER_HIDDEN_TABS.includes(activeTab) ? "report-letterhead-print-only" : undefined}>
       <ReportLetterhead
         context={context}
         activeBranchName={activeBranchName}
@@ -634,6 +641,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
           "REP-REV-TRAJECTORY"
         }
       />
+      </div>
 
       {error && <div className="alert-banner alert-error no-print">{error}</div>}
 
