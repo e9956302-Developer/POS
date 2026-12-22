@@ -6117,6 +6117,59 @@ tr.highlight-pulse > td {
 /* PROFESSIONAL ACCOUNTING DESIGN SYSTEM FOR REPORTS        */
 /* ======================================================== */
 
+/* --- Report page spacing: one compact rhythm (23 Dec 2026) ---
+   Root gap is the only vertical separator; child margins that used to
+   stack on top of it (toolbar 1.25rem + gap 16px + ribbon 1rem) are
+   removed so no dead space sits between report divs. */
+.report-page {
+  --report-gap: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--report-gap);
+}
+.report-page .accounting-filter-toolbar,
+.report-page .accounting-summary-ribbon {
+  margin-bottom: 0;
+}
+.report-page .section-card {
+  padding: 1rem;
+}
+.report-page .section-card .section-header,
+.report-page .section-card-header {
+  margin-bottom: var(--report-gap);
+}
+.report-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--report-gap, 0.75rem);
+}
+.report-search-bar {
+  display: flex;
+  gap: var(--report-gap, 0.75rem);
+  flex-wrap: wrap;
+  margin-bottom: var(--report-gap, 0.75rem);
+}
+.report-search-bar-split {
+  justify-content: space-between;
+  align-items: center;
+}
+.report-filtered-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--report-gap, 0.75rem);
+  flex-wrap: wrap;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 0.84rem;
+}
+@media print {
+  .report-page { gap: 0.5rem; }
+  .report-page .section-card { padding: 0; }
+}
+
 /* --- In-Page Accounting Sub-Navigation Tabs --- */
 .accounting-sub-tabs {
   display: flex;

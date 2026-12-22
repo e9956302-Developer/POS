@@ -12,6 +12,12 @@ import {
   pnlRepairRefundsAmount
 } from "../utils/reportFigures.js";
 import { openWhatsAppReminder } from "../utils/whatsapp.js";
+import {
+  filterReportRows,
+  summarizeBalanceRows,
+  summarizeSalesRows,
+  summarizeSalaryRows,
+} from "../utils/reportFilters.js";
 import { SalaryVoucherModal } from "../components/SalaryVoucherModal.jsx";
 import { PartnerDividendsPanel } from "../components/PartnerDividendsPanel.jsx";
 import { ReportLetterhead, AccountingSummaryRibbon, ReportSignatures } from "../components/ReportTemplate.jsx";
@@ -52,6 +58,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
   }, [activeSubPage]);
 
   function handleTabChange(tabKey) {
+    setSearch("");
     setActiveTab(tabKey);
     if (onNavigateSubPage) {
       const subKey = tabKey === "salaries" ? "payroll" : tabKey;
@@ -204,42 +211,45 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     }
   }
 
-  // --- INVENTORY SUMMARY ---
-  // Projection covers priced stock only (handsets have no stored retail
-  // price); see utils/inventorySummary.js.
-  const invSummary = useMemo(() => summarizeInventory(inventoryReport), [inventoryReport]);
+  // --- ONE FILTERED DATASET PER REPORT (23 Dec 2026) ---
+  // Rows, sums, summary boxes, CSV and print all use these filtered sets.
+  const filteredInventory = useMemo(
+    () => filterReportRows(inventoryReport, search, ["branch_name", "company", "model_name", "item_type"]),
+    [inventoryReport, search]
+  );
+  const invSummary = useMemo(() => summarizeInventory(filteredInventory), [filteredInventory]);
 
-  // --- RECEIVABLES SUMMARY ---
-  const recSummary = useMemo(() => {
-    let totalBalance = 0;
-    let overdueCount = 0;
-    const today = new Date().toISOString().slice(0, 10);
+  const filteredReceivables = useMemo(
+    () => filterReportRows(receivablesReport, search, ["customer_name", "party_name", "phone", "customer_phone", "invoice_number"]),
+    [receivablesReport, search]
+  );
+  const recSummary = useMemo(
+    () => summarizeBalanceRows(filteredReceivables, { nameFields: ["customer_name", "party_name"] }),
+    [filteredReceivables]
+  );
 
-    for (const r of receivablesReport) {
-      const bal = reportBalanceAmount(r);
-      totalBalance += bal;
-      if (r.due_date && r.due_date < today) {
-        overdueCount++;
-      }
-    }
-
-    return { totalBalance, overdueCount, totalParties: receivablesReport.length };
-  }, [receivablesReport]);
-
-  // --- PAYABLES SUMMARY ---
+  const filteredPayables = useMemo(
+    () => filterReportRows(payablesReport, search, ["vendor_name", "party_name", "phone", "invoice_number"]),
+    [payablesReport, search]
+  );
   const paySummary = useMemo(() => {
-    let totalPayable = 0;
-    for (const p of payablesReport) {
-      totalPayable += reportBalanceAmount(p);
-    }
-    return { totalPayable, totalVendors: payablesReport.length };
-  }, [payablesReport]);
+    const summary = summarizeBalanceRows(filteredPayables, { nameFields: ["vendor_name", "party_name"] });
+    return { totalPayable: summary.totalBalance, totalVendors: summary.totalParties, recordCount: summary.recordCount };
+  }, [filteredPayables]);
 
-  // --- SALES TREND DATA ---
+  const filteredSales = useMemo(
+    () => filterReportRows(salesReport, search, ["invoice_number", "customer_name", "customer_phone", "payment_method"]),
+    [salesReport, search]
+  );
+  const salesSummary = useMemo(() => summarizeSalesRows(filteredSales), [filteredSales]);
+
+  const isSearchFiltered = search.trim().length > 0;
+
+  // --- SALES TREND DATA (filtered set) ---
   const salesChartData = useMemo(() => {
     const dayMap = {};
-    for (const s of salesReport) {
-      const day = String(s.sale_date || "").slice(0, 10); // YYYY-MM-DD
+    for (const s of filteredSales) {
+      const day = String(s.sale_date || "").slice(0, 10);
       if (day) {
         dayMap[day] = (dayMap[day] || 0) + Number(s.final_total || s.total_amount || 0);
       }
@@ -247,7 +257,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     return Object.entries(dayMap)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([label, value]) => ({ label, value }));
-  }, [salesReport]);
+  }, [filteredSales]);
 
   function triggerPrint() {
     window.print();
@@ -333,7 +343,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     let totalDeductions = 0;
     let totalNet = 0;
 
-    for (const s of salaryReport) {
+    for (const s of filteredSalaryReport) {
       totalBase += Number(s.base_salary || 0);
       totalBonus += Number(s.bonus || 0);
       totalAdvance += Number(s.advance_deduction || 0);
@@ -342,14 +352,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     }
 
     return {
-      count: salaryReport.length,
+      count: filteredSalaryReport.length,
       totalBase,
       totalBonus,
       totalAdvance,
       totalDeductions,
       totalNet
     };
-  }, [salaryReport]);
+  }, [filteredSalaryReport]);
 
   function handleExportSalaryCSV() {
     const cols = [
@@ -387,20 +397,20 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     } else if (activeTab === "expenses") {
       exportToCSV("Expenses_Ledger_Report", filteredExpenses, [], exportMeta);
     } else if (activeTab === "inventory") {
-      exportToCSV("Inventory_Valuation_Report", inventoryReport, [], exportMeta);
+      exportToCSV("Inventory_Valuation_Report", filteredInventory, [], exportMeta);
     } else if (activeTab === "receivables") {
-      exportToCSV("Customer_Receivables_Report", receivablesReport, [], exportMeta);
+      exportToCSV("Customer_Receivables_Report", filteredReceivables, [], exportMeta);
     } else if (activeTab === "payables") {
-      exportToCSV("Supplier_Payables_Report", payablesReport, [], exportMeta);
+      exportToCSV("Supplier_Payables_Report", filteredPayables, [], exportMeta);
     } else if (activeTab === "sales") {
-      exportToCSV("Sales_Revenue_Ledger", salesReport, [], exportMeta);
+      exportToCSV("Sales_Revenue_Ledger", filteredSales, [], exportMeta);
     } else if (activeTab === "salaries") {
       handleExportSalaryCSV();
     }
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+    <div className="report-page">
       {/* Accounting Filter & Action Bar */}
 
       {/* 2. Streamlined Accounting Filter & Action Bar */}
@@ -514,6 +524,13 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
           </button>
         </div>
       </div>
+
+      {(isSearchFiltered || salarySearch.trim() || expenseCategoryFilter !== "all") && (
+        <div className="report-filtered-indicator no-print" role="status">
+          <span>Filtered{search.trim() ? `: “${search.trim()}”` : ""}{salarySearch.trim() ? `: “${salarySearch.trim()}”` : ""}{expenseCategoryFilter !== "all" ? ` · Category: ${expenseCategoryFilter}` : ""} — rows, sums and summary show the filtered set only.</span>
+          <button type="button" className="ghost-btn btn-sm" onClick={() => { setSearch(""); setSalarySearch(""); setExpenseCategoryFilter("all"); }}>Clear filter</button>
+        </div>
+      )}
 
       {/* 3. Executive Corporate Letterhead for Statement Presentation.
           Hidden on screen for every report tab (owner ruling 22 Dec 2026);
@@ -836,7 +853,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             }
           >
             {/* Filter by Category & Search */}
-            <div style={{ display: "flex", gap: "12px", marginBottom: "1rem", flexWrap: "wrap" }} className="no-print">
+            <div className="report-search-bar no-print">
               <label style={{ flex: 1, minWidth: "200px" }}>
                 <input
                   type="text"
@@ -963,7 +980,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
               {
                 label: "Total In-Stock Units",
                 value: `${invSummary.totalUnits.toLocaleString()} Pcs`,
-                aux: `${inventoryReport.length} Inventory Lines`
+                aux: `${filteredInventory.length} Inventory Lines${isSearchFiltered ? ` of ${inventoryReport.length} — filtered` : ""}`
               },
               {
                 label: "Total Cost Valuation",
@@ -989,7 +1006,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
           />
 
           {showBrandChart && (
-            <div className="no-print" style={{ marginBottom: "16px" }}>
+            <div className="no-print">
               <SectionCard
                 title="Brand Distribution (Auxiliary Chart)"
                 subtitle="Stock count segmented by manufacturer."
@@ -1028,14 +1045,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </button>
                 <button
                   className="ghost-btn btn-sm"
-                  onClick={() => exportToCSV("Inventory_Valuation_Report", inventoryReport, [], exportMeta)}
+                  onClick={() => exportToCSV("Inventory_Valuation_Report", filteredInventory, [], exportMeta)}
                 >
                   Export CSV
                 </button>
               </div>
             }
           >
-            <div style={{ marginBottom: "12px" }} className="no-print">
+            <div className="report-search-bar no-print">
               <input
                 type="text"
                 placeholder="Filter by brand, model, or branch..."
@@ -1057,18 +1074,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {inventoryReport
-                    .filter((r) => {
-                      if (!search) return true;
-                      const q = search.toLowerCase();
-                      return (
-                        (r.branch_name && r.branch_name.toLowerCase().includes(q)) ||
-                        (r.company && r.company.toLowerCase().includes(q)) ||
-                        (r.model_name && r.model_name.toLowerCase().includes(q)) ||
-                        (r.item_type && r.item_type.toLowerCase().includes(q))
-                      );
-                    })
-                    .map((row, idx) => (
+                  {filteredInventory.map((row, idx) => (
                       <tr key={idx}>
                         <td>{row.branch_name || "Main Branch"}</td>
                         <td style={{ fontWeight: 600 }}>{row.company}</td>
@@ -1113,7 +1119,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 label: "Total Accounts Receivable",
                 value: `Rs. ${Math.round(recSummary.totalBalance).toLocaleString()}`,
                 tone: "negative",
-                aux: `${recSummary.totalParties} Active Debtors`
+                aux: `${recSummary.totalParties} Active Debtors${isSearchFiltered ? " — filtered" : ""}`
               },
               {
                 label: "Overdue Invoices",
@@ -1148,14 +1154,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </button>
                 <button
                   className="ghost-btn btn-sm"
-                  onClick={() => exportToCSV("Customer_Receivables_Report", receivablesReport, [], exportMeta)}
+                  onClick={() => exportToCSV("Customer_Receivables_Report", filteredReceivables, [], exportMeta)}
                 >
                   Export CSV
                 </button>
               </div>
             }
           >
-            <div style={{ marginBottom: "12px" }} className="no-print">
+            <div className="report-search-bar no-print">
               <input
                 type="text"
                 placeholder="Search debtor name, phone, or invoice #..."
@@ -1179,24 +1185,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {receivablesReport.length === 0 ? (
+                  {filteredReceivables.length === 0 ? (
                     <tr>
                       <td colSpan={7} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
                         No outstanding customer receivable balances on record.
                       </td>
                     </tr>
                   ) : (
-                    receivablesReport
-                      .filter((r) => {
-                        if (!search) return true;
-                        const q = search.toLowerCase();
-                        return (
-                          (r.customer_name && r.customer_name.toLowerCase().includes(q)) ||
-                          (r.party_name && r.party_name.toLowerCase().includes(q)) ||
-                          (r.invoice_number && r.invoice_number.toLowerCase().includes(q))
-                        );
-                      })
-                      .map((row, idx) => {
+                    filteredReceivables.map((row, idx) => {
                         const bal = reportBalanceAmount(row);
                         const isOverdue = row.due_date && row.due_date < new Date().toISOString().slice(0, 10);
                         const name = row.customer_name || row.party_name || "Customer";
@@ -1253,7 +1249,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 <tfoot>
                   <tr className="accounting-grand-total-row">
                     <td colSpan={3} style={{ fontWeight: 600 }}>
-                      GRAND TOTAL ACCOUNTS RECEIVABLE ({receivablesReport.length} Debtors)
+                      GRAND TOTAL ACCOUNTS RECEIVABLE ({recSummary.totalParties} Debtors{isSearchFiltered ? ` — filtered, ${recSummary.recordCount} of ${receivablesReport.length} records` : ""})
                     </td>
                     <td className="num-cell negative-amount" style={{ fontWeight: 600, fontSize: "1.05rem" }}>
                       Rs. {Math.round(recSummary.totalBalance).toLocaleString()}
@@ -1317,14 +1313,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </button>
                 <button
                   className="ghost-btn btn-sm"
-                  onClick={() => exportToCSV("Supplier_Payables_Report", payablesReport, [], exportMeta)}
+                  onClick={() => exportToCSV("Supplier_Payables_Report", filteredPayables, [], exportMeta)}
                 >
                   Export CSV
                 </button>
               </div>
             }
           >
-            <div style={{ marginBottom: "12px" }} className="no-print">
+            <div className="report-search-bar no-print">
               <input
                 type="text"
                 placeholder="Search vendor name, contact, or PO/bill #..."
@@ -1346,25 +1342,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {payablesReport.length === 0 ? (
+                  {filteredPayables.length === 0 ? (
                     <tr>
                       <td colSpan={5} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
                         No outstanding supplier payable liabilities found.
                       </td>
                     </tr>
                   ) : (
-                    payablesReport
-                      .filter((row) => {
-                        if (!search) return true;
-                        const q = search.toLowerCase();
-                        return (
-                          (row.vendor_name && row.vendor_name.toLowerCase().includes(q)) ||
-                          (row.party_name && row.party_name.toLowerCase().includes(q)) ||
-                          (row.phone && row.phone.toLowerCase().includes(q)) ||
-                          (row.invoice_number && row.invoice_number.toLowerCase().includes(q))
-                        );
-                      })
-                      .map((row, idx) => (
+                    filteredPayables.map((row, idx) => (
                         <tr key={idx}>
                           <td style={{ fontWeight: 600 }} className="cell-truncate" title={row.vendor_name || row.party_name || "Supplier"}>
                             {row.vendor_name || row.party_name || "Supplier"}
@@ -1382,7 +1367,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 <tfoot>
                   <tr className="accounting-grand-total-row">
                     <td colSpan={3} style={{ fontWeight: 600 }}>
-                      GRAND TOTAL SUPPLIER TRADE PAYABLES ({payablesReport.length} Vendors)
+                      GRAND TOTAL SUPPLIER TRADE PAYABLES ({paySummary.totalVendors} Vendors{isSearchFiltered ? ` — filtered, ${paySummary.recordCount} of ${payablesReport.length} records` : ""})
                     </td>
                     <td className="num-cell negative-amount" style={{ fontWeight: 600, fontSize: "1.05rem" }}>
                       Rs. {Math.round(paySummary.totalPayable).toLocaleString()}
@@ -1404,8 +1389,8 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
       {activeTab === "sales" && (
         <>
           {(() => {
-            const totalSalesRev = salesReport.reduce((s, r) => s + Number(r.final_total || r.total_amount || 0), 0);
-            const avgSaleVal = salesReport.length > 0 ? Math.round(totalSalesRev / salesReport.length) : 0;
+            const totalSalesRev = salesSummary.totalSalesRev;
+            const avgSaleVal = salesSummary.avgSaleVal;
             return (
               <AccountingSummaryRibbon
                 items={[
@@ -1416,7 +1401,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   },
                   {
                     label: "Billed Transactions Count",
-                    value: `${salesReport.length} Orders`,
+                    value: `${salesSummary.count} Orders`,
                     aux: "Customer Checkout Events"
                   },
                   {
@@ -1436,7 +1421,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
           })()}
 
           {showSalesChart && (
-            <div className="no-print" style={{ marginBottom: "16px" }}>
+            <div className="no-print">
               <SectionCard
                 title="Revenue Trajectory Chart (Auxiliary)"
                 subtitle="Daily transaction turnover progression."
@@ -1479,7 +1464,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </button>
                 <button
                   className="ghost-btn btn-sm"
-                  onClick={() => exportToCSV("Sales_Turnover_Report", salesReport, [], exportMeta)}
+                  onClick={() => exportToCSV("Sales_Turnover_Report", filteredSales, [], exportMeta)}
                   title="Export sales ledger to CSV"
                 >
                   Export CSV
@@ -1487,7 +1472,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
               </div>
             }
           >
-            <div style={{ marginBottom: "12px" }} className="no-print">
+            <div className="report-search-bar no-print">
               <input
                 type="text"
                 placeholder="Search invoice #, customer name, phone, or payment method..."
@@ -1510,25 +1495,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {salesReport.length === 0 ? (
+                  {filteredSales.length === 0 ? (
                     <tr>
                       <td colSpan={6} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
                         No sales transactions in the selected period.
                       </td>
                     </tr>
                   ) : (
-                    salesReport
-                      .filter((sale) => {
-                        if (!search) return true;
-                        const q = search.toLowerCase();
-                        return (
-                          (sale.invoice_number && sale.invoice_number.toLowerCase().includes(q)) ||
-                          (sale.customer_name && sale.customer_name.toLowerCase().includes(q)) ||
-                          (sale.customer_phone && sale.customer_phone.toLowerCase().includes(q)) ||
-                          (sale.payment_method && sale.payment_method.toLowerCase().includes(q))
-                        );
-                      })
-                      .map((sale, idx) => {
+                    filteredSales.map((sale, idx) => {
                         const amount = Number(sale.final_total || sale.total_amount || 0);
                         return (
                           <tr key={sale.id || idx}>
@@ -1557,10 +1531,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 <tfoot>
                   <tr className="accounting-grand-total-row">
                     <td colSpan={5} style={{ fontWeight: 600 }}>
-                      GRAND TOTAL SALES REVENUE ({salesReport.length} Orders)
+                      GRAND TOTAL SALES REVENUE ({salesSummary.count} Orders{isSearchFiltered ? ` of ${salesReport.length} — filtered` : ""})
                     </td>
                     <td className="num-cell" style={{ fontWeight: 600, fontSize: "1.05rem" }}>
-                      Rs. {Math.round(salesReport.reduce((s, r) => s + Number(r.final_total || r.total_amount || 0), 0)).toLocaleString()}
+                      Rs. {Math.round(salesSummary.totalSalesRev).toLocaleString()}
                     </td>
                   </tr>
                 </tfoot>
@@ -1648,7 +1622,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             }
           >
             {/* Filter Search */}
-            <div style={{ marginBottom: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }} className="no-print">
+            <div className="report-search-bar report-search-bar-split no-print">
               <input
                 type="text"
                 placeholder="Search disbursed records by staff name, ID, or notes..."
