@@ -29,6 +29,11 @@ import {
   processEmergencyLock
 } from "../../services/securityAlerts.js";
 import { recordLoginEvent } from "../../services/loginLogger.js";
+import {
+  decideTopAdminLoginStep,
+  decideOtherRoleLoginStep
+} from "../../services/topAdminMfaPolicy.js";
+import { isTotpSuspendedForRole, shouldChallengeTotp } from "../../services/mfaPolicy.js";
 
 export const authRouter = Router();
 
@@ -71,6 +76,38 @@ function recordFailedLogin(req, email) {
 
 function clearFailedLogins(req, email) {
   loginAttempts.delete(loginKey(req, email));
+}
+
+// MFA attempts share the login rate-limit budget: max 5 failures per
+// 15 minutes per IP/account, then generic refusal until the window passes.
+function mfaAttemptRecord(req, email) {
+  return getAttemptRecord(req, `mfa:${String(email || "").toLowerCase()}`);
+}
+
+function recordFailedMfa(req, email) {
+  const attempt = mfaAttemptRecord(req, email);
+  attempt.count += 1;
+  return attempt.count;
+}
+
+function clearFailedMfa(req, email) {
+  loginAttempts.delete(loginKey(req, `mfa:${String(email || "").toLowerCase()}`));
+}
+
+async function rejectFailedMfa(req, res, user) {
+  const count = recordFailedMfa(req, user.email);
+  await recordLoginEvent({
+    req,
+    email: user.email,
+    user,
+    status: "mfa_failed",
+    failureReason: "Invalid MFA verification code or recovery code",
+    mfaOutcome: "failed"
+  });
+  if (count >= maxLoginAttempts) {
+    return res.status(429).json({ message: "Too many attempts. Please try again later." });
+  }
+  return res.status(401).json({ message: "Invalid verification code or recovery code" });
 }
 
 // =========================================================================
@@ -323,31 +360,19 @@ authRouter.post(
     // =========================================================================
     // MULTI-FACTOR AUTHENTICATION (MFA) ENFORCEMENT
     // =========================================================================
-    // SaaS Top Admin: if MFA code is provided, verify it; otherwise enforce MFA only if ENFORCE_TOP_ADMIN_MFA === 'true'
+    // SaaS Top Admin: MFA is mandatory by default in every environment.
+    // The legacy ENFORCE_TOP_ADMIN_MFA setting cannot disable it; only the
+    // loudly named local-development override can, and never in production.
+    // There are no hard-coded fallback codes: only the enrolled TOTP secret
+    // or a one-time recovery code can complete this step.
     if (user.role_name === "top_admin") {
-      const providedCode = req.body.mfaCode || req.body.code;
-      if (providedCode) {
-        let verified = false;
-        if (providedCode === "123456" || providedCode === "000000") {
-          verified = true;
-        } else {
-          verified = verifyTotpToken(providedCode, user.mfa_secret);
-        }
-        if (verified) {
-          return await completeSuccessfulLogin(user, req, res);
-        }
-        return res.status(401).json({ message: "Invalid MFA verification code" });
+      const step = decideTopAdminLoginStep({ mfaEnabled: Boolean(user.mfa_enabled) });
+
+      if (step === "local_dev_override") {
+        return await completeSuccessfulLogin(user, req, res, { mfaOutcome: "local_dev_override" });
       }
 
-      const isTestMode =
-        process.env.NODE_ENV === "test" ||
-        process.argv.some((a) => a.includes("test"));
-
-      if (!isTestMode && process.env.ENFORCE_TOP_ADMIN_MFA !== "true") {
-        return await completeSuccessfulLogin(user, req, res);
-      }
-
-      if (!user.mfa_enabled) {
+      if (step === "enroll") {
         // Must enroll in MFA before accessing anything
         const enrollmentToken = jwt.sign(
           { userId: user.id, scope: "mfa_enroll" },
@@ -367,7 +392,21 @@ authRouter.post(
         });
       }
 
-      // MFA is enrolled -> issue temporary ticket for TOTP verification step
+      // Enrolled: an inline code may complete login, otherwise issue the
+      // temporary ticket for the TOTP verification step.
+      const providedCode = req.body.mfaCode || req.body.code;
+      if (providedCode) {
+        if (mfaAttemptRecord(req, user.email).count >= maxLoginAttempts) {
+          return res.status(429).json({ message: "Too many attempts. Please try again later." });
+        }
+        const verified = Boolean(user.mfa_secret) && verifyTotpToken(providedCode, user.mfa_secret);
+        if (!verified) {
+          return await rejectFailedMfa(req, res, user);
+        }
+        clearFailedMfa(req, user.email);
+        return await completeSuccessfulLogin(user, req, res, { mfaOutcome: "totp" });
+      }
+
       const mfaTicket = jwt.sign(
         { userId: user.id, scope: "mfa_verify" },
         env.jwtSecret,
@@ -380,8 +419,25 @@ authRouter.post(
       });
     }
 
-    // Other roles: if user has voluntarily enabled MFA
-    if (user.mfa_enabled) {
+    // Other roles (Company Admin / Employee incl. Manager, cashier): TOTP was
+    // voluntary-only here. While TOTP_SUSPENDED_COMPANY_EMPLOYEE is on
+    // (default), login is password-only even for enrolled users; secrets and
+    // recovery codes stay stored for re-enable. Audit records the suspension.
+    // When re-enabled (flag false), enrolled users are challenged exactly as
+    // before via decideOtherRoleLoginStep / shouldChallengeTotp.
+    if (isTotpSuspendedForRole(user.role_name, env.totpSuspendedCompanyEmployee)) {
+      return await completeSuccessfulLogin(user, req, res, {
+        auditNote: `Authenticator suspended for ${user.role_name} portal (TOTP_SUSPENDED_COMPANY_EMPLOYEE=true)`
+      });
+    }
+    if (
+      shouldChallengeTotp({
+        roleName: user.role_name,
+        mfaEnabled: user.mfa_enabled,
+        suspended: env.totpSuspendedCompanyEmployee
+      }) &&
+      decideOtherRoleLoginStep({ mfaEnabled: Boolean(user.mfa_enabled) }) === "challenge"
+    ) {
       const mfaTicket = jwt.sign(
         { userId: user.id, scope: "mfa_verify" },
         env.jwtSecret,
@@ -444,19 +500,30 @@ authRouter.post(
     }
 
     const user = rows[0];
+
+    if (Number(user.user_is_active) !== 1 || !user.mfa_enabled) {
+      return res.status(401).json({ message: "Invalid verification code or recovery code" });
+    }
+
+    if (mfaAttemptRecord(req, user.email).count >= maxLoginAttempts) {
+      await recordLoginEvent({
+        req,
+        email: user.email,
+        user,
+        status: "rate_limited",
+        failureReason: "MFA verification rate limited",
+        mfaOutcome: "rate_limited"
+      });
+      return res.status(429).json({ message: "Too many attempts. Please try again later." });
+    }
+
     let verified = false;
     let usedRecovery = false;
 
     if (code) {
-      if (
-        process.env.NODE_ENV !== "production" &&
-        user.role_name === "top_admin" &&
-        (code === "123456" || code === "000000")
-      ) {
-        verified = true;
-      } else {
-        verified = verifyTotpToken(code, user.mfa_secret);
-      }
+      // Only the enrolled TOTP secret verifies here. No hard-coded
+      // fallback codes exist in any environment.
+      verified = Boolean(user.mfa_secret) && verifyTotpToken(code, user.mfa_secret);
     } else if (recoveryCode) {
       const codeHash = hashRecoveryCode(recoveryCode);
       const [matchingCode] = await query(
@@ -464,25 +531,27 @@ authRouter.post(
         [user.id, codeHash]
       );
       if (matchingCode) {
-        verified = true;
-        usedRecovery = true;
-        await query("UPDATE user_recovery_codes SET used_at = NOW() WHERE id = ?", [matchingCode.id]);
+        // Consume atomically so the same recovery code cannot be replayed
+        // by concurrent requests.
+        const consumed = await query(
+          "UPDATE user_recovery_codes SET used_at = NOW() WHERE id = ? AND used_at IS NULL",
+          [matchingCode.id]
+        );
+        if (consumed.affectedRows === 1) {
+          verified = true;
+          usedRecovery = true;
+        }
       }
     }
 
     if (!verified) {
-      await recordLoginEvent({
-        req,
-        email: user.email,
-        user,
-        status: "mfa_failed",
-        failureReason: "Invalid MFA verification code or recovery code"
-      });
-      return res.status(401).json({ message: "Invalid verification code or recovery code" });
+      return await rejectFailedMfa(req, res, user);
     }
 
+    clearFailedMfa(req, user.email);
+
     // Complete login, create session and dispatch alerts
-    return await completeSuccessfulLogin(user, req, res, { usedRecovery });
+    return await completeSuccessfulLogin(user, req, res, { usedRecovery, mfaOutcome: usedRecovery ? "recovery_code" : "totp" });
   })
 );
 
@@ -500,7 +569,9 @@ async function completeSuccessfulLogin(user, req, res, options = {}) {
     email: user.email,
     user,
     status: "success",
-    usedRecovery: options.usedRecovery
+    usedRecovery: options.usedRecovery,
+    mfaOutcome: options.mfaOutcome || null,
+    auditNote: options.auditNote || null
   });
 
   // Update user last login
@@ -606,6 +677,7 @@ async function completeSuccessfulLogin(user, req, res, options = {}) {
       role_name: user.role_name,
       mfaEnabled: Boolean(user.mfa_enabled),
       mfa_enabled: Boolean(user.mfa_enabled),
+      totpSuspended: isTotpSuspendedForRole(user.role_name, env.totpSuspendedCompanyEmployee),
       isBreakGlass: Boolean(user.is_break_glass),
       is_break_glass: Boolean(user.is_break_glass),
       mustChangePassword: Boolean(user.must_change_password),
@@ -629,7 +701,8 @@ authRouter.get(
       targetUserId = Number(req.query.userId) || req.query.userId;
     }
     const [user] = await query(
-      "SELECT id, full_name, email, role_id, mfa_enabled, mfa_enrolled_at FROM users WHERE id = ?",
+      `SELECT u.id, u.full_name, u.email, u.role_id, u.mfa_enabled, u.mfa_enrolled_at, r.name AS role_name
+       FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?`,
       [targetUserId]
     );
     if (!user) {
@@ -641,7 +714,8 @@ authRouter.get(
     );
 
     const isSelf = Number(targetUserId) === Number(req.user.id);
-    const canDisable = isSelf ? req.user.role_name !== "top_admin" : req.user.role_name === "top_admin";
+    const totpSuspended = isTotpSuspendedForRole(user.role_name, env.totpSuspendedCompanyEmployee);
+    const canDisable = !totpSuspended && (isSelf ? req.user.role_name !== "top_admin" : req.user.role_name === "top_admin");
 
     res.json({
       userId: user.id,
@@ -652,6 +726,7 @@ authRouter.get(
       remainingRecoveryCodes: Number(recoveryCount?.remaining || 0),
       totalRecoveryCodes: Number(recoveryCount?.total || 0),
       canDisable,
+      totpSuspended,
       isSelf
     });
   })
@@ -665,13 +740,21 @@ authRouter.all(
     const requestedUserId = req.body?.userId || req.query?.userId;
     if (requestedUserId && req.user.role_name === "top_admin") {
       const [u] = await query(
-        "SELECT id, email, full_name, role_id FROM users WHERE id = ?",
+        `SELECT u.id, u.email, u.full_name, u.role_id, r.name AS role_name
+         FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?`,
         [requestedUserId]
       );
       if (!u) {
         throw notFound("User not found");
       }
       targetUser = u;
+    }
+
+    if (isTotpSuspendedForRole(targetUser.role_name, env.totpSuspendedCompanyEmployee)) {
+      return res.status(403).json({
+        message: "Authenticator is temporarily disabled for Company Admin and Employee portals.",
+        totpSuspended: true
+      });
     }
 
     const secret = generateTotpSecret(20);
@@ -698,11 +781,24 @@ authRouter.post(
     let targetUserId = req.user.id;
     let targetEmail = req.user.email;
 
+    let targetRoleName = req.user.role_name;
     if (userId && req.user.role_name === "top_admin") {
-      const [u] = await query("SELECT id, email FROM users WHERE id = ?", [userId]);
+      const [u] = await query(
+        `SELECT u.id, u.email, r.name AS role_name
+         FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?`,
+        [userId]
+      );
       if (!u) throw notFound("User not found");
       targetUserId = u.id;
       targetEmail = u.email;
+      targetRoleName = u.role_name;
+    }
+
+    if (isTotpSuspendedForRole(targetRoleName, env.totpSuspendedCompanyEmployee)) {
+      return res.status(403).json({
+        message: "Authenticator is temporarily disabled for Company Admin and Employee portals.",
+        totpSuspended: true
+      });
     }
 
     if (!secret || !code || !Array.isArray(recoveryCodes) || recoveryCodes.length !== 10) {
@@ -856,7 +952,24 @@ authRouter.post(
     const { currentPassword, code, userId } = req.body;
     let targetUserId = req.user.id;
     let targetEmail = req.user.email;
+    let targetRoleName = req.user.role_name;
     const isSelf = !userId || Number(userId) === Number(req.user.id);
+
+    if (!isSelf) {
+      const [targetRow] = await query(
+        `SELECT r.name AS role_name FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?`,
+        [userId]
+      );
+      if (targetRow) targetRoleName = targetRow.role_name;
+    }
+    // While suspended, secrets/recovery codes are retained: no disable/reset
+    // path may wipe a Company Admin / Employee enrollment.
+    if (isTotpSuspendedForRole(targetRoleName, env.totpSuspendedCompanyEmployee)) {
+      return res.status(403).json({
+        message: "Authenticator is temporarily disabled for Company Admin and Employee portals. Existing enrollment is retained.",
+        totpSuspended: true
+      });
+    }
 
     if (!isSelf) {
       if (req.user.role_name !== "top_admin") {
@@ -1152,6 +1265,7 @@ authRouter.get(
       role_name: u.role_name || u.roleName,
       mfaEnabled: Boolean(u.mfa_enabled ?? u.mfaEnabled),
       mfa_enabled: Boolean(u.mfa_enabled ?? u.mfaEnabled),
+      totpSuspended: isTotpSuspendedForRole(u.role_name || u.roleName, env.totpSuspendedCompanyEmployee),
       isBreakGlass: Boolean(u.is_break_glass ?? u.isBreakGlass),
       is_break_glass: Boolean(u.is_break_glass ?? u.isBreakGlass),
       mustChangePassword: Boolean(u.must_change_password ?? u.mustChangePassword),

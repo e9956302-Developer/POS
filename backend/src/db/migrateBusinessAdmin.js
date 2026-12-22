@@ -1,7 +1,5 @@
 import { pool, query } from "./pool.js";
 
-const defaultPasswordHash = "$2a$10$2hPxomutMqQ1iR8SIcmw6egFq68f/Jv0GWupjmnaIP92SxO766/B2";
-
 async function columnExists(tableName, columnName) {
   const [rows] = await pool.execute(
     `SELECT COUNT(*) AS count
@@ -215,43 +213,9 @@ export async function migrateBusinessAdmin() {
     )`
   );
 
-  const [topAdminRole] = await query(`SELECT id FROM roles WHERE name = 'top_admin'`);
-  const [businessSuperAdminRole] = await query(`SELECT id FROM roles WHERE name = 'business_super_admin'`);
-
-  await query(
-    `INSERT IGNORE INTO users (business_id, role_id, branch_id, full_name, email, password_hash, is_active)
-     VALUES (:businessId, :roleId, :branchId, :fullName, :email, :passwordHash, :isActive)`,
-    {
-      businessId: null,
-      roleId: topAdminRole.id,
-      branchId: null,
-      fullName: "DigitalMarkaz360 Top Admin",
-      email: "topadmin@mobilepos.local",
-      passwordHash: defaultPasswordHash,
-      isActive: 1
-    }
-  );
-
-  await query(
-    `UPDATE users
-     SET role_id = :roleId, business_id = NULL, branch_id = NULL, is_active = 1
-     WHERE email = 'topadmin@mobilepos.local'`,
-    { roleId: topAdminRole.id }
-  );
-
-  await query(
-    `UPDATE users
-     SET password_hash = :passwordHash
-     WHERE password_hash = 'admin123'`,
-    { passwordHash: defaultPasswordHash }
-  );
-
-  await query(
-    `UPDATE users
-     SET role_id = :roleId, business_id = 1
-     WHERE email = 'admin@mobilepos.local'`,
-    { roleId: businessSuperAdminRole.id }
-  );
+  // No default administrator accounts are seeded. A SaaS Top Admin is
+  // created explicitly on the server with src/scripts/createSaasAdmin.js
+  // (operator-supplied credentials, MFA enrollment forced at first login).
 
   await query(
     `CREATE TABLE IF NOT EXISTS categories (

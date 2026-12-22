@@ -72,7 +72,7 @@ If you suspect the SaaS Top Admin account has been compromised, perform Steps 1â
      -H "Authorization: Bearer <BREAK_GLASS_TOKEN>" \
      -d '{
        "targetUserId": 1,
-       "newPassword": "TemporaryStrongPassword2026!#",
+       "newPassword": "<temporary-password-from-secure-storage>",
        "correctEmail": "verified-owner@digitalmarkaz360.com"
      }'
    ```

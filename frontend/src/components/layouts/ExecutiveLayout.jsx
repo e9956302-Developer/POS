@@ -502,6 +502,7 @@ export function ExecutiveLayout({
                       <span>👤</span>
                       <span>Edit Profile</span>
                     </button>
+                    {!session?.totpSuspended && (
                     <button
                       type="button"
                       className="executive-dropdown-item"
@@ -521,6 +522,7 @@ export function ExecutiveLayout({
                         </span>
                       </span>
                     </button>
+                    )}
                     <div className="executive-dropdown-divider" />
                     <button
                       type="button"

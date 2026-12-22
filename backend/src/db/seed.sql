@@ -20,9 +20,8 @@ INSERT IGNORE INTO branch_subscriptions
 VALUES
   (1, 1, 1, 1, 'active', NULL, '2099-12-31', NULL);
 
-INSERT IGNORE INTO users (id, business_id, role_id, branch_id, full_name, email, password_hash, is_active) VALUES
-  (1, NULL, 1, NULL, 'Mobile POS Top Admin', 'topadmin@mobilepos.local', '$2a$10$2hPxomutMqQ1iR8SIcmw6egFq68f/Jv0GWupjmnaIP92SxO766/B2', 1),
-  (2, 1, 2, 1, 'Business Super Admin', 'admin@mobilepos.local', '$2a$10$2hPxomutMqQ1iR8SIcmw6egFq68f/Jv0GWupjmnaIP92SxO766/B2', 1);
+-- No default user accounts are seeded. Create the SaaS Top Admin explicitly
+-- with backend/src/scripts/createSaasAdmin.js (operator-supplied credentials).
 
 INSERT IGNORE INTO parties (id, business_id, branch_id, party_type, name, phone, cnic, address, notes) VALUES
   (1, 1, 1, 'vendor', 'Default Vendor', '03001234567', '35202-1234567-1', 'Lahore', 'Seed vendor'),

@@ -151,11 +151,11 @@ This is the recommended, free-tier friendly method. Render serves both the built
    - `DB_PASSWORD`: *(Your cloud MySQL password)*
    - `DB_NAME`: `mobile_pos` *(or your database name)*
    - `DB_SSL`: `true`
-   - `ENFORCE_TOP_ADMIN_MFA`: `false` *(set to `true` if you want mandatory MFA)*
+   - SaaS Top Admin MFA is mandatory by default; no environment setting disables it in production. The legacy `ENFORCE_TOP_ADMIN_MFA` variable is ignored.
 6. Click **Create Web Service**.
 
 > [!TIP]
-> On the very first start, the backend automatically detects a fresh database and auto-runs `schema.sql` and `seed.sql` to initialize all tables and default administrator accounts.
+> On the very first start, the backend automatically detects a fresh database and auto-runs `schema.sql` and `seed.sql` to initialize tables. No default administrator account is created; create the SaaS Top Admin explicitly with `backend/src/scripts/createSaasAdmin.js` using operator-supplied credentials, then complete forced password change and TOTP enrollment at first login.
 
 ---
 
@@ -171,7 +171,6 @@ Since Railway supports both Node.js apps and managed MySQL in the same project:
 4. In your Node service **Variables**, add:
    - `NODE_ENV`: `production`
    - `JWT_SECRET`: *(enter a long random 32+ character string)*
-   - `ENFORCE_TOP_ADMIN_MFA`: `false`
    - Reference the MySQL service variables (click **Add Variable Reference**):
      - `MYSQL_URL` (or `MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE`)
 5. Go to **Settings → Networking → Generate Domain** to get your live HTTPS URL.
