@@ -5,6 +5,7 @@ import { StatCard } from "../components/StatCard.jsx";
 import { exportToCSV } from "../utils/export.js";
 import { MonthlySalaryForm } from "../components/MonthlySalaryForm.jsx";
 import { BatchMonthlySalaryForm } from "../components/BatchMonthlySalaryForm.jsx";
+import { Banknote, Briefcase, Check, CircleCheck, Info, Pencil, Plus, Receipt, User, X } from "lucide-react";
 
 export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
   const subToTabMap = useMemo(() => ({
@@ -266,7 +267,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
         month: monthlyMonth,
         records
       });
-      setMessage(`Monthly attendance for ${monthlyMonth} saved successfully!`);
+      setMessage(`Monthly attendance for ${monthlyMonth} saved successfully.`);
       loadMonthlyAttendance();
       setTimeout(() => setMessage(""), 4000);
     } catch (err) {
@@ -318,7 +319,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
         advanceDate: advForm.advanceDate,
         notes: advForm.notes
       });
-      setMessage(`Advance of Rs. ${Number(advForm.amount).toLocaleString()} granted successfully!`);
+      setMessage(`Advance of Rs. ${Number(advForm.amount).toLocaleString()} granted successfully.`);
       setAdvForm({
         branchId: defaultBranchId,
         employeeId: "",
@@ -407,7 +408,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
         branchId: Number(targetBranchId),
         monthlySalary: Number(addForm.monthlySalary || 0)
       });
-      setMessage(res.message || `Employee "${addForm.fullName}" registered successfully!`);
+      setMessage(res.message || `Employee "${addForm.fullName}" registered successfully.`);
       setShowAddModal(false);
       setAddForm({
         branchId: targetBranchId,
@@ -449,7 +450,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
         branchId: Number(editEmployeeForm.branchId || editingEmployee.branch_id),
         status: editEmployeeForm.status
       });
-      setMessage(`Employee "${editEmployeeForm.fullName}" updated successfully!`);
+      setMessage(`Employee "${editEmployeeForm.fullName}" updated successfully.`);
       setEditingEmployee(null);
       loadEmployees();
       setTimeout(() => setMessage(""), 4000);
@@ -583,7 +584,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
         employeeId: s.employee_id,
         designation: s.designation,
         branchName: s.branch_name,
-        typeLabel: "💵 Salary Disbursed",
+        typeLabel: "Salary Disbursed",
         grossAmount: Number(s.base_salary || 0) + Number(s.bonus || 0),
         deductionAmount: Number(s.advance_deduction || 0) + Number(s.deductions || 0),
         netAmount: Number(s.net_salary || 0),
@@ -605,7 +606,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
         employeeId: a.employee_id,
         designation: a.designation,
         branchName: a.branch_name,
-        typeLabel: a.status === "deducted" ? "🔄 Advance Recovered" : "💳 Advance Issued",
+        typeLabel: a.status === "deducted" ? "Advance Recovered" : "Advance Issued",
         grossAmount: Number(a.amount || 0),
         deductionAmount: 0,
         netAmount: Number(a.amount || 0),
@@ -634,7 +635,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
-          <h2 style={{ margin: "0 0 4px", fontSize: "1.6rem", fontWeight: "800" }}>👥 Staff Payroll, Attendance & Advances</h2>
+          <h2 style={{ margin: "0 0 4px", fontSize: "1.6rem", fontWeight: 600 }}>Staff Payroll, Attendance & Advances</h2>
           <p style={{ margin: 0, color: "var(--text-muted)" }}>
             Monthly attendance tracking, staff salary disbursement with advance recovery & bonuses, and employee advances.
           </p>
@@ -644,13 +645,13 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
       {error && (
         <div className="alert-banner alert-error" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span>{error}</span>
-          <button type="button" onClick={() => setError("")} style={{ background: "none", border: "none", color: "inherit", cursor: "pointer" }}>✕</button>
+          <button type="button" onClick={() => setError("")} style={{ background: "none", border: "none", color: "inherit", cursor: "pointer" }}><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
         </div>
       )}
       {message && (
         <div className="alert-banner alert-success" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span>{message}</span>
-          <button type="button" onClick={() => setMessage("")} style={{ background: "none", border: "none", color: "inherit", cursor: "pointer" }}>✕</button>
+          <button type="button" onClick={() => setMessage("")} style={{ background: "none", border: "none", color: "inherit", cursor: "pointer" }}><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
         </div>
       )}
 
@@ -662,25 +663,25 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
           title="Monthly Employee Attendance Roster"
           subtitle="Record monthly working days, presents, absents, and calculate attendance deductions before salary disbursal."
           action={
-            <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-              <label style={{ display: "flex", alignItems: "center", gap: "6px", margin: 0 }}>
+            <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: "4px", margin: 0 }}>
                 <span className="small muted">Month:</span>
                 <input
                   type="month"
                   value={monthlyMonth}
                   onChange={(e) => setMonthlyMonth(e.target.value)}
                   className="input-text"
-                  style={{ width: "auto", padding: "6px 10px" }}
+                  style={{ width: "auto", padding: "4px 8px" }}
                 />
               </label>
 
-              <label style={{ display: "flex", alignItems: "center", gap: "6px", margin: 0 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: "4px", margin: 0 }}>
                 <span className="small muted">Branch:</span>
                 <select
                   value={monthlyBranchId}
                   onChange={(e) => setMonthlyBranchId(e.target.value)}
                   className="input-select"
-                  style={{ width: "auto", padding: "6px 10px" }}
+                  style={{ width: "auto", padding: "4px 8px" }}
                 >
                   <option value="">All Branches</option>
                   {(context.branches || []).map((b) => (
@@ -695,7 +696,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                 disabled={savingMonthly || monthlyRows.length === 0 || (!canCreate && !canEdit)}
                 title={(!canCreate && !canEdit) ? "Permission denied: Cannot save attendance" : ""}
               >
-                {savingMonthly ? "Saving..." : "💾 Save Attendance"}
+                {savingMonthly ? "Saving..." : "Save Attendance"}
               </button>
 
               <button
@@ -703,7 +704,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                 onClick={() => exportToCSV(`Monthly_Attendance_${monthlyMonth}`, monthlyRows)}
                 disabled={monthlyRows.length === 0}
               >
-                📥 Export CSV
+                Export CSV
               </button>
             </div>
           }
@@ -722,7 +723,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                   <th>Attendance %</th>
                   <th>Absent Deduction</th>
                   <th>Notes</th>
-                  <th style={{ textAlign: "right" }}>Payroll Action</th>
+                  <th style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Payroll Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -745,11 +746,11 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                     return (
                       <tr key={row.employee_id}>
                         <td>
-                          <div style={{ fontWeight: "700" }}>{row.employee_name}</div>
+                          <div style={{ fontWeight: 600 }}>{row.employee_name}</div>
                           <small className="muted" style={{ fontSize: "0.76rem" }}>{row.designation}</small>
                         </td>
                         <td><span className="small">{row.branch_name}</span></td>
-                        <td style={{ fontWeight: "700", color: "#10b981" }}>
+                        <td style={{ fontWeight: 600, color: "var(--positive)" }}>
                           Rs. {Number(row.monthly_salary || 0).toLocaleString()}
                         </td>
                         <td>
@@ -771,7 +772,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                             value={row.present_days ?? 30}
                             onChange={(e) => updateMonthlyRow(row.employee_id, "present_days", e.target.value)}
                             className="input-text"
-                            style={{ width: "70px", padding: "4px 8px", textAlign: "center", fontWeight: "700", color: "#10b981" }}
+                            style={{ width: "70px", padding: "4px 8px", textAlign: "center", fontWeight: 600, color: "var(--positive)" }}
                           />
                         </td>
                         <td>
@@ -786,8 +787,8 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                               width: "70px",
                               padding: "4px 8px",
                               textAlign: "center",
-                              fontWeight: "700",
-                              color: absentDays > 0 ? "#ef4444" : "inherit"
+                              fontWeight: 600,
+                              color: absentDays > 0 ? "var(--danger)" : "inherit"
                             }}
                           />
                         </td>
@@ -813,7 +814,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                         </td>
                         <td>
                           {absentDeduction > 0 ? (
-                            <span style={{ fontWeight: "700", color: "#ef4444" }}>
+                            <span style={{ fontWeight: 600, color: "var(--danger)" }}>
                               -Rs. {absentDeduction.toLocaleString()}
                             </span>
                           ) : (
@@ -830,11 +831,11 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                             style={{ minWidth: "120px", padding: "4px 8px", fontSize: "0.85rem" }}
                           />
                         </td>
-                        <td style={{ textAlign: "right" }}>
+                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                           {row.is_salary_paid ? (
                             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "2px" }}>
-                              <span className="status-pill status-success" style={{ fontWeight: "700", whiteSpace: "nowrap" }}>
-                                ✅ Paid Rs. {Number(row.salary_net_paid || 0).toLocaleString()}
+                              <span className="status-pill status-success" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
+                                <CircleCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Paid Rs. {Number(row.salary_net_paid || 0).toLocaleString()}
                               </span>
                               <small className="muted" style={{ fontSize: "0.72rem" }}>
                                 {row.salary_payment_date} ({String(row.salary_payment_method || "cash").toUpperCase()})
@@ -848,7 +849,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                               disabled={!canCreate}
                               title={!canCreate ? "Permission denied: Cannot disburse salary" : "Disburse salary with precalculated attendance deductions"}
                             >
-                              💵 Pay Salary
+                              Pay Salary
                             </button>
                           )}
                         </td>
@@ -952,7 +953,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                     disabled={isSubmittingAdvance || !canCreate}
                     title={!canCreate ? "Permission denied: Cannot issue advances" : ""}
                   >
-                    {isSubmittingAdvance ? "Granting..." : "💸 Issue Advance"}
+                    {isSubmittingAdvance ? "Granting..." : "Issue Advance"}
                   </button>
                 </div>
               </form>
@@ -981,7 +982,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                     onChange={(e) => setAdvanceFilterEmployeeId(e.target.value)}
                     className="input-select"
                   >
-                    <option value="all">👥 All Staff Members</option>
+                    <option value="all">All Staff Members</option>
                     {employees.map((e) => (
                       <option key={e.id} value={e.id}>
                         {e.full_name} ({e.designation})
@@ -1004,9 +1005,9 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                   </select>
                 </label>
 
-                <div style={{ padding: "1rem", background: "var(--surface-sunken, rgba(0,0,0,0.1))", borderRadius: "10px", border: "1px solid var(--border)" }}>
-                  <div style={{ fontWeight: "700", marginBottom: "0.5rem" }}>💡 How Advances Work:</div>
-                  <ul style={{ margin: 0, paddingLeft: "1.2rem", fontSize: "0.86rem", color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: "4px" }}>
+                <div style={{ padding: "1rem", background: "var(--surface-sunken)", borderRadius: "10px", border: "1px solid var(--border)" }}>
+                  <div style={{ fontWeight: 600, marginBottom: "0.5rem" }}>How Advances Work:</div>
+                  <ul style={{ margin: 0, paddingLeft: "1.25rem", fontSize: "0.86rem", color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: "4px" }}>
                     <li>When an advance is issued, it is recorded as <strong>Pending</strong>.</li>
                     <li>During monthly salary disbursal, the pending advance is automatically populated in the <strong>Advance Deduction</strong> box.</li>
                     <li>Once salary is confirmed, the advance status is marked <strong>Deducted</strong> and linked to that payroll month.</li>
@@ -1022,7 +1023,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
             subtitle="Complete record of advances, recovery status, and disbursement history."
             action={
               <button className="ghost-btn btn-sm" onClick={() => exportToCSV("Employee_Advances", advancesList)}>
-                📥 Export CSV
+                Export CSV
               </button>
             }
           >
@@ -1051,15 +1052,15 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                     advancesList.map((adv) => (
                       <tr key={adv.id}>
                         <td>{adv.advance_date}</td>
-                        <td style={{ fontWeight: "700" }}>{adv.employee_name}</td>
+                        <td style={{ fontWeight: 600 }}>{adv.employee_name}</td>
                         <td>{adv.designation}</td>
                         <td><span className="small">{adv.branch_name}</span></td>
-                        <td style={{ fontWeight: "700", color: "#f59e0b" }}>
+                        <td style={{ fontWeight: 600, color: "var(--warning)" }}>
                           Rs. {Number(adv.amount).toLocaleString()}
                         </td>
                         <td>
                           <span className={`status-pill ${adv.status === "pending" ? "status-warning" : "status-success"}`}>
-                            {adv.status === "pending" ? "⏳ Pending" : "✅ Deducted"}
+                            {adv.status === "pending" ? "Pending" : "Deducted"}
                           </span>
                         </td>
                         <td>
@@ -1086,7 +1087,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
       {activeTab === "payroll" && (
         <div className="page-stack" style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
           {/* Summary KPIs */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "14px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px" }}>
             <StatCard
               label="Total Net Salaries Paid"
               value={`Rs. ${(payrollHistory.summary?.totalNetSalaries || 0).toLocaleString()}`}
@@ -1115,8 +1116,8 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
               style={{
                 padding: "1.25rem 1.5rem",
                 borderRadius: "12px",
-                background: "linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(59, 130, 246, 0.08) 100%)",
-                border: "1px solid rgba(16, 185, 129, 0.35)",
+                background: "var(--surface-subtle) 0%, var(--info-bg) 100%)",
+                border: "1px solid var(--positive-border)",
                 display: "flex",
                 flexDirection: "column",
                 gap: "12px"
@@ -1124,17 +1125,17 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px" }}>
                 <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                    <span style={{ fontSize: "1.4rem" }}>👤</span>
-                    <h3 style={{ margin: 0, fontSize: "1.25rem", fontWeight: "800" }}>{selectedEmpStatement.fullName}</h3>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "1.4rem" }}><User size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
+                    <h3 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 600 }}>{selectedEmpStatement.fullName}</h3>
                     <span className="status-pill status-info">{selectedEmpStatement.designation}</span>
                     <span className="small muted">({selectedEmpStatement.branchName})</span>
                   </div>
-                  <div style={{ marginTop: "6px", fontSize: "0.88rem", color: "var(--text-muted)", display: "flex", gap: "16px", flexWrap: "wrap" }}>
+                  <div style={{ marginTop: "4px", fontSize: "0.88rem", color: "var(--text-muted)", display: "flex", gap: "16px", flexWrap: "wrap" }}>
                     <span>Monthly Salary: <strong style={{ color: "var(--text-primary)" }}>Rs. {selectedEmpStatement.monthlySalary.toLocaleString()}</strong></span>
-                    <span>Total Disbursed: <strong style={{ color: "#10b981" }}>Rs. {selectedEmpStatement.totalNetPaid.toLocaleString()}</strong> ({selectedEmpStatement.salariesCount} vouchers)</span>
+                    <span>Total Disbursed: <strong style={{ color: "var(--positive)" }}>Rs. {selectedEmpStatement.totalNetPaid.toLocaleString()}</strong> ({selectedEmpStatement.salariesCount} vouchers)</span>
                     <span>Advances Taken: <strong>Rs. {selectedEmpStatement.advancesTaken.toLocaleString()}</strong></span>
-                    <span>Pending Advance: <strong style={{ color: selectedEmpStatement.advancesPending > 0 ? "#f59e0b" : "var(--text-muted)" }}>Rs. {selectedEmpStatement.advancesPending.toLocaleString()}</strong></span>
+                    <span>Pending Advance: <strong style={{ color: selectedEmpStatement.advancesPending > 0 ? "var(--warning)" : "var(--text-muted)" }}>Rs. {selectedEmpStatement.advancesPending.toLocaleString()}</strong></span>
                   </div>
                 </div>
 
@@ -1145,26 +1146,26 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                     onClick={() => setSelectedStaffId("all")}
                     title="View reports for all employees"
                   >
-                    ✕ View All Staff
+                    View All Staff
                   </button>
                 </div>
               </div>
 
               {/* Paid Months Badges */}
-              <div style={{ paddingTop: "10px", borderTop: "1px solid rgba(0,0,0,0.08)" }}>
-                <div style={{ fontSize: "0.82rem", fontWeight: "700", marginBottom: "6px", color: "var(--text-secondary)" }}>
-                  🗓️ Disbursed Salary Months ({selectedEmpStatement.salaryMonthsPaid?.length || 0}):
+              <div style={{ paddingTop: "8px", borderTop: "1px solid rgba(0,0,0,0.08)" }}>
+                <div style={{ fontSize: "0.82rem", fontWeight: 600, marginBottom: "4px", color: "var(--text-secondary)" }}>
+                  Disbursed Salary Months ({selectedEmpStatement.salaryMonthsPaid?.length || 0}):
                 </div>
-                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+                <div style={{ display: "flex", gap: "4px", flexWrap: "wrap", alignItems: "center" }}>
                   {selectedEmpStatement.salaryMonthsPaid?.length > 0 ? (
                     selectedEmpStatement.salaryMonthsPaid.map((m) => (
                       <span
                         key={m}
                         className="status-pill status-success"
-                        style={{ fontSize: "0.82rem", fontWeight: "700", padding: "4px 10px" }}
+                        style={{ fontSize: "0.82rem", fontWeight: 600, padding: "4px 8px" }}
                         title={`Salary for ${m} is already paid. Cannot be given again.`}
                       >
-                        ✅ {m} Paid
+                        <CircleCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {m} Paid
                       </span>
                     ))
                   ) : (
@@ -1186,14 +1187,14 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                   disabled={!canCreate}
                   title={!canCreate ? "Permission denied: Cannot disburse salary" : "Disburse monthly salary for staff with unified single form"}
                 >
-                  ⚡ Disburse Single Salary
+                  Disburse Single Salary
                 </button>
                 <button
                   className="secondary-btn"
                   onClick={() => handleTabChange("batch_salary")}
                   title="Process monthly salary for all staff simultaneously in batch table"
                 >
-                  ⚡ Batch Process All Staff
+                  Batch Process All Staff
                 </button>
                 <button
                   className="ghost-btn"
@@ -1209,14 +1210,14 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                     exportToCSV(`Payroll_Statement_${payrollViewMode}_${selectedStaffId}`, dataToExport);
                   }}
                 >
-                  📥 Export CSV
+                  Export CSV
                 </button>
                 <button
                   className="secondary-btn"
                   onClick={() => window.print()}
                   title="Print currently displayed statement"
                 >
-                  🖨️ Print Statement
+                  Print Statement
                 </button>
               </div>
             }
@@ -1228,20 +1229,20 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                 gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
                 gap: "12px",
                 padding: "1rem",
-                background: "var(--surface-sunken, rgba(0,0,0,0.04))",
+                background: "var(--surface-sunken)",
                 borderRadius: "10px",
                 border: "1px solid var(--border)",
                 marginBottom: "1rem"
               }}
             >
               <div>
-                <label className="input-label" style={{ fontWeight: "700" }}>Filter Staff Member</label>
+                <label className="input-label" style={{ fontWeight: 600 }}>Filter Staff Member</label>
                 <select
                   value={selectedStaffId}
                   onChange={(e) => setSelectedStaffId(e.target.value)}
                   className="input-select"
                 >
-                  <option value="all">👥 All Staff Members ({employees.length})</option>
+                  <option value="all">All Staff Members ({employees.length})</option>
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
                       {emp.full_name} ({emp.designation})
@@ -1251,7 +1252,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
               </div>
 
               <div>
-                <label className="input-label" style={{ fontWeight: "700" }}>Time Range Scope</label>
+                <label className="input-label" style={{ fontWeight: 600 }}>Time Range Scope</label>
                 <select
                   value={payrollTimeFilter}
                   onChange={(e) => setPayrollTimeFilter(e.target.value)}
@@ -1264,7 +1265,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
 
               {payrollTimeFilter === "month" && (
                 <div>
-                  <label className="input-label" style={{ fontWeight: "700" }}>Select Month</label>
+                  <label className="input-label" style={{ fontWeight: 600 }}>Select Month</label>
                   <input
                     type="month"
                     value={salaryMonth}
@@ -1275,7 +1276,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
               )}
 
               <div>
-                <label className="input-label" style={{ fontWeight: "700" }}>Branch Scope</label>
+                <label className="input-label" style={{ fontWeight: 600 }}>Branch Scope</label>
                 <select
                   value={payrollBranchId}
                   onChange={(e) => setPayrollBranchId(e.target.value)}
@@ -1296,28 +1297,28 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                 className={payrollViewMode === "ledger" ? "primary-btn btn-sm" : "ghost-btn btn-sm"}
                 onClick={() => setPayrollViewMode("ledger")}
               >
-                📑 Consolidated Ledger ({consolidatedLedger.length})
+                Consolidated Ledger ({consolidatedLedger.length})
               </button>
               <button
                 type="button"
                 className={payrollViewMode === "salaries" ? "primary-btn btn-sm" : "ghost-btn btn-sm"}
                 onClick={() => setPayrollViewMode("salaries")}
               >
-                💵 Salaries Paid ({(payrollHistory.salaries || []).length})
+                Salaries Paid ({(payrollHistory.salaries || []).length})
               </button>
               <button
                 type="button"
                 className={payrollViewMode === "advances" ? "primary-btn btn-sm" : "ghost-btn btn-sm"}
                 onClick={() => setPayrollViewMode("advances")}
               >
-                💳 Advances & Loans ({(payrollHistory.advances || []).length})
+                Advances & Loans ({(payrollHistory.advances || []).length})
               </button>
               <button
                 type="button"
                 className={payrollViewMode === "summary" ? "primary-btn btn-sm" : "ghost-btn btn-sm"}
                 onClick={() => setPayrollViewMode("summary")}
               >
-                👥 Per-Staff Breakdown & Paid Months ({(payrollHistory.employeeBreakdown || []).length})
+                Per-Staff Breakdown & Paid Months ({(payrollHistory.employeeBreakdown || []).length})
               </button>
             </div>
 
@@ -1364,7 +1365,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                               {row.typeLabel}
                             </span>
                           </td>
-                          <td style={{ fontWeight: "700" }}>{row.employeeName}</td>
+                          <td style={{ fontWeight: 600 }}>{row.employeeName}</td>
                           <td><span className="small">{row.branchName}</span></td>
                           <td>
                             {row.month && row.month !== "Pending" ? (
@@ -1376,16 +1377,16 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                           <td>Rs. {row.grossAmount.toLocaleString()}</td>
                           <td>
                             {row.deductionAmount > 0 ? (
-                              <span style={{ color: "#ef4444" }}>-Rs. {row.deductionAmount.toLocaleString()}</span>
+                              <span style={{ color: "var(--danger)" }}>-Rs. {row.deductionAmount.toLocaleString()}</span>
                             ) : (
                               <span className="muted small">Rs. 0</span>
                             )}
                           </td>
                           <td
                             style={{
-                              fontWeight: "800",
+                              fontWeight: 600,
                               fontSize: "1.02rem",
-                              color: row.kind === "salary" ? "#10b981" : "#f59e0b"
+                              color: row.kind === "salary" ? "var(--positive)" : "var(--warning)"
                             }}
                           >
                             Rs. {row.netAmount.toLocaleString()}
@@ -1400,7 +1401,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                                 onClick={() => setViewingVoucher(row.record)}
                                 title="View and print official salary voucher slip"
                               >
-                                🧾 Slip
+                                Slip
                               </button>
                             ) : (
                               <span className="muted small">—</span>
@@ -1444,22 +1445,22 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                     ) : (
                       payrollHistory.salaries.map((s) => (
                         <tr key={s.id}>
-                          <td><span style={{ fontWeight: "700", color: "#059669" }}>{s.salary_month}</span></td>
+                          <td><span style={{ fontWeight: 600, color: "var(--positive)" }}>{s.salary_month}</span></td>
                           <td>{s.payment_date}</td>
-                          <td style={{ fontWeight: "700" }}>{s.employee_name}</td>
+                          <td style={{ fontWeight: 600 }}>{s.employee_name}</td>
                           <td>{s.designation}</td>
                           <td><span className="small">{s.branch_name}</span></td>
                           <td>Rs. {Number(s.base_salary).toLocaleString()}</td>
-                          <td style={{ color: "#10b981", fontWeight: "600" }}>
+                          <td style={{ color: "var(--positive)", fontWeight: "600" }}>
                             {Number(s.bonus || 0) > 0 ? `+Rs. ${Number(s.bonus).toLocaleString()}` : "Rs. 0"}
                           </td>
-                          <td style={{ color: "#f59e0b", fontWeight: "600" }}>
+                          <td style={{ color: "var(--warning)", fontWeight: "600" }}>
                             {Number(s.advance_deduction || 0) > 0 ? `-Rs. ${Number(s.advance_deduction).toLocaleString()}` : "Rs. 0"}
                           </td>
-                          <td style={{ color: "#ef4444" }}>
+                          <td style={{ color: "var(--danger)" }}>
                             {Number(s.deductions || 0) > 0 ? `-Rs. ${Number(s.deductions).toLocaleString()}` : "Rs. 0"}
                           </td>
-                          <td style={{ fontWeight: "800", color: "#10b981", fontSize: "1.05rem" }}>
+                          <td style={{ fontWeight: 600, color: "var(--positive)", fontSize: "1.05rem" }}>
                             Rs. {Number(s.net_salary).toLocaleString()}
                           </td>
                           <td><span className="status-pill status-info">{s.payment_method?.toUpperCase()}</span></td>
@@ -1470,7 +1471,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                               onClick={() => setViewingVoucher(s)}
                               title="View & print official salary payment voucher"
                             >
-                              🧾 Slip
+                              Slip
                             </button>
                           </td>
                         </tr>
@@ -1509,20 +1510,20 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                       payrollHistory.advances.map((adv) => (
                         <tr key={adv.id}>
                           <td>{adv.advance_date}</td>
-                          <td style={{ fontWeight: "700" }}>{adv.employee_name}</td>
+                          <td style={{ fontWeight: 600 }}>{adv.employee_name}</td>
                           <td>{adv.designation}</td>
                           <td><span className="small">{adv.branch_name}</span></td>
-                          <td style={{ fontWeight: "700", color: "#f59e0b" }}>
+                          <td style={{ fontWeight: 600, color: "var(--warning)" }}>
                             Rs. {Number(adv.amount).toLocaleString()}
                           </td>
                           <td>
                             <span className={`status-pill ${adv.status === "pending" ? "status-warning" : "status-success"}`}>
-                              {adv.status === "pending" ? "⏳ Pending" : "✅ Deducted"}
+                              {adv.status === "pending" ? "Pending" : "Deducted"}
                             </span>
                           </td>
                           <td>
                             {adv.deducted_in_month ? (
-                              <span style={{ fontWeight: "600", color: "#059669" }}>{adv.deducted_in_month}</span>
+                              <span style={{ fontWeight: "600", color: "var(--positive)" }}>{adv.deducted_in_month}</span>
                             ) : (
                               <span className="muted small">Not yet</span>
                             )}
@@ -1566,13 +1567,13 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                       payrollHistory.employeeBreakdown.map((b) => (
                         <tr key={b.id}>
                           <td>
-                            <div style={{ fontWeight: "700" }}>{b.fullName}</div>
+                            <div style={{ fontWeight: 600 }}>{b.fullName}</div>
                             <small className="muted">{b.designation}</small>
                           </td>
                           <td><span className="small">{b.branchName}</span></td>
                           <td>Rs. {b.monthlySalary.toLocaleString()}</td>
                           <td><span className="status-pill status-info">{b.salariesCount}</span></td>
-                          <td style={{ fontWeight: "800", color: "#10b981" }}>
+                          <td style={{ fontWeight: 600, color: "var(--positive)" }}>
                             Rs. {b.totalNetPaid.toLocaleString()}
                           </td>
                           <td>
@@ -1582,10 +1583,10 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                                   <span
                                     key={m}
                                     className="status-pill status-success"
-                                    style={{ fontSize: "0.74rem", padding: "2px 7px" }}
+                                    style={{ fontSize: "0.74rem", padding: "2px 8px" }}
                                     title={`Salary for ${m} is already paid`}
                                   >
-                                    ✅ {m}
+                                    <CircleCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {m}
                                   </span>
                                 ))}
                               </div>
@@ -1594,8 +1595,8 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                             )}
                           </td>
                           <td>Rs. {b.advancesTaken.toLocaleString()}</td>
-                          <td style={{ color: "#10b981" }}>Rs. {b.advancesRecovered.toLocaleString()}</td>
-                          <td style={{ fontWeight: "700", color: b.advancesPending > 0 ? "#f59e0b" : "var(--text-muted)" }}>
+                          <td style={{ color: "var(--positive)" }}>Rs. {b.advancesRecovered.toLocaleString()}</td>
+                          <td style={{ fontWeight: 600, color: b.advancesPending > 0 ? "var(--warning)" : "var(--text-muted)" }}>
                             Rs. {b.advancesPending.toLocaleString()}
                           </td>
                           <td>
@@ -1608,7 +1609,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                               }}
                               title="Filter statements and history specifically for this employee"
                             >
-                              📊 Statement
+                              Statement
                             </button>
                           </td>
                         </tr>
@@ -1653,17 +1654,17 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
             title="Registered Employees & Staff Directory"
             subtitle="Staff roster with designations, salaries, contact details, and branch assignments."
             action={
-              <div style={{ display: "flex", gap: "10px" }}>
+              <div style={{ display: "flex", gap: "8px" }}>
                 <button
                   className="primary-btn"
                   onClick={() => setShowAddModal(true)}
                   disabled={!canCreate}
                   title={!canCreate ? "Permission denied: Cannot register employees" : ""}
                 >
-                  ➕ Register Employee
+                  Register Employee
                 </button>
                 <button className="ghost-btn" onClick={() => exportToCSV("Employees_List", employees)}>
-                  📥 Export CSV
+                  Export CSV
                 </button>
               </div>
             }
@@ -1671,7 +1672,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
             <div style={{ marginBottom: "16px" }}>
               <input
                 type="text"
-                placeholder="🔍 Search staff by name, phone, CNIC, or designation..."
+                placeholder="Search staff by name, phone, CNIC, or designation..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="input-text"
@@ -1691,15 +1692,15 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                     <th>Monthly Salary</th>
                     <th>Joining Date</th>
                     <th>Status</th>
-                    <th style={{ textAlign: "right" }}>Actions</th>
+                    <th style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {employees.length === 0 ? (
                     <tr>
                       <td colSpan="9" style={{ textAlign: "center", padding: "3rem 1rem", color: "var(--text-muted)" }}>
-                        <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>👔</div>
-                        <div style={{ fontWeight: "700", fontSize: "1.1rem", marginBottom: "0.25rem", color: "var(--text-primary)" }}>
+                        <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}><Briefcase size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></div>
+                        <div style={{ fontWeight: 600, fontSize: "1.1rem", marginBottom: "0.25rem", color: "var(--text-primary)" }}>
                           No Staff Registered Yet
                         </div>
                         <p style={{ margin: "0 0 1rem 0", fontSize: "0.9rem" }}>
@@ -1712,7 +1713,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                           disabled={!canCreate}
                           title={!canCreate ? "Permission denied: Cannot register employees" : ""}
                         >
-                          ➕ Register First Employee
+                          Register First Employee
                         </button>
                       </td>
                     </tr>
@@ -1725,12 +1726,12 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                   ) : (
                     filteredEmployees.map((emp) => (
                       <tr key={emp.id}>
-                        <td style={{ fontWeight: "700" }}>{emp.full_name}</td>
+                        <td style={{ fontWeight: 600 }}>{emp.full_name}</td>
                         <td>{emp.designation}</td>
                         <td><span className="small">{emp.branch_name}</span></td>
                         <td>{emp.phone || "N/A"}</td>
                         <td style={{ fontFamily: "var(--font-mono, monospace)" }}>{emp.cnic || "N/A"}</td>
-                        <td style={{ fontWeight: "700", color: "#10b981" }}>
+                        <td style={{ fontWeight: 600, color: "var(--positive)" }}>
                           Rs. {Number(emp.monthly_salary).toLocaleString()}
                         </td>
                         <td>{emp.joining_date ? String(emp.joining_date).slice(0, 10) : "N/A"}</td>
@@ -1739,8 +1740,8 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                             {emp.status ? emp.status.toUpperCase() : "ACTIVE"}
                           </span>
                         </td>
-                        <td style={{ textAlign: "right" }}>
-                          <div style={{ display: "flex", gap: "6px", justifyContent: "flex-end" }}>
+                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+                          <div style={{ display: "flex", gap: "4px", justifyContent: "flex-end" }}>
                             <button
                               type="button"
                               className="ghost-btn btn-sm"
@@ -1760,7 +1761,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                               }}
                               title={!canEdit ? "Permission denied: Cannot edit employee profile" : "Edit employee profile"}
                             >
-                              ✏️ Edit
+                              Edit
                             </button>
                             <button
                               type="button"
@@ -1769,7 +1770,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                               onClick={() => openPayModal(emp)}
                               title={!canCreate ? "Permission denied: Cannot disburse salary" : "Disburse monthly salary"}
                             >
-                              💵 Pay
+                              Pay
                             </button>
                           </div>
                         </td>
@@ -1791,7 +1792,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
           title="Daily Attendance Roll Call"
           subtitle="Mark daily present, absent, half-day, or leave status for store staff."
           action={
-            <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
               <input
                 type="date"
                 value={dailyDate}
@@ -1800,7 +1801,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                 style={{ width: "auto" }}
               />
               <button className="ghost-btn" onClick={markAllPresent}>
-                ✅ Mark All Present
+                <CircleCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Mark All Present
               </button>
               <button
                 className="primary-btn"
@@ -1808,7 +1809,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                 disabled={savingDaily || (!canCreate && !canEdit)}
                 title={(!canCreate && !canEdit) ? "Permission denied: Cannot save attendance" : ""}
               >
-                {savingDaily ? "Saving..." : "💾 Save Attendance"}
+                {savingDaily ? "Saving..." : "Save Attendance"}
               </button>
             </div>
           }
@@ -1832,10 +1833,10 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                     const rec = dailyRecords[emp.id] || { status: "present", checkInTime: "", checkOutTime: "", notes: "" };
                     return (
                       <tr key={emp.id}>
-                        <td style={{ fontWeight: "700" }}>{emp.full_name}</td>
+                        <td style={{ fontWeight: 600 }}>{emp.full_name}</td>
                         <td>{emp.designation}</td>
                         <td>
-                          <div style={{ display: "flex", gap: "6px" }}>
+                          <div style={{ display: "flex", gap: "4px" }}>
                             {["present", "absent", "half_day", "leave"].map((st) => (
                               <button
                                 key={st}
@@ -1847,9 +1848,9 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                                   cursor: "pointer",
                                   border: "1px solid",
                                   background: rec.status === st
-                                    ? (st === "present" ? "#10b981" : st === "absent" ? "#ef4444" : "#f59e0b")
+                                    ? (st === "present" ? "var(--positive)" : st === "absent" ? "var(--danger)" : "var(--warning)")
                                     : "transparent",
-                                  color: rec.status === st ? "#fff" : "var(--text-muted)",
+                                  color: rec.status === st ? "var(--primary-contrast)" : "var(--text-muted)",
                                   borderColor: rec.status === st ? "transparent" : "var(--border-color)"
                                 }}
                                 onClick={() => updateEmpDailyAttendance(emp.id, "status", st)}
@@ -1906,14 +1907,14 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
           >
             <div className="modal-header">
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <span style={{ fontSize: "1.4rem" }}>➕</span>
+                <span style={{ fontSize: "1.4rem" }}><Plus size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                 <h3 style={{ margin: 0 }}>Register New Employee</h3>
               </div>
-              <button onClick={() => setShowAddModal(false)} className="close-btn">✕</button>
+              <button onClick={() => setShowAddModal(false)} className="close-btn"><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
             </div>
 
             <form onSubmit={handleAddEmployee}>
-              <div className="modal-body" style={{ padding: "1.25rem", display: "flex", flexDirection: "column", gap: "14px" }}>
+              <div className="modal-body" style={{ padding: "1.25rem", display: "flex", flexDirection: "column", gap: "12px" }}>
                 <div>
                   <label className="input-label">Full Name *</label>
                   <input
@@ -1986,12 +1987,12 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                 </div>
               </div>
 
-              <div className="modal-footer" style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+              <div className="modal-footer" style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
                 <button type="button" onClick={() => setShowAddModal(false)} className="secondary-btn" disabled={isSavingEmployee}>
                   Cancel
                 </button>
                 <button type="submit" className="primary-btn" disabled={isSavingEmployee || !canCreate} title={!canCreate ? "Permission denied: Cannot register employees" : ""}>
-                  {isSavingEmployee ? "Saving Employee..." : "➕ Save Employee"}
+                  {isSavingEmployee ? "Saving Employee..." : "Save Employee"}
                 </button>
               </div>
             </form>
@@ -2009,14 +2010,14 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
           >
             <div className="modal-header">
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <span style={{ fontSize: "1.4rem" }}>✏️</span>
+                <span style={{ fontSize: "1.4rem" }}><Pencil size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                 <h3 style={{ margin: 0 }}>Edit Staff: {editingEmployee.full_name}</h3>
               </div>
-              <button onClick={() => setEditingEmployee(null)} className="close-btn">✕</button>
+              <button onClick={() => setEditingEmployee(null)} className="close-btn"><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
             </div>
 
             <form onSubmit={handleEditEmployee}>
-              <div className="modal-body" style={{ padding: "1.25rem", display: "flex", flexDirection: "column", gap: "14px" }}>
+              <div className="modal-body" style={{ padding: "1.25rem", display: "flex", flexDirection: "column", gap: "12px" }}>
                 <div>
                   <label className="input-label">Full Name *</label>
                   <input
@@ -2090,9 +2091,9 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                 </div>
               </div>
 
-              <div className="modal-footer" style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+              <div className="modal-footer" style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
                 <button type="button" onClick={() => setEditingEmployee(null)} className="secondary-btn">Cancel</button>
-                <button type="submit" className="primary-btn" disabled={!canEdit} title={!canEdit ? "Permission denied: Cannot edit employee" : ""}>💾 Save Changes</button>
+                <button type="submit" className="primary-btn" disabled={!canEdit} title={!canEdit ? "Permission denied: Cannot edit employee" : ""}>Save Changes</button>
               </div>
             </form>
           </div>
@@ -2109,12 +2110,12 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
           >
             <div className="modal-header">
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <span style={{ fontSize: "1.4rem" }}>💵</span>
+                <span style={{ fontSize: "1.4rem" }}><Banknote size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                 <h3 style={{ margin: 0 }}>
                   Monthly Salary Form {selectedEmpForPay ? `: ${selectedEmpForPay.full_name || selectedEmpForPay.employee_name}` : ""}
                 </h3>
               </div>
-              <button onClick={() => setShowPayModal(false)} className="close-btn">✕</button>
+              <button onClick={() => setShowPayModal(false)} className="close-btn"><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
             </div>
             <div className="modal-body" style={{ padding: "1.25rem" }}>
               <MonthlySalaryForm
@@ -2150,10 +2151,10 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
           >
             <div className="modal-header">
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <span style={{ fontSize: "1.4rem" }}>🧾</span>
+                <span style={{ fontSize: "1.4rem" }}><Receipt size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                 <h3 style={{ margin: 0 }}>Salary Payment Voucher</h3>
               </div>
-              <button onClick={() => setViewingVoucher(null)} className="close-btn">✕</button>
+              <button onClick={() => setViewingVoucher(null)} className="close-btn"><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
             </div>
 
             <div className="modal-body" style={{ padding: "1.5rem", display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -2168,13 +2169,13 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                 }}
               >
                 <div style={{ textAlign: "center", borderBottom: "2px solid #e5e7eb", paddingBottom: "12px", marginBottom: "14px" }}>
-                  <h2 style={{ margin: "0 0 4px", fontSize: "1.4rem", fontWeight: "900", color: "#111827" }}>
+                  <h2 style={{ margin: "0 0 4px", fontSize: "1.4rem", fontWeight: 600, color: "#111827" }}>
                     {shopName}
                   </h2>
                   <div style={{ fontSize: "0.85rem", color: "#4b5563" }}>
                     Branch: {viewingVoucher.branch_name || "Main Branch"}
                   </div>
-                  <div style={{ marginTop: "6px", display: "inline-block", background: "#f3f4f6", padding: "3px 12px", borderRadius: "12px", fontSize: "0.8rem", fontWeight: "700", color: "#374151" }}>
+                  <div style={{ marginTop: "6px", display: "inline-block", background: "#f3f4f6", padding: "3px 12px", borderRadius: "12px", fontSize: "0.8rem", fontWeight: 600, color: "#374151" }}>
                     OFFICIAL SALARY DISBURSEMENT VOUCHER
                   </div>
                 </div>
@@ -2184,7 +2185,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                     <span style={{ color: "#6b7280" }}>Voucher #: </span>
                     <strong>SAL-{viewingVoucher.id}</strong>
                   </div>
-                  <div style={{ textAlign: "right" }}>
+                  <div style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                     <span style={{ color: "#6b7280" }}>Payment Date: </span>
                     <strong>{viewingVoucher.payment_date}</strong>
                   </div>
@@ -2192,7 +2193,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                     <span style={{ color: "#6b7280" }}>Employee Name: </span>
                     <strong style={{ fontSize: "1rem" }}>{viewingVoucher.employee_name}</strong>
                   </div>
-                  <div style={{ textAlign: "right" }}>
+                  <div style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                     <span style={{ color: "#6b7280" }}>Salary Month: </span>
                     <strong style={{ fontSize: "1rem", color: "#047857" }}>{viewingVoucher.salary_month}</strong>
                   </div>
@@ -2200,7 +2201,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                     <span style={{ color: "#6b7280" }}>Designation: </span>
                     <strong>{viewingVoucher.designation}</strong>
                   </div>
-                  <div style={{ textAlign: "right" }}>
+                  <div style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                     <span style={{ color: "#6b7280" }}>Payment Method: </span>
                     <strong>{String(viewingVoucher.payment_method || "cash").toUpperCase()}</strong>
                   </div>
@@ -2211,14 +2212,14 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                   <tbody>
                     <tr style={{ borderBottom: "1px solid #e5e7eb" }}>
                       <td style={{ padding: "8px 4px", color: "#374151" }}>Base Monthly Salary:</td>
-                      <td style={{ padding: "8px 4px", textAlign: "right", fontWeight: "700" }}>
+                      <td style={{ padding: "8px 4px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
                         Rs. {Number(viewingVoucher.base_salary || 0).toLocaleString()}
                       </td>
                     </tr>
                     {Number(viewingVoucher.bonus || 0) > 0 && (
                       <tr style={{ borderBottom: "1px solid #e5e7eb", color: "#047857" }}>
                         <td style={{ padding: "8px 4px" }}>Incentive / Bonus:</td>
-                        <td style={{ padding: "8px 4px", textAlign: "right", fontWeight: "700" }}>
+                        <td style={{ padding: "8px 4px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
                           +Rs. {Number(viewingVoucher.bonus).toLocaleString()}
                         </td>
                       </tr>
@@ -2226,7 +2227,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                     {Number(viewingVoucher.advance_deduction || 0) > 0 && (
                       <tr style={{ borderBottom: "1px solid #e5e7eb", color: "#b45309" }}>
                         <td style={{ padding: "8px 4px" }}>Advance Loan Deduction:</td>
-                        <td style={{ padding: "8px 4px", textAlign: "right", fontWeight: "700" }}>
+                        <td style={{ padding: "8px 4px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
                           -Rs. {Number(viewingVoucher.advance_deduction).toLocaleString()}
                         </td>
                       </tr>
@@ -2235,16 +2236,16 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                     {Number(viewingVoucher.deductions || 0) > 0 && (
                       <tr style={{ borderBottom: "1px solid #e5e7eb", color: "#b91c1c" }}>
                         <td style={{ padding: "8px 4px" }}>Absent / Other Deductions:</td>
-                        <td style={{ padding: "8px 4px", textAlign: "right", fontWeight: "700" }}>
+                        <td style={{ padding: "8px 4px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
                           -Rs. {Number(viewingVoucher.deductions).toLocaleString()}
                         </td>
                       </tr>
                     )}
                     <tr style={{ borderTop: "2px solid #111827", background: "#f9fafb" }}>
-                      <td style={{ padding: "10px 4px", fontWeight: "800", fontSize: "1.05rem" }}>
+                      <td style={{ padding: "10px 4px", fontWeight: 600, fontSize: "1.05rem" }}>
                         NET SALARY PAID:
                       </td>
-                      <td style={{ padding: "10px 4px", textAlign: "right", fontWeight: "900", fontSize: "1.25rem", color: "#047857" }}>
+                      <td style={{ padding: "10px 4px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600, fontSize: "1.25rem", color: "#047857" }}>
                         Rs. {Number(viewingVoucher.net_salary || 0).toLocaleString()}
                       </td>
                     </tr>
@@ -2262,24 +2263,24 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                   }
                   if (!overrides || overrides.length === 0) return null;
                   return (
-                    <div style={{ fontSize: "0.78rem", color: "#b45309", marginBottom: "12px", background: "#fef3c7", padding: "6px 10px", borderRadius: "6px" }}>
-                      ℹ️ Note: Manually overridden fields audited: <strong>{overrides.join(", ")}</strong>
+                    <div style={{ fontSize: "0.78rem", color: "var(--warning)", marginBottom: "12px", background: "var(--warning-bg)", padding: "4px 8px", borderRadius: "6px" }}>
+                      <Info size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Note: Manually overridden fields audited: <strong>{overrides.join(", ")}</strong>
                     </div>
                   );
                 })()}
 
                 {viewingVoucher.notes && (
-                  <div style={{ fontSize: "0.82rem", color: "#4b5563", marginBottom: "16px", fontStyle: "italic" }}>
+                  <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginBottom: "16px", fontStyle: "italic" }}>
                     Remarks: {viewingVoucher.notes}
                   </div>
                 )}
 
                 {/* Signatures */}
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px", marginTop: "32px", paddingTop: "16px" }}>
-                  <div style={{ borderTop: "1px dashed #9ca3af", textAlign: "center", fontSize: "0.82rem", color: "#4b5563", paddingTop: "6px" }}>
+                  <div style={{ borderTop: "1px dashed var(--border-strong)", textAlign: "center", fontSize: "0.82rem", color: "var(--text-muted)", paddingTop: "4px" }}>
                     Employee Signature
                   </div>
-                  <div style={{ borderTop: "1px dashed #9ca3af", textAlign: "center", fontSize: "0.82rem", color: "#4b5563", paddingTop: "6px" }}>
+                  <div style={{ borderTop: "1px dashed var(--border-strong)", textAlign: "center", fontSize: "0.82rem", color: "var(--text-muted)", paddingTop: "4px" }}>
                     Authorized Branch Manager
                   </div>
                 </div>
@@ -2295,7 +2296,7 @@ export function EmployeesPage({ context, activeSubPage, onNavigateSubPage }) {
                 onClick={() => window.print()}
                 className="primary-btn"
               >
-                🖨️ Print Slip
+                Print Slip
               </button>
             </div>
           </div>

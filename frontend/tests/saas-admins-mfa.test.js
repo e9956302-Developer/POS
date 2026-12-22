@@ -71,8 +71,8 @@ test("SaaS Admins MFA - Clicking row MFA badge passes that row's admin to onOpen
   );
 
   // Check that row 1 shows MFA Enabled and row 2 shows Password Only
-  assert.ok(html.includes("🔐 MFA Enabled"), "Must show MFA Enabled for admin 101");
-  assert.ok(html.includes("🔓 Password Only"), "Must show Password Only for admin 102");
+  assert.ok(html.includes("MFA Enabled"), "Must show MFA Enabled for admin 101");
+  assert.ok(html.includes("Password Only"), "Must show Password Only for admin 102");
   assert.ok(
     html.includes("Click to configure 2FA for Specific Row Admin") ||
     html.includes("Click to configure 2FA for specific.row@platform.local"),

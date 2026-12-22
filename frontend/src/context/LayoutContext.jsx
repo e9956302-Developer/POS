@@ -1,82 +1,47 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import { api } from "../api.js";
+import { createContext, useContext, useEffect } from "react";
+
+// One layout shell for every portal. The former Classic / Executive / Modern
+// choice is retired: any stored or server value resolves to the single shell
+// and is saved back as such, so no dead layout name lingers.
+export const ACTIVE_LAYOUT = "classic";
+const LAYOUT_STORAGE_KEY = "pos_platform_layout";
 
 const LayoutContext = createContext({
-  activeLayout: "classic",
+  activeLayout: ACTIVE_LAYOUT,
   setLayout: () => {},
   isModernCompact: false,
   isMidnightExecutive: false,
   isClassic: true,
   isLoadingLayout: false,
-  refreshLayout: async () => {}
+  refreshLayout: async () => ACTIVE_LAYOUT
 });
 
 export function LayoutProvider({ children }) {
-  const [activeLayout, setActiveLayout] = useState(() => {
-    // Check cached preference for instant zero-flash render, server is ground truth
-    try {
-      if (typeof window !== "undefined" && typeof localStorage !== "undefined") {
-        return localStorage.getItem("pos_platform_layout") || "classic";
-      }
-    } catch {}
-    return "classic";
-  });
-  const [isLoadingLayout, setIsLoadingLayout] = useState(true);
-
-  async function fetchLayout() {
-    try {
-      const data = await api.getPlatformLayout();
-      if (data && (data.active_layout === "classic" || data.active_layout === "modern_compact" || data.active_layout === "midnight_executive")) {
-        setActiveLayout(data.active_layout);
-        try {
-          if (typeof localStorage !== "undefined") {
-            localStorage.setItem("pos_platform_layout", data.active_layout);
-          }
-        } catch {}
-      }
-    } catch (err) {
-      console.warn("Could not fetch server platform layout, falling back to cached/default:", err.message);
-    } finally {
-      setIsLoadingLayout(false);
-    }
-  }
-
   useEffect(() => {
-    fetchLayout();
+    try {
+      if (typeof localStorage !== "undefined"
+        && localStorage.getItem(LAYOUT_STORAGE_KEY) !== ACTIVE_LAYOUT) {
+        localStorage.setItem(LAYOUT_STORAGE_KEY, ACTIVE_LAYOUT);
+      }
+    } catch {
+      // Storage may be unavailable; the shell is unaffected.
+    }
+    if (typeof document !== "undefined") {
+      document.documentElement?.setAttribute("data-layout", ACTIVE_LAYOUT);
+      document.body?.classList.remove("layout-modern-compact", "layout-midnight-executive");
+      document.body?.classList.add("layout-classic");
+    }
   }, []);
 
-  useEffect(() => {
-    // Synchronize HTML data attribute and root class
-    if (typeof document === "undefined") return;
-    const layoutValue = activeLayout || "classic";
-    document.documentElement?.setAttribute("data-layout", layoutValue);
-    if (document.body) {
-      document.body.classList.remove("layout-classic", "layout-modern-compact", "layout-midnight-executive");
-      if (layoutValue === "modern_compact") {
-        document.body.classList.add("layout-modern-compact");
-      } else if (layoutValue === "midnight_executive") {
-        document.body.classList.add("layout-midnight-executive");
-      } else {
-        document.body.classList.add("layout-classic");
-      }
-    }
-  }, [activeLayout]);
-
   const value = {
-    activeLayout,
-    setLayout: (layout) => {
-      setActiveLayout(layout);
-      try {
-        if (typeof localStorage !== "undefined") {
-          localStorage.setItem("pos_platform_layout", layout);
-        }
-      } catch {}
-    },
-    isModernCompact: activeLayout === "modern_compact",
-    isMidnightExecutive: activeLayout === "midnight_executive",
-    isClassic: activeLayout === "classic",
-    isLoadingLayout,
-    refreshLayout: fetchLayout
+    activeLayout: ACTIVE_LAYOUT,
+    // Accepted for existing callers; every value resolves to the one shell.
+    setLayout: () => {},
+    isModernCompact: false,
+    isMidnightExecutive: false,
+    isClassic: true,
+    isLoadingLayout: false,
+    refreshLayout: async () => ACTIVE_LAYOUT
   };
 
   return <LayoutContext.Provider value={value}>{children}</LayoutContext.Provider>;

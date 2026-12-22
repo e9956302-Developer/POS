@@ -15,17 +15,18 @@ import { openWhatsAppReminder } from "../utils/whatsapp.js";
 import { SalaryVoucherModal } from "../components/SalaryVoucherModal.jsx";
 import { PartnerDividendsPanel } from "../components/PartnerDividendsPanel.jsx";
 import { ReportLetterhead, AccountingSummaryRibbon, ReportSignatures } from "../components/ReportTemplate.jsx";
+import { Banknote, BarChart3, Coins, CreditCard, Download, Globe, Handshake, Hourglass, Package, TrendingDown, TrendingUp, TriangleAlert, Truck } from "lucide-react";
 
 export const REPORT_TABS = [
-  { key: "pnl", subKey: "pnl", label: "Profit & Loss", icon: "📊", subtitle: "Official Income Statement & Margins" },
-  { key: "profit", subKey: "profit", label: "Profit Report", icon: "💰", subtitle: "Itemized Profit Margins & Sales Margins" },
-  { key: "sales", subKey: "sales", label: "Sales & Turnover", icon: "📈", subtitle: "Daily Turnover & Sales Trajectory" },
-  { key: "expenses", subKey: "expenses", label: "Operating Expenses", icon: "📉", subtitle: "Shop Overheads & Itemized Ledger" },
-  { key: "inventory", subKey: "inventory", label: "Inventory Valuation", icon: "📦", subtitle: "Physical Stock Asset Audit" },
-  { key: "receivables", subKey: "receivables", label: "Accounts Receivable", icon: "💳", subtitle: "Customer Debts & Aging Schedule" },
-  { key: "payables", subKey: "payables", label: "Accounts Payable", icon: "🚚", subtitle: "Supplier Procurement Liabilities" },
-  { key: "salaries", subKey: "payroll", label: "Salaries & Payroll", icon: "💵", subtitle: "Staff Payroll Disbursement Ledger" },
-  { key: "dividends", subKey: "dividends", label: "Partner Dividends", icon: "🤝", subtitle: "Branch Equity & Profit Allocation" }
+  { key: "pnl", subKey: "pnl", label: "Profit & Loss", icon: <BarChart3 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, subtitle: "Official Income Statement & Margins" },
+  { key: "profit", subKey: "profit", label: "Profit Report", icon: <Coins size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, subtitle: "Itemized Profit Margins & Sales Margins" },
+  { key: "sales", subKey: "sales", label: "Sales & Turnover", icon: <TrendingUp size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, subtitle: "Daily Turnover & Sales Trajectory" },
+  { key: "expenses", subKey: "expenses", label: "Operating Expenses", icon: <TrendingDown size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, subtitle: "Shop Overheads & Itemized Ledger" },
+  { key: "inventory", subKey: "inventory", label: "Inventory Valuation", icon: <Package size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, subtitle: "Physical Stock Asset Audit" },
+  { key: "receivables", subKey: "receivables", label: "Accounts Receivable", icon: <CreditCard size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, subtitle: "Customer Debts & Aging Schedule" },
+  { key: "payables", subKey: "payables", label: "Accounts Payable", icon: <Truck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, subtitle: "Supplier Procurement Liabilities" },
+  { key: "salaries", subKey: "payroll", label: "Salaries & Payroll", icon: <Banknote size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, subtitle: "Staff Payroll Disbursement Ledger" },
+  { key: "dividends", subKey: "dividends", label: "Partner Dividends", icon: <Handshake size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, subtitle: "Branch Equity & Profit Allocation" }
 ];
 
 export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
@@ -461,13 +462,13 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
         <div className="accounting-filter-controls">
           {/* Store / Branch Selector */}
           <label className="accounting-filter-label">
-            <span>🏢 Store:</span>
+            <span>Store:</span>
             <select
               value={reportBranchId}
               onChange={(e) => setReportBranchId(e.target.value)}
               className="accounting-filter-select"
             >
-              {activeTab !== "dividends" && <option value="all">🌐 All Store Outlets</option>}
+              {activeTab !== "dividends" && <option value="all">All Store Outlets</option>}
               {context.branches?.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name} ({b.code})
@@ -501,7 +502,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
 
           {/* Custom Date Inputs */}
           {reportPeriod === "custom" && ["pnl", "profit", "expenses", "dividends", "sales"].includes(activeTab) && (
-            <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
               <input
                 type="date"
                 value={customStart}
@@ -527,7 +528,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
 
           {/* Scope & Month selector for Salaries */}
           {activeTab === "salaries" && (
-            <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
               <select
                 value={salaryTimeScope}
                 onChange={(e) => setSalaryTimeScope(e.target.value)}
@@ -556,7 +557,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             onClick={triggerPrint}
             title="Print formal accounting statement on A4 or export to PDF"
           >
-            🖨️ Print Statement (A4)
+            Print Statement (A4)
           </button>
           <button
             type="button"
@@ -564,7 +565,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             onClick={handleActiveExport}
             title="Download CSV statement"
           >
-            📥 Export CSV
+            Export CSV
           </button>
         </div>
       </div>
@@ -685,10 +686,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             action={
               <div style={{ display: "flex", gap: "8px" }} className="no-print">
                 <button className="secondary-btn btn-sm" onClick={triggerPrint} title="Print statement">
-                  🖨️ Print
+                  Print
                 </button>
                 <button className="secondary-btn btn-sm" onClick={handleExportPnLCSV}>
-                  📥 Export CSV
+                  Export CSV
                 </button>
               </div>
             }
@@ -698,13 +699,13 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 <thead>
                   <tr>
                     <th style={{ width: "65%" }}>Financial Line Item</th>
-                    <th style={{ textAlign: "right", width: "20%" }}>Amount (PKR)</th>
-                    <th style={{ textAlign: "right", width: "15%" }}>% of Net Turnover</th>
+                    <th style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", width: "20%" }}>Amount (PKR)</th>
+                    <th style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", width: "15%" }}>% of Net Turnover</th>
                   </tr>
                 </thead>
                 <tbody>
                   {/* REVENUE SECTION */}
-                  <tr style={{ background: "rgba(59, 130, 246, 0.04)", fontWeight: "700" }}>
+                  <tr style={{ background: "var(--info-bg)", fontWeight: 600 }}>
                     <td colSpan={3}>1. OPERATING REVENUE & TURNOVER</td>
                   </tr>
                   <tr>
@@ -751,7 +752,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     <td className="num-cell muted">—</td>
                   </tr>
                   <tr className="accounting-subtotal-row">
-                    <td>TOTAL NET OPERATING TURNOVER</td>
+                    <td>Total net operating turnover</td>
                     <td className="num-cell" style={{ fontSize: "1rem" }}>
                       Rs. {Math.round(pnlData?.financials?.adjustedRevenue || 0).toLocaleString()}
                     </td>
@@ -759,7 +760,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   </tr>
 
                   {/* COGS SECTION */}
-                  <tr style={{ background: "rgba(245, 158, 11, 0.04)", fontWeight: "700" }}>
+                  <tr style={{ background: "var(--warning-bg)", fontWeight: 600 }}>
                     <td colSpan={3}>2. COST OF GOODS SOLD (COGS)</td>
                   </tr>
                   <tr>
@@ -776,28 +777,28 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     </td>
                   </tr>
                   <tr className="accounting-subtotal-row">
-                    <td>GROSS TRADING PROFIT</td>
+                    <td>Gross trading profit</td>
                     <td className={`num-cell ${(pnlData?.financials?.grossProfit || 0) >= 0 ? "positive-amount" : "negative-amount"}`}>
                       Rs. {Math.round(pnlData?.financials?.grossProfit || 0).toLocaleString()}
                     </td>
-                    <td className="num-cell" style={{ fontWeight: "700" }}>
+                    <td className="num-cell" style={{ fontWeight: 600 }}>
                       {pnlData?.financials?.grossMarginPct || "0.00"}%
                     </td>
                   </tr>
 
                   {/* OPERATING EXPENSES SECTION */}
-                  <tr style={{ background: "rgba(239, 68, 68, 0.04)", fontWeight: "700" }}>
+                  <tr style={{ background: "var(--danger-bg)", fontWeight: 600 }}>
                     <td colSpan={3}>3. OPERATING EXPENSES & OVERHEADS</td>
                   </tr>
                   {(pnlData?.financials?.expenseBreakdown || []).map((exp, idx) => (
                     <tr key={idx}>
                       <td className="accounting-indent-1" style={{ textTransform: "capitalize" }}>
-                        {exp.category === "salaries" ? "👔 Staff Salaries & Payroll" :
-                         exp.category === "rent" ? "🏢 Shop Rent" :
-                         exp.category === "utilities" ? "⚡ Utilities & Bills" :
-                         exp.category === "marketing" ? "📢 Advertising & Marketing" :
-                         exp.category === "maintenance" ? "🔧 Maintenance & Repairs" :
-                         `📦 ${exp.category}`}
+                        {exp.category === "salaries" ? "Staff Salaries & Payroll" :
+                         exp.category === "rent" ? "Shop Rent" :
+                         exp.category === "utilities" ? "Utilities & Bills" :
+                         exp.category === "marketing" ? "Advertising & Marketing" :
+                         exp.category === "maintenance" ? "Maintenance & Repairs" :
+                         `${exp.category}`}
                       </td>
                       <td className="num-cell negative-amount">
                         (Rs. {Math.round(Number(exp.amount || 0)).toLocaleString()})
@@ -810,7 +811,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     </tr>
                   ))}
                   <tr className="accounting-subtotal-row">
-                    <td>TOTAL OPERATING EXPENSES</td>
+                    <td>Total operating expenses</td>
                     <td className="num-cell negative-amount">
                       (Rs. {Math.round(pnlData?.financials?.totalExpenses || 0).toLocaleString()})
                     </td>
@@ -890,37 +891,37 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             action={
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }} className="no-print">
                 {/* View Mode Switcher */}
-                <div style={{ display: "inline-flex", background: "var(--bg-card-subtle, rgba(0,0,0,0.06))", padding: "3px", borderRadius: "8px", gap: "3px" }}>
+                <div style={{ display: "inline-flex", background: "var(--surface-subtle)", padding: "3px", borderRadius: "8px", gap: "3px" }}>
                   <button
                     type="button"
                     className={`btn-sm ${profitViewMode === "invoices" ? "primary-btn" : "ghost-btn"}`}
                     onClick={() => setProfitViewMode("invoices")}
-                    style={{ fontSize: "0.8rem", padding: "4px 10px", cursor: "pointer" }}
+                    style={{ fontSize: "0.8rem", padding: "4px 8px", cursor: "pointer" }}
                   >
-                    🧾 Sales Invoices
+                    Sales Invoices
                   </button>
                   <button
                     type="button"
                     className={`btn-sm ${profitViewMode === "products" ? "primary-btn" : "ghost-btn"}`}
                     onClick={() => setProfitViewMode("products")}
-                    style={{ fontSize: "0.8rem", padding: "4px 10px", cursor: "pointer" }}
+                    style={{ fontSize: "0.8rem", padding: "4px 8px", cursor: "pointer" }}
                   >
-                    📱 Handsets & Products
+                    Handsets & Products
                   </button>
                   <button
                     type="button"
                     className={`btn-sm ${profitViewMode === "daily" ? "primary-btn" : "ghost-btn"}`}
                     onClick={() => setProfitViewMode("daily")}
-                    style={{ fontSize: "0.8rem", padding: "4px 10px", cursor: "pointer" }}
+                    style={{ fontSize: "0.8rem", padding: "4px 8px", cursor: "pointer" }}
                   >
-                    📅 Daily Profit Ledger
+                    Daily Profit Ledger
                   </button>
                 </div>
                 <button className="secondary-btn btn-sm" onClick={triggerPrint} title="Print profit statement">
-                  🖨️ Print
+                  Print
                 </button>
                 <button className="secondary-btn btn-sm" onClick={handleExportProfitCSV} title="Export current view to CSV">
-                  📥 Export CSV
+                  Export CSV
                 </button>
               </div>
             }
@@ -931,10 +932,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 type="text"
                 placeholder={
                   profitViewMode === "invoices"
-                    ? "🔍 Search invoice #, customer name, phone, branch, or payment method..."
+                    ? "Search invoice #, customer name, phone, branch, or payment method..."
                     : profitViewMode === "products"
-                    ? "🔍 Search handset model, brand, variant, or accessory product..."
-                    : "🔍 Search date..."
+                    ? "Search handset model, brand, variant, or accessory product..."
+                    : "Search date..."
                 }
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -953,9 +954,9 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                       <th style={{ width: "15%" }}>Branch</th>
                       <th style={{ width: "18%" }}>Customer Account</th>
                       <th style={{ width: "7%", textAlign: "center" }}>Items</th>
-                      <th style={{ width: "11%", textAlign: "right" }}>Sale (PKR)</th>
-                      <th style={{ width: "11%", textAlign: "right" }}>Cost (COGS)</th>
-                      <th style={{ width: "12%", textAlign: "right" }}>Gross Profit</th>
+                      <th style={{ width: "11%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Sale (PKR)</th>
+                      <th style={{ width: "11%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Cost (COGS)</th>
+                      <th style={{ width: "12%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Gross Profit</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -983,7 +984,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                           return (
                             <tr key={inv.id}>
                               <td style={{ whiteSpace: "nowrap" }}>{inv.sale_date}</td>
-                              <td style={{ fontFamily: "var(--font-mono, monospace)", fontWeight: "700" }}>{inv.invoice_number}</td>
+                              <td style={{ fontFamily: "var(--font-mono, monospace)", fontWeight: 600 }}>{inv.invoice_number}</td>
                               <td>{inv.branch_name} <span className="small muted">({inv.branch_code})</span></td>
                               <td>
                                 <strong>{inv.customer_name}</strong>
@@ -996,7 +997,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                               <td className="num-cell muted">
                                 Rs. {Math.round(Number(inv.total_cogs || 0)).toLocaleString()}
                               </td>
-                              <td className={`num-cell ${isProf ? "positive-amount" : "negative-amount"}`} style={{ fontWeight: "700" }}>
+                              <td className={`num-cell ${isProf ? "positive-amount" : "negative-amount"}`} style={{ fontWeight: 600 }}>
                                 {isProf ? "+" : ""}Rs. {Math.round(Number(inv.gross_profit || 0)).toLocaleString()}
                                 <div style={{ fontSize: "0.75rem", opacity: 0.85 }}>({inv.margin_pct}%)</div>
                               </td>
@@ -1008,14 +1009,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   {profitData?.invoices && profitData.invoices.length > 0 && (
                     <tfoot>
                       <tr className="accounting-subtotal-row">
-                        <td colSpan={5} style={{ fontWeight: "700" }}>TOTAL BILLED TRANSACTIONS ({profitData.invoices.length})</td>
-                        <td className="num-cell" style={{ fontWeight: "700" }}>
+                        <td colSpan={5} style={{ fontWeight: 600 }}>TOTAL BILLED TRANSACTIONS ({profitData.invoices.length})</td>
+                        <td className="num-cell" style={{ fontWeight: 600 }}>
                           Rs. {Math.round(profitData.invoices.reduce((s, i) => s + Number(i.sale_amount || 0), 0)).toLocaleString()}
                         </td>
-                        <td className="num-cell" style={{ fontWeight: "700" }}>
+                        <td className="num-cell" style={{ fontWeight: 600 }}>
                           Rs. {Math.round(profitData.invoices.reduce((s, i) => s + Number(i.total_cogs || 0), 0)).toLocaleString()}
                         </td>
-                        <td className="num-cell" style={{ fontWeight: "800", color: (profitData.financials?.grossProfit || 0) >= 0 ? "#10b981" : "#ef4444" }}>
+                        <td className="num-cell" style={{ fontWeight: 600, color: (profitData.financials?.grossProfit || 0) >= 0 ? "var(--positive)" : "var(--danger)" }}>
                           Rs. {Math.round(profitData.invoices.reduce((s, i) => s + Number(i.gross_profit || 0), 0)).toLocaleString()}
                           <div style={{ fontSize: "0.78rem" }}>({profitData.financials?.grossMarginPct}%)</div>
                         </td>
@@ -1035,9 +1036,9 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                       <th style={{ width: "35%" }}>Handset Model / Product Item</th>
                       <th style={{ width: "15%" }}>Category</th>
                       <th style={{ width: "10%", textAlign: "center" }}>Units Sold</th>
-                      <th style={{ width: "14%", textAlign: "right" }}>Total Revenue</th>
-                      <th style={{ width: "13%", textAlign: "right" }}>Total COGS</th>
-                      <th style={{ width: "13%", textAlign: "right" }}>Gross Profit (Margin %)</th>
+                      <th style={{ width: "14%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Total Revenue</th>
+                      <th style={{ width: "13%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Total COGS</th>
+                      <th style={{ width: "13%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Gross Profit (Margin %)</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1061,7 +1062,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                           const isProf = Number(item.gross_profit || 0) >= 0;
                           return (
                             <tr key={idx}>
-                              <td style={{ fontWeight: "700" }}>{item.item_name}</td>
+                              <td style={{ fontWeight: 600 }}>{item.item_name}</td>
                               <td>
                                 <span className={`status-pill ${item.category.includes("Handset") ? "status-info" : "status-neutral"}`} style={{ fontSize: "0.75rem", padding: "2px 8px" }}>
                                   {item.category}
@@ -1074,7 +1075,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                               <td className="num-cell muted">
                                 Rs. {Math.round(Number(item.total_cost || 0)).toLocaleString()}
                               </td>
-                              <td className={`num-cell ${isProf ? "positive-amount" : "negative-amount"}`} style={{ fontWeight: "700" }}>
+                              <td className={`num-cell ${isProf ? "positive-amount" : "negative-amount"}`} style={{ fontWeight: 600 }}>
                                 {isProf ? "+" : ""}Rs. {Math.round(Number(item.gross_profit || 0)).toLocaleString()}
                                 <div style={{ fontSize: "0.75rem", opacity: 0.85 }}>({item.margin_pct}%)</div>
                               </td>
@@ -1086,17 +1087,17 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   {profitData?.productProfitability && profitData.productProfitability.length > 0 && (
                     <tfoot>
                       <tr className="accounting-subtotal-row">
-                        <td colSpan={2} style={{ fontWeight: "700" }}>TOTAL PRODUCT SALES</td>
-                        <td style={{ textAlign: "center", fontWeight: "700" }}>
+                        <td colSpan={2} style={{ fontWeight: 600 }}>Total product sales</td>
+                        <td style={{ textAlign: "center", fontWeight: 600 }}>
                           {profitData.productProfitability.reduce((s, i) => s + Number(i.units_sold || 0), 0)}
                         </td>
-                        <td className="num-cell" style={{ fontWeight: "700" }}>
+                        <td className="num-cell" style={{ fontWeight: 600 }}>
                           Rs. {Math.round(profitData.productProfitability.reduce((s, i) => s + Number(i.total_revenue || 0), 0)).toLocaleString()}
                         </td>
-                        <td className="num-cell" style={{ fontWeight: "700" }}>
+                        <td className="num-cell" style={{ fontWeight: 600 }}>
                           Rs. {Math.round(profitData.productProfitability.reduce((s, i) => s + Number(i.total_cost || 0), 0)).toLocaleString()}
                         </td>
-                        <td className="num-cell" style={{ fontWeight: "800", color: (profitData.financials?.grossProfit || 0) >= 0 ? "#10b981" : "#ef4444" }}>
+                        <td className="num-cell" style={{ fontWeight: 600, color: (profitData.financials?.grossProfit || 0) >= 0 ? "var(--positive)" : "var(--danger)" }}>
                           Rs. {Math.round(profitData.productProfitability.reduce((s, i) => s + Number(i.gross_profit || 0), 0)).toLocaleString()}
                           <div style={{ fontSize: "0.78rem" }}>({profitData.financials?.grossMarginPct}%)</div>
                         </td>
@@ -1111,14 +1112,14 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             {profitViewMode === "daily" && (
               <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                 {profitData?.dailyTrend && profitData.dailyTrend.length > 1 && (
-                  <div className="no-print" style={{ padding: "10px 0" }}>
+                  <div className="no-print" style={{ padding: "8px 0" }}>
                     <BarChart
                       data={profitData.dailyTrend.map((d) => ({
                         label: d.date.slice(5),
                         value: Math.max(0, Math.round(d.gross_profit))
                       }))}
                       height={200}
-                      color="#10b981"
+                      color="var(--positive)"
                       title="Daily Gross Profit Progression (PKR)"
                     />
                   </div>
@@ -1130,11 +1131,11 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                       <tr>
                         <th style={{ width: "14%" }}>Trading Date</th>
                         <th style={{ width: "10%", textAlign: "center" }}>Orders</th>
-                        <th style={{ width: "15%", textAlign: "right" }}>Turnover (PKR)</th>
-                        <th style={{ width: "14%", textAlign: "right" }}>COGS (Cost)</th>
-                        <th style={{ width: "15%", textAlign: "right" }}>Gross Profit</th>
-                        <th style={{ width: "14%", textAlign: "right" }}>Expenses</th>
-                        <th style={{ width: "18%", textAlign: "right" }}>Net Operating Profit</th>
+                        <th style={{ width: "15%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Turnover (PKR)</th>
+                        <th style={{ width: "14%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>COGS (Cost)</th>
+                        <th style={{ width: "15%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Gross Profit</th>
+                        <th style={{ width: "14%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Expenses</th>
+                        <th style={{ width: "18%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Net Operating Profit</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1155,11 +1156,11 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                                 <td style={{ textAlign: "center" }}>{d.order_count}</td>
                                 <td className="num-cell">Rs. {Math.round(Number(d.sales || 0)).toLocaleString()}</td>
                                 <td className="num-cell muted">Rs. {Math.round(Number(d.cogs || 0)).toLocaleString()}</td>
-                                <td className="num-cell" style={{ fontWeight: "600", color: Number(d.gross_profit || 0) >= 0 ? "#10b981" : "#ef4444" }}>
+                                <td className="num-cell" style={{ fontWeight: "600", color: Number(d.gross_profit || 0) >= 0 ? "var(--positive)" : "var(--danger)" }}>
                                   Rs. {Math.round(Number(d.gross_profit || 0)).toLocaleString()}
                                 </td>
                                 <td className="num-cell negative-amount">Rs. {Math.round(Number(d.expenses || 0)).toLocaleString()}</td>
-                                <td className={`num-cell ${isNetProf ? "positive-amount" : "negative-amount"}`} style={{ fontWeight: "700" }}>
+                                <td className={`num-cell ${isNetProf ? "positive-amount" : "negative-amount"}`} style={{ fontWeight: 600 }}>
                                   {isNetProf ? "+" : ""}Rs. {Math.round(Number(d.net_profit || 0)).toLocaleString()}
                                   <div style={{ fontSize: "0.75rem", opacity: 0.85 }}>({d.net_margin_pct}%)</div>
                                 </td>
@@ -1171,23 +1172,23 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     {profitData?.dailyTrend && profitData.dailyTrend.length > 0 && (
                       <tfoot>
                         <tr className="accounting-grand-total-row">
-                          <td style={{ fontWeight: "800" }}>PERIOD TOTALS</td>
-                          <td style={{ textAlign: "center", fontWeight: "800" }}>
+                          <td style={{ fontWeight: 600 }}>Period totals</td>
+                          <td style={{ textAlign: "center", fontWeight: 600 }}>
                             {profitData.dailyTrend.reduce((s, d) => s + Number(d.order_count || 0), 0)}
                           </td>
-                          <td className="num-cell" style={{ fontWeight: "800" }}>
+                          <td className="num-cell" style={{ fontWeight: 600 }}>
                             Rs. {Math.round(profitData.dailyTrend.reduce((s, d) => s + Number(d.sales || 0), 0)).toLocaleString()}
                           </td>
-                          <td className="num-cell" style={{ fontWeight: "800" }}>
+                          <td className="num-cell" style={{ fontWeight: 600 }}>
                             Rs. {Math.round(profitData.dailyTrend.reduce((s, d) => s + Number(d.cogs || 0), 0)).toLocaleString()}
                           </td>
-                          <td className="num-cell" style={{ fontWeight: "800", color: (profitData.financials?.grossProfit || 0) >= 0 ? "#10b981" : "#ef4444" }}>
+                          <td className="num-cell" style={{ fontWeight: 600, color: (profitData.financials?.grossProfit || 0) >= 0 ? "var(--positive)" : "var(--danger)" }}>
                             Rs. {Math.round(profitData.dailyTrend.reduce((s, d) => s + Number(d.gross_profit || 0), 0)).toLocaleString()}
                           </td>
-                          <td className="num-cell negative-amount" style={{ fontWeight: "800" }}>
+                          <td className="num-cell negative-amount" style={{ fontWeight: 600 }}>
                             Rs. {Math.round(profitData.dailyTrend.reduce((s, d) => s + Number(d.expenses || 0), 0)).toLocaleString()}
                           </td>
-                          <td className="num-cell" style={{ fontWeight: "800", color: (profitData.financials?.netProfit || 0) >= 0 ? "#10b981" : "#ef4444" }}>
+                          <td className="num-cell" style={{ fontWeight: 600, color: (profitData.financials?.netProfit || 0) >= 0 ? "var(--positive)" : "var(--danger)" }}>
                             Rs. {Math.round(profitData.dailyTrend.reduce((s, d) => s + Number(d.net_profit || 0), 0)).toLocaleString()}
                             <div style={{ fontSize: "0.78rem" }}>({profitData.financials?.netMarginPct}%)</div>
                           </td>
@@ -1247,13 +1248,13 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             action={
               <div style={{ display: "flex", gap: "8px" }} className="no-print">
                 <button className="secondary-btn btn-sm" onClick={triggerPrint} title="Print expenses">
-                  🖨️ Print
+                  Print
                 </button>
                 <button
                   className="secondary-btn btn-sm"
                   onClick={() => exportToCSV("Expenses_Ledger_Report", filteredExpenses, [], exportMeta)}
                 >
-                  📥 Export CSV
+                  Export CSV
                 </button>
               </div>
             }
@@ -1263,7 +1264,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
               <label style={{ flex: 1, minWidth: "200px" }}>
                 <input
                   type="text"
-                  placeholder="🔍 Search expense title, notes, or branch..."
+                  placeholder="Search expense title, notes, or branch..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="accounting-filter-input"
@@ -1291,7 +1292,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     <th style={{ width: "15%" }}>Expense Date</th>
                     <th style={{ width: "20%" }}>Category</th>
                     <th style={{ width: "45%" }}>Title / Description / Notes</th>
-                    <th style={{ width: "20%", textAlign: "right" }}>Amount (PKR)</th>
+                    <th style={{ width: "20%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Amount (PKR)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1326,7 +1327,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                           <strong>{exp.title || exp.category}</strong>
                           {exp.notes && <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "2px" }}>{exp.notes}</div>}
                         </td>
-                        <td className="num-cell negative-amount" style={{ fontWeight: "700" }}>
+                        <td className="num-cell negative-amount" style={{ fontWeight: 600 }}>
                           Rs. {Math.round(Number(exp.amount || 0)).toLocaleString()}
                         </td>
                       </tr>
@@ -1335,10 +1336,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </tbody>
                 <tfoot>
                   <tr className="accounting-grand-total-row">
-                    <td colSpan={3} style={{ fontWeight: "800" }}>
+                    <td colSpan={3} style={{ fontWeight: 600 }}>
                       GRAND TOTAL OPERATING EXPENSES ({filteredExpenses.length} Records)
                     </td>
-                    <td className="num-cell negative-amount" style={{ fontSize: "1.05rem", fontWeight: "900" }}>
+                    <td className="num-cell negative-amount" style={{ fontSize: "1.05rem", fontWeight: 600 }}>
                       Rs. {Math.round(totalFilteredExpenseAmount).toLocaleString()}
                     </td>
                   </tr>
@@ -1422,11 +1423,11 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     className="ghost-btn btn-sm"
                     onClick={() => setShowBrandChart(false)}
                   >
-                    ✕ Close Chart
+                    Close Chart
                   </button>
                 }
               >
-                <div style={{ display: "flex", justifyContent: "center", padding: "10px" }}>
+                <div style={{ display: "flex", justifyContent: "center", padding: "8px" }}>
                   <DonutChart data={invSummary.brandChartData} size={190} />
                 </div>
               </SectionCard>
@@ -1444,16 +1445,16 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   onClick={() => setShowBrandChart(!showBrandChart)}
                   title="Toggle brand distribution chart"
                 >
-                  {showBrandChart ? "Hide Chart" : "📊 Brand Chart"}
+                  {showBrandChart ? "Hide Chart" : "Brand Chart"}
                 </button>
                 <button className="ghost-btn btn-sm" onClick={triggerPrint} title="Print inventory valuation">
-                  🖨️ Print
+                  Print
                 </button>
                 <button
                   className="ghost-btn btn-sm"
                   onClick={() => exportToCSV("Inventory_Valuation_Report", inventoryReport, [], exportMeta)}
                 >
-                  📥 Export CSV
+                  Export CSV
                 </button>
               </div>
             }
@@ -1461,7 +1462,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             <div style={{ marginBottom: "12px" }} className="no-print">
               <input
                 type="text"
-                placeholder="🔍 Filter by brand, model, or branch..."
+                placeholder="Filter by brand, model, or branch..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid var(--border)" }}
@@ -1475,8 +1476,8 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     <th style={{ width: "20%" }}>Branch Outlet</th>
                     <th style={{ width: "20%" }}>Brand / Category</th>
                     <th style={{ width: "35%" }}>Model / Product</th>
-                    <th style={{ width: "10%", textAlign: "right" }}>In-Stock Qty</th>
-                    <th style={{ width: "15%", textAlign: "right" }}>Cost Valuation (PKR)</th>
+                    <th style={{ width: "10%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>In-Stock Qty</th>
+                    <th style={{ width: "15%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Cost Valuation (PKR)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1494,10 +1495,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     .map((row, idx) => (
                       <tr key={idx}>
                         <td>{row.branch_name || "Main Branch"}</td>
-                        <td style={{ fontWeight: "700" }}>{row.company}</td>
+                        <td style={{ fontWeight: 600 }}>{row.company}</td>
                         <td>{row.model_name}</td>
                         <td className="num-cell" style={{ fontWeight: "600" }}>{row.quantity}</td>
-                        <td className="num-cell" style={{ fontWeight: "700" }}>
+                        <td className="num-cell" style={{ fontWeight: 600 }}>
                           Rs. {Math.round(Number(row.stock_value || 0)).toLocaleString()}
                         </td>
                       </tr>
@@ -1505,13 +1506,13 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </tbody>
                 <tfoot>
                   <tr className="accounting-grand-total-row">
-                    <td colSpan={3} style={{ fontWeight: "800" }}>
+                    <td colSpan={3} style={{ fontWeight: 600 }}>
                       GRAND TOTAL INVENTORY ASSET VALUATION
                     </td>
-                    <td className="num-cell" style={{ fontWeight: "900" }}>
+                    <td className="num-cell" style={{ fontWeight: 600 }}>
                       {invSummary.totalUnits.toLocaleString()} Pcs
                     </td>
-                    <td className="num-cell" style={{ fontWeight: "900", fontSize: "1.05rem" }}>
+                    <td className="num-cell" style={{ fontWeight: 600, fontSize: "1.05rem" }}>
                       Rs. {Math.round(invSummary.totalCostVal).toLocaleString()}
                     </td>
                   </tr>
@@ -1567,13 +1568,13 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   onClick={triggerPrint}
                   title="Print customer receivables"
                 >
-                  🖨️ Print
+                  Print
                 </button>
                 <button
                   className="ghost-btn btn-sm"
                   onClick={() => exportToCSV("Customer_Receivables_Report", receivablesReport, [], exportMeta)}
                 >
-                  📥 Export CSV
+                  Export CSV
                 </button>
               </div>
             }
@@ -1581,7 +1582,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             <div style={{ marginBottom: "12px" }} className="no-print">
               <input
                 type="text"
-                placeholder="🔍 Search debtor name, phone, or invoice #..."
+                placeholder="Search debtor name, phone, or invoice #..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid var(--border)" }}
@@ -1595,7 +1596,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     <th style={{ width: "24%" }}>Customer Debtor</th>
                     <th style={{ width: "16%" }}>Phone Number</th>
                     <th style={{ width: "14%" }}>Invoice Reference</th>
-                    <th style={{ width: "18%", textAlign: "right" }}>Balance Due (PKR)</th>
+                    <th style={{ width: "18%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Balance Due (PKR)</th>
                     <th style={{ width: "14%" }}>Due Date</th>
                     <th style={{ width: "14%" }}>Aging Status</th>
                     <th className="no-print" style={{ textAlign: "center" }}>Action</th>
@@ -1627,16 +1628,16 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
 
                         return (
                           <tr key={idx}>
-                            <td style={{ fontWeight: "700" }} className="cell-truncate" title={name}>{name}</td>
+                            <td style={{ fontWeight: 600 }} className="cell-truncate" title={name}>{name}</td>
                             <td style={{ fontFamily: "var(--font-mono, monospace)", fontSize: "0.85rem" }}>{phone || "—"}</td>
                             <td style={{ fontFamily: "var(--font-mono, monospace)", fontWeight: "600" }}>{row.invoice_number || `#${row.id}`}</td>
-                            <td className="num-cell negative-amount" style={{ fontWeight: "700" }}>
+                            <td className="num-cell negative-amount" style={{ fontWeight: 600 }}>
                               Rs. {bal.toLocaleString()}
                             </td>
                             <td>{row.due_date || "—"}</td>
                             <td>
                               {isOverdue ? (
-                                <span className="status-pill status-danger">⚠️ Overdue</span>
+                                <span className="status-pill status-danger"><TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Overdue</span>
                               ) : (
                                 <span className="status-pill status-warning">Pending</span>
                               )}
@@ -1648,8 +1649,8 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                                   style={{
                                     padding: "3px 8px",
                                     fontSize: "0.75rem",
-                                    color: "#10b981",
-                                    borderColor: "#10b981"
+                                    color: "var(--positive)",
+                                    borderColor: "var(--positive)"
                                   }}
                                   onClick={() =>
                                     openWhatsAppReminder({
@@ -1662,7 +1663,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                                     })
                                   }
                                 >
-                                  💬 WhatsApp
+                                  WhatsApp
                                 </button>
                               ) : (
                                 <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>—</span>
@@ -1675,10 +1676,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </tbody>
                 <tfoot>
                   <tr className="accounting-grand-total-row">
-                    <td colSpan={3} style={{ fontWeight: "800" }}>
+                    <td colSpan={3} style={{ fontWeight: 600 }}>
                       GRAND TOTAL ACCOUNTS RECEIVABLE ({receivablesReport.length} Debtors)
                     </td>
-                    <td className="num-cell negative-amount" style={{ fontWeight: "900", fontSize: "1.05rem" }}>
+                    <td className="num-cell negative-amount" style={{ fontWeight: 600, fontSize: "1.05rem" }}>
                       Rs. {Math.round(recSummary.totalBalance).toLocaleString()}
                     </td>
                     <td colSpan={2} style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>
@@ -1736,13 +1737,13 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   onClick={triggerPrint}
                   title="Print supplier payables"
                 >
-                  🖨️ Print
+                  Print
                 </button>
                 <button
                   className="ghost-btn btn-sm"
                   onClick={() => exportToCSV("Supplier_Payables_Report", payablesReport, [], exportMeta)}
                 >
-                  📥 Export CSV
+                  Export CSV
                 </button>
               </div>
             }
@@ -1750,7 +1751,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             <div style={{ marginBottom: "12px" }} className="no-print">
               <input
                 type="text"
-                placeholder="🔍 Search vendor name, contact, or PO/bill #..."
+                placeholder="Search vendor name, contact, or PO/bill #..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid var(--border)" }}
@@ -1764,7 +1765,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     <th style={{ width: "28%" }}>Supplier / Vendor Entity</th>
                     <th style={{ width: "18%" }}>Contact Phone</th>
                     <th style={{ width: "22%" }}>Purchase Order / Bill Reference</th>
-                    <th style={{ width: "18%", textAlign: "right" }}>Balance Due (PKR)</th>
+                    <th style={{ width: "18%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Balance Due (PKR)</th>
                     <th style={{ width: "14%" }}>Maturity Date</th>
                   </tr>
                 </thead>
@@ -1789,12 +1790,12 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                       })
                       .map((row, idx) => (
                         <tr key={idx}>
-                          <td style={{ fontWeight: "700" }} className="cell-truncate" title={row.vendor_name || row.party_name || "Supplier"}>
+                          <td style={{ fontWeight: 600 }} className="cell-truncate" title={row.vendor_name || row.party_name || "Supplier"}>
                             {row.vendor_name || row.party_name || "Supplier"}
                           </td>
                           <td style={{ fontFamily: "var(--font-mono, monospace)", fontSize: "0.85rem" }}>{row.phone || "—"}</td>
                           <td style={{ fontFamily: "var(--font-mono, monospace)", fontWeight: "600" }}>{row.invoice_number || `#${row.id}`}</td>
-                          <td className="num-cell negative-amount" style={{ fontWeight: "700" }}>
+                          <td className="num-cell negative-amount" style={{ fontWeight: 600 }}>
                             Rs. {reportBalanceAmount(row).toLocaleString()}
                           </td>
                           <td>{row.due_date || "—"}</td>
@@ -1804,10 +1805,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </tbody>
                 <tfoot>
                   <tr className="accounting-grand-total-row">
-                    <td colSpan={3} style={{ fontWeight: "800" }}>
+                    <td colSpan={3} style={{ fontWeight: 600 }}>
                       GRAND TOTAL SUPPLIER TRADE PAYABLES ({payablesReport.length} Vendors)
                     </td>
-                    <td className="num-cell negative-amount" style={{ fontWeight: "900", fontSize: "1.05rem" }}>
+                    <td className="num-cell negative-amount" style={{ fontWeight: 600, fontSize: "1.05rem" }}>
                       Rs. {Math.round(paySummary.totalPayable).toLocaleString()}
                     </td>
                     <td></td>
@@ -1869,12 +1870,12 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     className="ghost-btn btn-sm"
                     onClick={() => setShowSalesChart(false)}
                   >
-                    ✕ Close Chart
+                    Close Chart
                   </button>
                 }
               >
-                <div style={{ padding: "10px 0" }}>
-                  <BarChart data={salesChartData} height={220} color="#3b82f6" title="Daily Turnover Trend (Rs.)" />
+                <div style={{ padding: "8px 0" }}>
+                  <BarChart data={salesChartData} height={220} color="var(--info)" title="Daily Turnover Trend (Rs.)" />
                 </div>
               </SectionCard>
             </div>
@@ -1891,21 +1892,21 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   onClick={() => setShowSalesChart(!showSalesChart)}
                   title="Toggle turnover bar chart"
                 >
-                  {showSalesChart ? "Hide Chart" : "📊 Turnover Chart"}
+                  {showSalesChart ? "Hide Chart" : "Turnover Chart"}
                 </button>
                 <button
                   className="ghost-btn btn-sm"
                   onClick={triggerPrint}
                   title="Print revenue report"
                 >
-                  🖨️ Print
+                  Print
                 </button>
                 <button
                   className="ghost-btn btn-sm"
                   onClick={() => exportToCSV("Sales_Turnover_Report", salesReport, [], exportMeta)}
                   title="Export sales ledger to CSV"
                 >
-                  📥 Export CSV
+                  Export CSV
                 </button>
               </div>
             }
@@ -1913,7 +1914,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             <div style={{ marginBottom: "12px" }} className="no-print">
               <input
                 type="text"
-                placeholder="🔍 Search invoice #, customer name, phone, or payment method..."
+                placeholder="Search invoice #, customer name, phone, or payment method..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid var(--border)" }}
@@ -1929,7 +1930,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     <th style={{ width: "25%" }}>Customer Account</th>
                     <th style={{ width: "15%" }}>Payment Channel</th>
                     <th style={{ width: "12%", textAlign: "center" }}>Status</th>
-                    <th style={{ width: "18%", textAlign: "right" }}>Billed Amount (PKR)</th>
+                    <th style={{ width: "18%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Billed Amount (PKR)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1956,7 +1957,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                         return (
                           <tr key={sale.id || idx}>
                             <td>{sale.sale_date ? new Date(sale.sale_date).toLocaleString() : "—"}</td>
-                            <td style={{ fontFamily: "var(--font-mono, monospace)", fontWeight: "700" }}>{sale.invoice_number || `#${sale.id}`}</td>
+                            <td style={{ fontFamily: "var(--font-mono, monospace)", fontWeight: 600 }}>{sale.invoice_number || `#${sale.id}`}</td>
                             <td>
                               <strong>{sale.customer_name || "Walk-in Customer"}</strong>
                               {sale.customer_phone && <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{sale.customer_phone}</div>}
@@ -1969,7 +1970,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                             <td style={{ textAlign: "center" }}>
                               <span className="status-pill status-positive">Settled</span>
                             </td>
-                            <td className="num-cell" style={{ fontWeight: "700" }}>
+                            <td className="num-cell" style={{ fontWeight: 600 }}>
                               Rs. {Math.round(amount).toLocaleString()}
                             </td>
                           </tr>
@@ -1979,10 +1980,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </tbody>
                 <tfoot>
                   <tr className="accounting-grand-total-row">
-                    <td colSpan={5} style={{ fontWeight: "800" }}>
+                    <td colSpan={5} style={{ fontWeight: 600 }}>
                       GRAND TOTAL SALES REVENUE ({salesReport.length} Orders)
                     </td>
-                    <td className="num-cell" style={{ fontWeight: "900", fontSize: "1.05rem" }}>
+                    <td className="num-cell" style={{ fontWeight: 600, fontSize: "1.05rem" }}>
                       Rs. {Math.round(salesReport.reduce((s, r) => s + Number(r.final_total || r.total_amount || 0), 0)).toLocaleString()}
                     </td>
                   </tr>
@@ -2046,7 +2047,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   onClick={loadActiveReport}
                   title="Refresh records"
                 >
-                  🔄 Refresh
+                  Refresh
                 </button>
 
                 <button
@@ -2055,7 +2056,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   onClick={triggerPrint}
                   title="Print salary report"
                 >
-                  🖨️ Print
+                  Print
                 </button>
 
                 <button
@@ -2065,16 +2066,16 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   disabled={filteredSalaryReport.length === 0}
                   title="Export to CSV spreadsheet"
                 >
-                  📥 Export CSV
+                  Export CSV
                 </button>
               </div>
             }
           >
             {/* Filter Search */}
-            <div style={{ marginBottom: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }} className="no-print">
+            <div style={{ marginBottom: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }} className="no-print">
               <input
                 type="text"
-                placeholder="🔍 Search disbursed records by staff name, ID, or notes..."
+                placeholder="Search disbursed records by staff name, ID, or notes..."
                 value={salarySearch}
                 onChange={(e) => setSalarySearch(e.target.value)}
                 className="input-text"
@@ -2096,11 +2097,11 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     <th style={{ minWidth: "150px", whiteSpace: "nowrap" }}>Employee Staff</th>
                     <th style={{ minWidth: "120px", whiteSpace: "nowrap" }}>Designation</th>
                     <th style={{ minWidth: "120px", whiteSpace: "nowrap" }}>Branch Outlet</th>
-                    <th style={{ minWidth: "110px", textAlign: "right", whiteSpace: "nowrap" }}>Base Salary</th>
-                    <th style={{ minWidth: "100px", textAlign: "right", whiteSpace: "nowrap" }}>Bonus (+)</th>
-                    <th style={{ minWidth: "110px", textAlign: "right", whiteSpace: "nowrap" }}>Advance (-)</th>
-                    <th style={{ minWidth: "110px", textAlign: "right", whiteSpace: "nowrap" }}>Other Ded. (-)</th>
-                    <th style={{ minWidth: "120px", textAlign: "right", whiteSpace: "nowrap" }}>Net Disbursed</th>
+                    <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Base Salary</th>
+                    <th style={{ minWidth: "100px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Bonus (+)</th>
+                    <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Advance (-)</th>
+                    <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Other Ded. (-)</th>
+                    <th style={{ minWidth: "120px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Net Disbursed</th>
                     <th style={{ minWidth: "100px", whiteSpace: "nowrap" }}>Method</th>
                     <th style={{ minWidth: "150px", whiteSpace: "nowrap" }}>Audit Notes</th>
                     <th style={{ minWidth: "65px", textAlign: "center", whiteSpace: "nowrap" }} className="no-print">Slip</th>
@@ -2110,13 +2111,13 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   {loading ? (
                     <tr>
                       <td colSpan="14" style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
-                        ⏳ Loading disbursed salary audit records...
+                        <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Loading disbursed salary audit records...
                       </td>
                     </tr>
                   ) : filteredSalaryReport.length === 0 ? (
                     <tr>
                       <td colSpan="14" style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
-                        <div style={{ fontWeight: "700", fontSize: "1rem", color: "var(--text-primary)" }}>
+                        <div style={{ fontWeight: 600, fontSize: "1rem", color: "var(--text-primary)" }}>
                           {salaryTimeScope === "month"
                             ? `No Salary Records Found For ${salaryMonthFilter}`
                             : "No Historical Salary Disbursements Found"}
@@ -2132,7 +2133,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                             className="ghost-btn btn-sm"
                             onClick={() => setSalaryTimeScope("all")}
                           >
-                            🗓️ View All Months History
+                            View All Months History
                           </button>
                         )}
                       </td>
@@ -2144,9 +2145,9 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                           {idx + 1}
                         </td>
                         <td>{s.payment_date}</td>
-                        <td style={{ fontWeight: "700" }}>{s.salary_month}</td>
+                        <td style={{ fontWeight: 600 }}>{s.salary_month}</td>
                         <td>
-                          <div style={{ fontWeight: "700" }}>{s.employee_name}</div>
+                          <div style={{ fontWeight: 600 }}>{s.employee_name}</div>
                           <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>ID: #{s.employee_id}</span>
                         </td>
                         <td>{s.designation}</td>
@@ -2161,7 +2162,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                         <td className="num-cell negative-amount">
                           {Number(s.deductions || 0) > 0 ? `-Rs. ${Number(s.deductions).toLocaleString()}` : "Rs. 0"}
                         </td>
-                        <td className="num-cell" style={{ fontWeight: "800" }}>
+                        <td className="num-cell" style={{ fontWeight: 600 }}>
                           Rs. {Number(s.net_salary || 0).toLocaleString()}
                         </td>
                         <td>
@@ -2182,7 +2183,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                             onClick={() => setViewingSalaryVoucher(s)}
                             title="View & print official salary payment voucher slip"
                           >
-                            🧾 Slip
+                            Slip
                           </button>
                         </td>
                       </tr>
@@ -2191,22 +2192,22 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </tbody>
                 <tfoot>
                   <tr className="accounting-grand-total-row">
-                    <td colSpan={6} style={{ fontWeight: "800" }}>
+                    <td colSpan={6} style={{ fontWeight: 600 }}>
                       GRAND TOTAL PAYROLL DISBURSEMENT ({filteredSalaryReport.length} Staff)
                     </td>
-                    <td className="num-cell" style={{ fontWeight: "700" }}>
+                    <td className="num-cell" style={{ fontWeight: 600 }}>
                       Rs. {Math.round(filteredSalaryReport.reduce((s, r) => s + Number(r.base_salary || 0), 0)).toLocaleString()}
                     </td>
-                    <td className="num-cell positive-amount" style={{ fontWeight: "700" }}>
+                    <td className="num-cell positive-amount" style={{ fontWeight: 600 }}>
                       +Rs. {Math.round(filteredSalaryReport.reduce((s, r) => s + Number(r.bonus || 0), 0)).toLocaleString()}
                     </td>
-                    <td className="num-cell negative-amount" style={{ fontWeight: "700" }}>
+                    <td className="num-cell negative-amount" style={{ fontWeight: 600 }}>
                       -Rs. {Math.round(filteredSalaryReport.reduce((s, r) => s + Number(r.advance_deduction || 0), 0)).toLocaleString()}
                     </td>
-                    <td className="num-cell negative-amount" style={{ fontWeight: "700" }}>
+                    <td className="num-cell negative-amount" style={{ fontWeight: 600 }}>
                       -Rs. {Math.round(filteredSalaryReport.reduce((s, r) => s + Number(r.deductions || 0), 0)).toLocaleString()}
                     </td>
-                    <td className="num-cell" style={{ fontWeight: "900", fontSize: "1.05rem" }}>
+                    <td className="num-cell" style={{ fontWeight: 600, fontSize: "1.05rem" }}>
                       Rs. {Math.round(filteredSalaryReport.reduce((s, r) => s + Number(r.net_salary || 0), 0)).toLocaleString()}
                     </td>
                     <td colSpan={2} style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>

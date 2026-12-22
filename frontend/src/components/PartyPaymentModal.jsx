@@ -2,19 +2,20 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { api } from "../api.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import { SearchableSelect } from "./SearchableSelect.jsx";
+import { Banknote, Download, FileText, Hourglass, Info, Landmark, Smartphone, TriangleAlert, Upload, X } from "lucide-react";
 
 const ACCOUNT_OPTIONS = [
-  { id: "cash", label: "Cash Drawer / Cash in Hand", icon: "💵" },
-  { id: "bank_transfer", label: "Bank Account", icon: "🏦" },
-  { id: "mobile_wallet", label: "Mobile Wallet (EasyPaisa/JazzCash)", icon: "📱" },
-  { id: "cheque", label: "Cheque Clearing", icon: "📑" }
+  { id: "cash", label: "Cash Drawer / Cash in Hand", icon: <Banknote size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> },
+  { id: "bank_transfer", label: "Bank Account", icon: <Landmark size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> },
+  { id: "mobile_wallet", label: "Mobile Wallet (EasyPaisa/JazzCash)", icon: <Smartphone size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> },
+  { id: "cheque", label: "Cheque Clearing", icon: <FileText size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> }
 ];
 
 const PAYMENT_METHODS = [
-  { id: "cash", label: "Cash", icon: "💵" },
-  { id: "bank_transfer", label: "Bank Transfer", icon: "🏦" },
-  { id: "mobile_wallet", label: "Mobile Wallet", icon: "📱" },
-  { id: "cheque", label: "Cheque", icon: "📑" }
+  { id: "cash", label: "Cash", icon: <Banknote size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> },
+  { id: "bank_transfer", label: "Bank Transfer", icon: <Landmark size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> },
+  { id: "mobile_wallet", label: "Mobile Wallet", icon: <Smartphone size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> },
+  { id: "cheque", label: "Cheque", icon: <FileText size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> }
 ];
 
 function round2(val) {
@@ -476,11 +477,11 @@ export function PartyPaymentModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="modal-header" style={{ padding: "0.85rem 1.25rem", borderBottom: "1px solid var(--border)" }}>
+        <div className="modal-header" style={{ padding: "0.75rem 1.25rem", borderBottom: "1px solid var(--border)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
-            <span style={{ fontSize: "1.35rem" }}>{isCustomerPayment ? "📥" : "📤"}</span>
+            <span style={{ fontSize: "1.35rem" }}>{isCustomerPayment ? <Download size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <Upload size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}</span>
             <div style={{ minWidth: 0 }}>
-              <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700 }}>{titleText}</h3>
+              <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 600 }}>{titleText}</h3>
               <span className="muted small">
                 {isCustomerPayment
                   ? "Record incoming payment against credit sales with FIFO allocation"
@@ -488,8 +489,8 @@ export function PartyPaymentModal({
               </span>
             </div>
           </div>
-          <button type="button" className="close-btn" onClick={onClose} title="Close">
-            ✕
+          <button aria-label="Close" type="button" className="close-btn" onClick={onClose} title="Close">
+            <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
           </button>
         </div>
 
@@ -501,12 +502,12 @@ export function PartyPaymentModal({
             overflowY: "auto",
             display: "flex",
             flexDirection: "column",
-            gap: "0.9rem"
+            gap: "1rem"
           }}
         >
           {submitError && (
-            <div className="alert danger" role="alert" style={{ padding: "0.6rem 0.85rem", fontSize: "0.85rem", margin: 0 }}>
-              ⚠️ {submitError}
+            <div className="alert danger" role="alert" style={{ padding: "0.5rem 0.75rem", fontSize: "0.85rem", margin: 0 }}>
+              <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {submitError}
             </div>
           )}
 
@@ -514,8 +515,8 @@ export function PartyPaymentModal({
           <div
             className="payment-top-fields"
             style={{
-              background: "var(--surface-sunken, rgba(0,0,0,0.06))",
-              padding: "0.85rem",
+              background: "var(--surface-sunken)",
+              padding: "0.75rem",
               borderRadius: "0.625rem",
               border: "1px solid var(--border)"
             }}
@@ -530,7 +531,7 @@ export function PartyPaymentModal({
                 readOnly
                 disabled
                 value="(Auto-generated on save)"
-                style={{ width: "100%", padding: "0.4rem 0.6rem", fontSize: "0.84rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box", opacity: 0.75 }}
+                style={{ width: "100%", padding: "0.5rem 0.5rem", fontSize: "0.84rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box", opacity: 0.75 }}
               />
             </div>
 
@@ -571,7 +572,7 @@ export function PartyPaymentModal({
                 required
                 value={paymentDate}
                 onChange={(e) => setPaymentDate(e.target.value)}
-                style={{ width: "100%", padding: "0.4rem 0.6rem", fontSize: "0.88rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
+                style={{ width: "100%", padding: "0.5rem 0.5rem", fontSize: "0.88rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
               />
             </div>
 
@@ -587,7 +588,7 @@ export function PartyPaymentModal({
                   setSelectedBranchId(e.target.value);
                   initialTxAppliedRef.current = false;
                 }}
-                style={{ width: "100%", padding: "0.45rem 0.6rem", fontSize: "0.88rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
+                style={{ width: "100%", padding: "0.5rem 0.5rem", fontSize: "0.88rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
               >
                 {branches.length === 0 && <option value="">Current Branch</option>}
                 {branches.map((b) => (
@@ -614,9 +615,9 @@ export function PartyPaymentModal({
                 onChange={handleAmountChange}
                 style={{
                   width: "100%",
-                  padding: "0.4rem 0.6rem",
+                  padding: "0.5rem 0.5rem",
                   fontSize: "0.95rem",
-                  fontWeight: 700,
+                  fontWeight: 600,
                   borderRadius: "0.5rem",
                   border: amountError ? "1px solid var(--danger)" : "1px solid var(--border)",
                   color: "var(--primary)",
@@ -624,7 +625,7 @@ export function PartyPaymentModal({
                 }}
               />
               {amountError && (
-                <div role="alert" style={{ color: "var(--danger)", fontSize: "0.75rem", marginTop: "0.2rem" }}>
+                <div role="alert" style={{ color: "var(--danger)", fontSize: "0.75rem", marginTop: "0.25rem" }}>
                   {amountError}
                 </div>
               )}
@@ -642,11 +643,11 @@ export function PartyPaymentModal({
                   setAccount(e.target.value);
                   setPaymentMethod(e.target.value);
                 }}
-                style={{ width: "100%", padding: "0.45rem 0.6rem", fontSize: "0.88rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
+                style={{ width: "100%", padding: "0.5rem 0.5rem", fontSize: "0.88rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
               >
                 {ACCOUNT_OPTIONS.map((acc) => (
                   <option key={acc.id} value={acc.id}>
-                    {acc.icon} {acc.label}
+                    {acc.label}
                   </option>
                 ))}
               </select>
@@ -661,11 +662,11 @@ export function PartyPaymentModal({
                 name="paymentMethod"
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
-                style={{ width: "100%", padding: "0.45rem 0.6rem", fontSize: "0.88rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
+                style={{ width: "100%", padding: "0.5rem 0.5rem", fontSize: "0.88rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
               >
                 {PAYMENT_METHODS.map((pm) => (
                   <option key={pm.id} value={pm.id}>
-                    {pm.icon} {pm.label}
+                    {pm.label}
                   </option>
                 ))}
               </select>
@@ -682,7 +683,7 @@ export function PartyPaymentModal({
                 placeholder="Cheque #, IBFT / Trx ID..."
                 value={referenceNumber}
                 onChange={(e) => setReferenceNumber(e.target.value)}
-                style={{ width: "100%", padding: "0.4rem 0.6rem", fontSize: "0.85rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
+                style={{ width: "100%", padding: "0.5rem 0.5rem", fontSize: "0.85rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
               />
             </div>
 
@@ -697,7 +698,7 @@ export function PartyPaymentModal({
                   readOnly
                   disabled
                   value={currentUserName}
-                  style={{ width: "100%", padding: "0.4rem 0.6rem", fontSize: "0.85rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box", opacity: 0.8 }}
+                  style={{ width: "100%", padding: "0.5rem 0.5rem", fontSize: "0.85rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box", opacity: 0.8 }}
                 />
               </div>
             )}
@@ -713,7 +714,7 @@ export function PartyPaymentModal({
                 placeholder="Bank cheque #, online receipt ID, transfer details..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                style={{ width: "100%", padding: "0.4rem 0.6rem", fontSize: "0.85rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
+                style={{ width: "100%", padding: "0.5rem 0.5rem", fontSize: "0.85rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
               />
             </div>
           </div>
@@ -734,9 +735,9 @@ export function PartyPaymentModal({
                 className="secondary-btn btn-sm"
                 onClick={handleResetToFIFO}
                 title="Clear manual edits and re-apply pure oldest-first FIFO suggestion"
-                style={{ fontSize: "0.78rem", padding: "0.3rem 0.65rem" }}
+                style={{ fontSize: "0.78rem", padding: "0.25rem 0.75rem" }}
               >
-                🔄 Reset to FIFO
+                Reset to FIFO
               </button>
             )}
           </div>
@@ -753,7 +754,7 @@ export function PartyPaymentModal({
           >
             {loadingOpenTx ? (
               <div style={{ padding: "2rem", textAlign: "center", color: "var(--text-muted)" }}>
-                ⏳ Loading open transactions...
+                <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Loading open transactions...
               </div>
             ) : openTransactions.length === 0 ? (
               <div style={{ padding: "2rem", textAlign: "center", color: "var(--text-muted)" }}>
@@ -767,11 +768,11 @@ export function PartyPaymentModal({
                   <tr style={{ background: "var(--surface)", position: "sticky", top: 0, zIndex: 2 }}>
                     <th className="col-tx" style={{ textAlign: "left" }}>{isCustomerPayment ? "Sale #" : "Purchase #"}</th>
                     <th className="col-date" style={{ textAlign: "center" }}>Date</th>
-                    <th className="col-total" style={{ textAlign: "right" }}>Total</th>
-                    <th className="col-paid" style={{ textAlign: "right" }}>Prev. Paid</th>
-                    <th className="col-due" style={{ textAlign: "right" }}>Bal. Before</th>
-                    <th className="col-apply" style={{ textAlign: "right" }}>Apply Now</th>
-                    <th className="col-after" style={{ textAlign: "right" }}>Bal. After</th>
+                    <th className="col-total" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Total</th>
+                    <th className="col-paid" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Prev. Paid</th>
+                    <th className="col-due" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Bal. Before</th>
+                    <th className="col-apply" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Apply Now</th>
+                    <th className="col-after" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Bal. After</th>
                     <th className="col-status" style={{ textAlign: "center" }}>Status After</th>
                   </tr>
                 </thead>
@@ -790,11 +791,11 @@ export function PartyPaymentModal({
                         data-tx-id={row.id}
                         style={{
                           background: hasError
-                            ? "rgba(239, 68, 68, 0.06)"
+                            ? "var(--danger-bg)"
                             : row.isManual
-                            ? "rgba(56, 189, 248, 0.06)"
+                            ? "var(--primary-subtle)"
                             : isAllocated
-                            ? "rgba(16, 185, 129, 0.05)"
+                            ? "var(--positive-bg)"
                             : "transparent"
                         }}
                       >
@@ -802,7 +803,7 @@ export function PartyPaymentModal({
                         <td className="col-tx">
                           <div className="tx-title">
                             {row.type === "opening_balance" ? (
-                              <span style={{ color: "#f59e0b" }}>⭐ Opening Balance</span>
+                              <span style={{ color: "var(--warning)" }}>Opening Balance</span>
                             ) : (
                               row.transactionNumber
                             )}
@@ -814,23 +815,23 @@ export function PartyPaymentModal({
                               ? "Credit Sale"
                               : "Credit Purchase"}
                             {row.isManual && (
-                              <span style={{ marginLeft: "0.35rem", color: "var(--primary)", fontWeight: 700 }}>
+                              <span style={{ marginLeft: "0.25rem", color: "var(--primary)", fontWeight: 600 }}>
                                 (Manual)
                               </span>
                             )}
                             {row.disputed && (
-                              <span style={{ marginLeft: "0.35rem", color: "#ef4444", fontWeight: 700 }}>
+                              <span style={{ marginLeft: "0.25rem", color: "var(--danger)", fontWeight: 600 }}>
                                 (Disputed/Hold{row.disputeReason ? `: ${row.disputeReason}` : ""})
                               </span>
                             )}
                             {isInitialSelected && !row.isManual && (
-                              <span style={{ marginLeft: "0.35rem", color: "var(--primary)", fontWeight: 700 }}>
+                              <span style={{ marginLeft: "0.25rem", color: "var(--primary)", fontWeight: 600 }}>
                                 (Selected)
                               </span>
                             )}
                           </div>
                           {hasError && (
-                            <div role="alert" style={{ color: "var(--danger)", fontSize: "0.74rem", marginTop: "0.2rem", fontWeight: 600 }}>
+                            <div role="alert" style={{ color: "var(--danger)", fontSize: "0.74rem", marginTop: "0.25rem", fontWeight: 600 }}>
                               {rowErrors[row.id]}
                             </div>
                           )}
@@ -839,7 +840,7 @@ export function PartyPaymentModal({
                             className="ghost-btn btn-sm"
                             disabled={disputeBusyId === row.id}
                             onClick={() => handleToggleDispute(row)}
-                            style={{ fontSize: "0.72rem", padding: "0.15rem 0.45rem", marginTop: "0.25rem" }}
+                            style={{ fontSize: "0.72rem", padding: "0.15rem 0.5rem", marginTop: "0.25rem" }}
                           >
                             {row.disputed ? "Clear Dispute" : "Mark Disputed"}
                           </button>
@@ -849,22 +850,22 @@ export function PartyPaymentModal({
                         <td className="col-date" style={{ textAlign: "center" }}>{row.date || "—"}</td>
 
                         {/* Total Amount */}
-                        <td className="col-total" style={{ textAlign: "right" }}>
+                        <td className="col-total" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                           PKR {Number(row.totalAmount || 0).toLocaleString()}
                         </td>
 
                         {/* Already Paid */}
-                        <td className="col-paid" style={{ textAlign: "right", color: "var(--text-muted)" }}>
+                        <td className="col-paid" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--text-muted)" }}>
                           PKR {Number(row.alreadyPaid || 0).toLocaleString()}
                         </td>
 
                         {/* Balance Due */}
-                        <td className="col-due" style={{ textAlign: "right", fontWeight: 700, color: "var(--danger)" }}>
+                        <td className="col-due" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600, color: "var(--danger)" }}>
                           PKR {Number(row.balanceDue || 0).toLocaleString()}
                         </td>
 
                         {/* Apply Input */}
-                        <td className="col-apply" style={{ textAlign: "right" }}>
+                        <td className="col-apply" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                           <input
                             type="number"
                             className="apply-input"
@@ -893,7 +894,7 @@ export function PartyPaymentModal({
                             balAfter <= 0 ? "Paid" : totalPaidAfter > 0 ? "Partially Paid" : "Unpaid";
                           return (
                             <>
-                              <td className="col-after" style={{ textAlign: "right", fontWeight: 600 }}>
+                              <td className="col-after" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
                                 PKR {balAfter.toLocaleString()}
                               </td>
                               <td className="col-status" style={{ textAlign: "center" }}>
@@ -903,16 +904,16 @@ export function PartyPaymentModal({
                                     fontSize: "0.68rem",
                                     background:
                                       statusAfter === "Paid"
-                                        ? "rgba(16, 185, 129, 0.14)"
+                                        ? "var(--positive-bg)"
                                         : statusAfter === "Partially Paid"
-                                        ? "rgba(245, 158, 11, 0.14)"
-                                        : "rgba(239, 68, 68, 0.12)",
+                                        ? "var(--warning-bg)"
+                                        : "var(--danger-bg)",
                                     color:
                                       statusAfter === "Paid"
-                                        ? "#10b981"
+                                        ? "var(--positive)"
                                         : statusAfter === "Partially Paid"
-                                        ? "#f59e0b"
-                                        : "#ef4444"
+                                        ? "var(--warning)"
+                                        : "var(--danger)"
                                   }}
                                 >
                                   {statusAfter}
@@ -939,7 +940,7 @@ export function PartyPaymentModal({
               borderRadius: "0.625rem",
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(clamp(7rem, 18%, 11rem), 1fr))",
-              gap: "0.65rem",
+              gap: "0.75rem",
               textAlign: "center"
             }}
           >
@@ -961,21 +962,21 @@ export function PartyPaymentModal({
 
             <div>
               <span className="muted small" style={{ display: "block" }}>Total Applied</span>
-              <strong style={{ fontSize: "0.98rem", color: exceedsPaymentAmount ? "var(--danger)" : "#10b981" }}>
+              <strong style={{ fontSize: "0.98rem", color: exceedsPaymentAmount ? "var(--danger)" : "var(--positive)" }}>
                 PKR {totalApplied.toLocaleString()}
               </strong>
             </div>
 
             <div>
               <span className="muted small" style={{ display: "block" }}>Unapplied Amount</span>
-              <strong style={{ fontSize: "0.98rem", color: unappliedAmount > 0 ? "#f59e0b" : "var(--text-muted)" }}>
+              <strong style={{ fontSize: "0.98rem", color: unappliedAmount > 0 ? "var(--warning)" : "var(--text-muted)" }}>
                 PKR {unappliedAmount.toLocaleString()}
               </strong>
             </div>
 
             <div>
               <span className="muted small" style={{ display: "block" }}>Outstanding After</span>
-              <strong style={{ fontSize: "0.98rem", color: totalOutstandingAfter > 0 ? "#f59e0b" : "#10b981" }}>
+              <strong style={{ fontSize: "0.98rem", color: totalOutstandingAfter > 0 ? "var(--warning)" : "var(--positive)" }}>
                 PKR {totalOutstandingAfter.toLocaleString()}
               </strong>
             </div>
@@ -983,15 +984,15 @@ export function PartyPaymentModal({
 
           {/* Live Validation Error when Total Applied exceeds Payment Amount */}
           {exceedsPaymentAmount && (
-            <div className="alert danger" role="alert" style={{ padding: "0.55rem 0.85rem", fontSize: "0.84rem", margin: 0 }}>
-              ⚠️ Total Applied (PKR {totalApplied.toLocaleString()}) cannot exceed the Payment Amount (PKR {paymentAmountNum.toLocaleString()}).
+            <div className="alert danger" role="alert" style={{ padding: "0.5rem 0.75rem", fontSize: "0.84rem", margin: 0 }}>
+              <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Total Applied (PKR {totalApplied.toLocaleString()}) cannot exceed the Payment Amount (PKR {paymentAmountNum.toLocaleString()}).
             </div>
           )}
 
           <div className="muted small" aria-label="Status legend">
-            Legend: <span style={{ color: "#10b981", fontWeight: 700 }}>Paid</span> ·{" "}
-            <span style={{ color: "#f59e0b", fontWeight: 700 }}>Partially Paid</span> ·{" "}
-            <span style={{ color: "#ef4444", fontWeight: 700 }}>Disputed/Hold</span> · Reversed vouchers stay visible in history
+            Legend: <span style={{ color: "var(--positive)", fontWeight: 600 }}>Paid</span> ·{" "}
+            <span style={{ color: "var(--warning)", fontWeight: 600 }}>Partially Paid</span> ·{" "}
+            <span style={{ color: "var(--danger)", fontWeight: 600 }}>Disputed/Hold</span> · Reversed vouchers stay visible in history
           </div>
 
           {unappliedAmount > 0 && paymentAmountNum > 0 && (
@@ -1010,16 +1011,16 @@ export function PartyPaymentModal({
             <div
               className="confirmation-summary-banner"
               style={{
-                padding: "0.6rem 0.85rem",
+                padding: "0.5rem 0.75rem",
                 borderRadius: "0.5rem",
-                background: "rgba(16, 185, 129, 0.08)",
-                border: "1px solid rgba(16, 185, 129, 0.3)",
+                background: "var(--positive-bg)",
+                border: "1px solid var(--positive-border)",
                 fontSize: "0.85rem",
                 lineHeight: 1.45,
                 color: "var(--text)"
               }}
             >
-              ℹ️ <strong>Summary:</strong> {confirmationText}
+              <Info size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> <strong>Summary:</strong> {confirmationText}
             </div>
           )}
         </div>
@@ -1054,9 +1055,9 @@ export function PartyPaymentModal({
                 ? "Enter payment amount"
                 : "Save payment and apply allocations"
             }
-            style={{ minWidth: "8.75rem", fontWeight: 700 }}
+            style={{ minWidth: "8.75rem", fontWeight: 600 }}
           >
-            {isSubmitting ? "Saving..." : "💾 Save Payment"}
+            {isSubmitting ? "Saving..." : "Save Payment"}
           </button>
         </div>
       </div>

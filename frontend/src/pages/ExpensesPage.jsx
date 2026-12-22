@@ -4,23 +4,24 @@ import { PaginationBar } from "../components/PaginationBar.jsx";
 import { SectionCard } from "../components/SectionCard.jsx";
 import { exportToCSV } from "../utils/export.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
+import { Banknote, BarChart3, Building2, Calendar, Circle, ClipboardList, Coffee, Coins, Download, FileText, Globe, Hourglass, Landmark, Lightbulb, Lock, Package, Pencil, Receipt, Smartphone, Store, Trash2, TriangleAlert, Truck, Wrench, X } from "lucide-react";
 
 const CATEGORY_PRESETS = [
-  { id: "tea", label: "Tea & Refreshments", icon: "☕", category: "misc", defaultTitle: "Tea & Refreshments" },
-  { id: "utility", label: "Electricity / Utility Bills", icon: "💡", category: "utility_bill", defaultTitle: "Electricity / Utility Bill" },
-  { id: "fuel", label: "Fuel & Transport", icon: "🚚", category: "transport", defaultTitle: "Fuel & Transport" },
-  { id: "rent", label: "Shop Rent", icon: "🏢", category: "misc", defaultTitle: "Shop Rent" },
-  { id: "repairs", label: "Repairs & Maintenance", icon: "🛠️", category: "misc", defaultTitle: "Shop Maintenance & Repair" },
-  { id: "supplies", label: "Packaging & Supplies", icon: "📦", category: "misc", defaultTitle: "Shop Packaging & Supplies" },
-  { id: "internet", label: "Internet & Telecom", icon: "🌐", category: "utility_bill", defaultTitle: "Internet / Telecom Bill" },
-  { id: "salary", label: "Staff Daily Salary", icon: "💰", category: "salary", defaultTitle: "Staff Daily Wage / Salary" },
-  { id: "misc", label: "Other / Misc", icon: "📑", category: "misc", defaultTitle: "" }
+  { id: "tea", label: "Tea & Refreshments", icon: <Coffee size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, category: "misc", defaultTitle: "Tea & Refreshments" },
+  { id: "utility", label: "Electricity / Utility Bills", icon: <Lightbulb size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, category: "utility_bill", defaultTitle: "Electricity / Utility Bill" },
+  { id: "fuel", label: "Fuel & Transport", icon: <Truck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, category: "transport", defaultTitle: "Fuel & Transport" },
+  { id: "rent", label: "Shop Rent", icon: <Building2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, category: "misc", defaultTitle: "Shop Rent" },
+  { id: "repairs", label: "Repairs & Maintenance", icon: <Wrench size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, category: "misc", defaultTitle: "Shop Maintenance & Repair" },
+  { id: "supplies", label: "Packaging & Supplies", icon: <Package size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, category: "misc", defaultTitle: "Shop Packaging & Supplies" },
+  { id: "internet", label: "Internet & Telecom", icon: <Globe size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, category: "utility_bill", defaultTitle: "Internet / Telecom Bill" },
+  { id: "salary", label: "Staff Daily Salary", icon: <Coins size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, category: "salary", defaultTitle: "Staff Daily Wage / Salary" },
+  { id: "misc", label: "Other / Misc", icon: <FileText size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, category: "misc", defaultTitle: "" }
 ];
 
 const PAYMENT_METHODS = [
-  { id: "cash", label: "Cash Drawer", icon: "💵" },
-  { id: "bank", label: "Bank Account", icon: "🏦" },
-  { id: "wallet", label: "Mobile Wallet", icon: "📱" }
+  { id: "cash", label: "Cash Drawer", icon: <Banknote size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> },
+  { id: "bank", label: "Bank Account", icon: <Landmark size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> },
+  { id: "wallet", label: "Mobile Wallet", icon: <Smartphone size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> }
 ];
 
 const CATEGORY_LABELS = {
@@ -379,7 +380,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
 
       const saved = await api.createExpense(payload);
       setExpenses([saved, ...expenses]);
-      setMessage(`Expense "${singleForm.title}" for PKR ${numAmount.toLocaleString()} recorded successfully!`);
+      setMessage(`Expense "${singleForm.title}" for PKR ${numAmount.toLocaleString()} recorded successfully.`);
 
       // Reset amount and notes for next rapid entry
       setSingleForm((prev) => ({
@@ -469,7 +470,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
       setBulkRows((prev) => [...prev, newRow]);
     }
 
-    setMessage(`Added "${newRow.title}" (PKR ${numAmount.toLocaleString()}) to batch list!`);
+    setMessage(`Added "${newRow.title}" (PKR ${numAmount.toLocaleString()}) to batch list.`);
 
     // Reset amount & notes for next intake
     setBulkIntake((prev) => ({
@@ -577,7 +578,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
       title: "",
       expenseDate: bulkIntake.expenseDate || new Date().toISOString().slice(0, 10),
       amount: "",
-      paymentMethod: batchPaidFrom || "", // defaults to current batch default!
+      paymentMethod: batchPaidFrom || "", // defaults to current batch default
       isPaymentManual: false, // untouched!
       notes: ""
     };
@@ -687,7 +688,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
       if (blankCount > 0) {
         successMsg += ` (${blankCount} blank row${blankCount === 1 ? "" : "s"} ignored)`;
       } else {
-        successMsg += ` successfully!`;
+        successMsg += ` successfully.`;
       }
       setMessage(successMsg);
 
@@ -872,7 +873,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                 alignItems: "center",
                 flexWrap: "wrap",
                 gap: "0.75rem",
-                marginBottom: "0.85rem",
+                marginBottom: "0.75rem",
                 background: "var(--surface)",
                 padding: "0.75rem 1rem",
                 borderRadius: "var(--radius-md)",
@@ -880,7 +881,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <span style={{ fontSize: "1.1rem" }}>🏪</span>
+                <span style={{ fontSize: "1.1rem" }}><Store size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                 <strong style={{ fontSize: "0.9rem" }}>{t("common.branch", "Destination Outlet")}:</strong>
                 <select
                   value={entryMode === "single" ? singleForm.branchId : bulkBranchId}
@@ -888,7 +889,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                     setSingleForm((prev) => ({ ...prev, branchId: e.target.value }));
                     setBulkBranchId(e.target.value);
                   }}
-                  style={{ padding: "0.4rem 0.6rem", borderRadius: "6px", fontSize: "0.88rem" }}
+                  style={{ padding: "0.5rem 0.5rem", borderRadius: "6px", fontSize: "0.88rem" }}
                 >
                   <option value="">{t("common.select_branch", "Select Branch")}</option>
                   {(context.branches || []).map((b) => (
@@ -900,7 +901,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <span style={{ fontSize: "1rem" }}>📅</span>
+                <span style={{ fontSize: "1rem" }}><Calendar size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                 <strong style={{ fontSize: "0.9rem" }}>{t("expenses.expense_date", "Date")}:</strong>
                 <input
                   type="date"
@@ -910,7 +911,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                     setSingleForm((prev) => ({ ...prev, expenseDate: newDate }));
                     setBulkIntake((prev) => ({ ...prev, expenseDate: newDate }));
                   }}
-                  style={{ padding: "0.35rem 0.6rem", borderRadius: "6px", fontSize: "0.85rem" }}
+                  style={{ padding: "0.25rem 0.5rem", borderRadius: "6px", fontSize: "0.85rem" }}
                 />
               </div>
             </div>
@@ -922,23 +923,23 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                 className={`pos-mode-btn ${entryMode === "single" ? "active" : ""}`}
                 onClick={() => setEntryMode("single")}
               >
-                <span>⚡ {t("expenses.quick_single_tab", "Quick Single Entry")}</span>
+                <span>{t("expenses.quick_single_tab", "Quick Single Entry")}</span>
               </button>
               <button
                 type="button"
                 className={`pos-mode-btn ${entryMode === "bulk" ? "active" : ""}`}
                 onClick={() => setEntryMode("bulk")}
               >
-                <span>📋 {t("expenses.bulk_tab", "Bulk / Multi-Row Entry")}</span>
+                <span>{t("expenses.bulk_tab", "Bulk / Multi-Row Entry")}</span>
                 {bulkBatchStats.count > 0 && (
                   <span
                     style={{
                       background: "var(--primary)",
-                      color: "#ffffff",
+                      color: "var(--primary-contrast)",
                       fontSize: "0.75rem",
-                      padding: "1px 6px",
+                      padding: "1px 4px",
                       borderRadius: "9999px",
-                      fontWeight: 700,
+                      fontWeight: 600,
                       marginLeft: "4px"
                     }}
                   >
@@ -953,7 +954,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
               <div className="purchase-intake-card" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
                 {/* Category One-Click Chips */}
                 <div>
-                  <label className="field-label" style={{ display: "block", marginBottom: "0.35rem" }}>
+                  <label className="field-label" style={{ display: "block", marginBottom: "0.25rem" }}>
                     <span style={{ fontWeight: 600 }}>{t("expenses.quick_category", "Quick Select Category")}</span>
                   </label>
                   <div className="expense-category-chips">
@@ -978,7 +979,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
 
                 {/* Amount Input with Currency Tag & Quick Shortcuts */}
                 <div>
-                  <label className="field-label" style={{ display: "block", marginBottom: "0.35rem" }}>
+                  <label className="field-label" style={{ display: "block", marginBottom: "0.25rem" }}>
                     <span style={{ fontWeight: 600 }}>{t("expenses.amount_label", "Expense Amount (PKR)")} *</span>
                   </label>
                   <div className="expense-amount-wrap">
@@ -1042,7 +1043,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                       className="expense-quick-btn clear"
                       onClick={() => handleSingleQuickAmount(null)}
                     >
-                      ✕ {t("expenses.clear", "Clear")}
+                      {t("expenses.clear", "Clear")}
                     </button>
                   </div>
                 </div>
@@ -1082,7 +1083,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                     style={{ whiteSpace: "nowrap" }}
                     title="Queue this item to bulk batch without saving immediately"
                   >
-                    ➕ {t("expenses.add_to_batch", "Queue into Bulk Batch")}
+                    {t("expenses.add_to_batch", "Queue into Bulk Batch")}
                   </button>
                 </div>
               </div>
@@ -1100,34 +1101,34 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                       justifyContent: "space-between",
                       alignItems: "center",
                       flexWrap: "wrap",
-                      gap: "0.85rem",
-                      padding: "0.85rem 1.25rem"
+                      gap: "0.75rem",
+                      padding: "0.75rem 1.25rem"
                     }}
                   >
                     <strong style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "1rem" }}>
-                      <span>📋</span>
+                      <span><ClipboardList size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                       <span>{t("expenses.bulk_entry_title", "Bulk Expense Entries")}</span>
                       <span
                         style={{
                           background: bulkBatchStats.count > 0 ? "var(--primary)" : "var(--border)",
-                          color: bulkBatchStats.count > 0 ? "#ffffff" : "var(--text-muted)",
+                          color: bulkBatchStats.count > 0 ? "var(--primary-contrast)" : "var(--text-muted)",
                           fontSize: "0.75rem",
                           padding: "2px 8px",
                           borderRadius: "9999px",
-                          fontWeight: 700
+                          fontWeight: 600
                         }}
                       >
                         {bulkRows.length} rows ({bulkBatchStats.count} filled)
                       </span>
                     </strong>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.85rem", flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
                       {/* Buttons of "Paid From" for default entry in rows */}
                       <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-                        <span style={{ fontSize: "0.84rem", fontWeight: 700, color: "var(--text-muted)" }}>
-                          💳 {t("expenses.default_paid_from", "Default Paid From")}:
+                        <span style={{ fontSize: "0.84rem", fontWeight: 600, color: "var(--text-muted)" }}>
+                          {t("expenses.default_paid_from", "Default Paid From")}:
                         </span>
-                        <div className="pos-pill-group" style={{ margin: 0, gap: "0.3rem" }}>
+                        <div className="pos-pill-group" style={{ margin: 0, gap: "0.25rem" }}>
                           {PAYMENT_METHODS.map((pm) => (
                             <button
                               key={pm.id}
@@ -1135,7 +1136,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                               className={`pos-pill-btn ${batchPaidFrom === pm.id ? "active" : ""}`}
                               onClick={() => handleBatchPaidFromChange(pm.id)}
                               style={{
-                                padding: "0.35rem 0.75rem",
+                                padding: "0.25rem 0.75rem",
                                 fontSize: "0.82rem",
                                 borderRadius: "6px"
                               }}
@@ -1149,13 +1150,13 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                             className={`pos-pill-btn ${batchPaidFrom === "" ? "active" : ""}`}
                             onClick={() => handleBatchPaidFromChange("")}
                             style={{
-                              padding: "0.35rem 0.75rem",
+                              padding: "0.25rem 0.75rem",
                               fontSize: "0.82rem",
                               borderRadius: "6px"
                             }}
                             title="Leave empty to require picking Paid From on each row"
                           >
-                            <span>⚪</span> {t("expenses.per_row", "Per Row (None)")}
+                            <span><Circle size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> {t("expenses.per_row", "Per Row (None)")}
                           </button>
                         </div>
                       </div>
@@ -1167,7 +1168,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                         style={{ color: "var(--text-muted)" }}
                         title="Reset table to 5 fresh blank rows"
                       >
-                        🔄 {t("expenses.reset_rows", "Reset 5 Rows")}
+                        {t("expenses.reset_rows", "Reset 5 Rows")}
                       </button>
                     </div>
                   </div>
@@ -1183,7 +1184,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                           <th style={{ minWidth: "140px" }}>{t("expenses.paid_from", "Paid From")}</th>
                           <th style={{ minWidth: "120px" }}>{t("expenses.amount", "Amount (PKR)")} *</th>
                           <th style={{ minWidth: "140px" }}>{t("expenses.notes", "Notes / Ref")}</th>
-                          <th style={{ width: "45px", textAlign: "center" }}>✕</th>
+                          <th style={{ width: "45px", textAlign: "center" }}><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1193,7 +1194,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                           return (
                             <tr key={row.id}>
                               {/* Visual sequential row number (Rule 4) */}
-                              <td style={{ textAlign: "center", fontWeight: 700, color: "var(--text-muted)" }}>
+                              <td style={{ textAlign: "center", fontWeight: 600, color: "var(--text-muted)" }}>
                                 {rowNum}
                               </td>
 
@@ -1207,7 +1208,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                                   <option value="">-- Custom / Misc --</option>
                                   {CATEGORY_PRESETS.map((p) => (
                                     <option key={p.id} value={p.id}>
-                                      {p.icon} {p.label}
+                                      {p.label}
                                     </option>
                                   ))}
                                 </select>
@@ -1238,7 +1239,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                                   <option value="">-- Pick Source --</option>
                                   {PAYMENT_METHODS.map((pm) => (
                                     <option key={pm.id} value={pm.id}>
-                                      {pm.icon} {pm.label}
+                                      {pm.label}
                                     </option>
                                   ))}
                                 </select>
@@ -1256,7 +1257,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                                   step="any"
                                   placeholder="0.00"
                                   className={`expense-batch-input ${rowErr.amount ? "input-error" : ""}`}
-                                  style={{ fontWeight: 700, direction: "ltr", unicodeBidi: "isolate" }}
+                                  style={{ fontWeight: 600, direction: "ltr", unicodeBidi: "isolate" }}
                                   value={row.amount}
                                   onChange={(e) => updateBulkRow(row.id, { amount: e.target.value })}
                                   onKeyDown={(e) => handleCellKeyDown(e, index, "amount")}
@@ -1293,7 +1294,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                                     padding: "4px 8px"
                                   }}
                                 >
-                                  🗑️
+                                  <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                                 </button>
                               </td>
                             </tr>
@@ -1304,8 +1305,8 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                   </div>
 
                   {/* BOTTOM ACTION BAR DIRECTLY BELOW ADDED ROWS (Total expense + Save button) */}
-                  <div className="expense-batch-footer" style={{ padding: "1.1rem 1.5rem" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
+                  <div className="expense-batch-footer" style={{ padding: "1rem 1.5rem" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
                       {/* Add Row Button */}
                       <button
                         type="button"
@@ -1314,14 +1315,14 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                         style={{
                           display: "inline-flex",
                           alignItems: "center",
-                          gap: "0.45rem",
-                          fontWeight: 700,
-                          padding: "0.6rem 1.15rem",
+                          gap: "0.5rem",
+                          fontWeight: 600,
+                          padding: "0.5rem 1.25rem",
                           fontSize: "0.92rem"
                         }}
                         title="Add a new blank row at bottom of batch table"
                       >
-                        ➕ {t("expenses.add_row_btn", "Add Row")}
+                        {t("expenses.add_row_btn", "Add Row")}
                       </button>
                     </div>
 
@@ -1332,22 +1333,22 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                         style={{
                           display: "flex",
                           alignItems: "baseline",
-                          gap: "0.65rem",
-                          background: "rgba(239, 68, 68, 0.08)",
-                          border: "1px solid rgba(239, 68, 68, 0.25)",
-                          padding: "0.45rem 1rem",
+                          gap: "0.75rem",
+                          background: "var(--danger-bg)",
+                          border: "1px solid var(--danger-border)",
+                          padding: "0.5rem 1rem",
                           borderRadius: "8px"
                         }}
                       >
-                        <span className="muted small" style={{ textTransform: "uppercase", fontWeight: 800, color: "var(--danger, #ef4444)" }}>
+                        <span className="muted small" style={{ fontWeight: 600, color: "var(--danger)" }}>
                           {t("expenses.total_expense", "Total Expense")}:
                         </span>
                         <span
                           className="expense-batch-total-tag"
                           style={{
-                            color: "var(--danger, #ef4444)",
+                            color: "var(--danger)",
                             fontSize: "1.35rem",
-                            fontWeight: 800,
+                            fontWeight: 600,
                             direction: "ltr",
                             unicodeBidi: "isolate"
                           }}
@@ -1368,14 +1369,14 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                         style={{
                           padding: "0.75rem 2rem",
                           fontSize: "1.05rem",
-                          fontWeight: 700,
-                          boxShadow: "0 4px 14px rgba(16, 185, 129, 0.4)"
+                          fontWeight: 600,
+                          boxShadow: "var(--shadow-sm)"
                         }}
                       >
                         {isSubmittingBulk ? (
-                          <span>⏳ {t("expenses.saving_batch", "Saving Batch...")}</span>
+                          <span><Hourglass size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {t("expenses.saving_batch", "Saving Batch...")}</span>
                         ) : (
-                          <span>💾 {t("expenses.save_batch_btn", "Save Batch Expenses")}</span>
+                          <span>{t("expenses.save_batch_btn", "Save Batch Expenses")}</span>
                         )}
                       </button>
                     </div>
@@ -1390,9 +1391,9 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
             <div className="pos-checkout-sidebar">
               {/* 1. Payment Source Card */}
               <div className="pos-checkout-card">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.6rem" }}>
-                  <span style={{ fontSize: "0.85rem", fontWeight: "700", textTransform: "uppercase", color: "var(--text-muted)" }}>
-                    💳 {t("expenses.paid_from", "Payment Source / Account")}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
+                  <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-muted)" }}>
+                    {t("expenses.paid_from", "Payment Source / Account")}
                   </span>
                   <span className="pos-item-badge phone" style={{ fontSize: "0.75rem" }}>
                     {PAYMENT_METHODS.find((p) => p.id === singleForm.paymentMethod)?.label || "Cash"}
@@ -1415,38 +1416,38 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                   })}
                 </div>
 
-                <label style={{ display: "block", marginTop: "0.85rem" }}>
+                <label style={{ display: "block", marginTop: "0.75rem" }}>
                   <span className="muted small">{t("expenses.notes", "Voucher Memo / Payee Notes (Optional)")}</span>
                   <input
                     type="text"
                     placeholder="Receipt #, vendor / payee, memo..."
                     value={singleForm.notes}
                     onChange={(e) => setSingleForm((prev) => ({ ...prev, notes: e.target.value }))}
-                    style={{ width: "100%", padding: "0.45rem 0.65rem", fontSize: "0.85rem", marginTop: "0.25rem" }}
+                    style={{ width: "100%", padding: "0.5rem 0.75rem", fontSize: "0.85rem", marginTop: "0.25rem" }}
                   />
                 </label>
               </div>
 
               {/* 2. Outflow Voucher Summary Card */}
               <div className="pos-checkout-card">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.6rem" }}>
-                  <span style={{ fontSize: "0.85rem", fontWeight: "700", textTransform: "uppercase", color: "var(--text-muted)" }}>
-                    🧾 {t("expenses.voucher_summary", "Outflow Voucher")}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
+                  <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-muted)" }}>
+                    {t("expenses.voucher_summary", "Outflow Voucher")}
                   </span>
                   <span className="pos-item-badge phone">
-                    ⚡ {t("expenses.single_mode_badge", "Single Outflow")}
+                    {t("expenses.single_mode_badge", "Single Outflow")}
                   </span>
                 </div>
 
                 {/* Outlet & Date Breakdown */}
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.45rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
                   <span className="muted small">{t("common.branch", "Destination Branch")}:</span>
                   <strong style={{ fontSize: "0.88rem" }}>
                     {(context.branches || []).find((b) => String(b.id) === String(singleForm.branchId))?.name || "Main Branch"}
                   </strong>
                 </div>
 
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.45rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
                   <span className="muted small">{t("expenses.category", "Category")}:</span>
                   <strong style={{ fontSize: "0.88rem" }}>
                     {CATEGORY_PRESETS.find((p) => p.id === activePresetId)?.icon}{" "}
@@ -1455,7 +1456,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                 </div>
 
                 {singleForm.title && (
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.45rem" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
                     <span className="muted small">{t("common.title", "Title")}:</span>
                     <strong style={{ fontSize: "0.85rem", maxWidth: "160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {singleForm.title}
@@ -1464,25 +1465,25 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                 )}
 
                 {/* Grand Total Banner */}
-                <div className="pos-total-banner" style={{ borderColor: "rgba(239, 68, 68, 0.35)", background: "rgba(239, 68, 68, 0.05)" }}>
+                <div className="pos-total-banner" style={{ borderColor: "var(--danger-border)", background: "var(--danger-bg)" }}>
                   <div>
-                    <span className="muted small" style={{ textTransform: "uppercase", fontWeight: "700", color: "var(--danger, #ef4444)" }}>
+                    <span className="muted small" style={{ fontWeight: 600, color: "var(--danger)" }}>
                       {t("expenses.total_outflow", "Total Outflow")}
                     </span>
-                    <div className="pos-total-amount" style={{ color: "var(--danger, #ef4444)", direction: "ltr", unicodeBidi: "isolate" }}>
+                    <div className="pos-total-amount" style={{ color: "var(--danger)", direction: "ltr", unicodeBidi: "isolate" }}>
                       PKR{" "}
                       {Number(singleForm.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                     </div>
                   </div>
                   <div>
-                    <span style={{ fontSize: "1.75rem", opacity: 0.85 }}>💸</span>
+                    <span style={{ fontSize: "1.75rem", opacity: 0.85 }}><Banknote size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                   </div>
                 </div>
 
                 {/* Operational role warning if not cashier/manager */}
                 {!canCreate && (
-                  <div className="alert info" style={{ margin: "0 0 0.85rem 0", padding: "0.5rem 0.65rem", fontSize: "0.8rem", display: "flex", alignItems: "flex-start", gap: "0.4rem" }}>
-                    <span>⚠️</span>
+                  <div className="alert info" style={{ margin: "0 0 0.75rem 0", padding: "0.5rem 0.75rem", fontSize: "0.8rem", display: "flex", alignItems: "flex-start", gap: "0.5rem" }}>
+                    <span><TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                     <div>
                       <strong>{language === "ur" ? "آپریشنل رول درکار ہے:" : "Role Notice:"}</strong>{" "}
                       {t("expenses.operational_role_alert", "Branch Manager or Cashier role is required to record expenses. Review history below.")}
@@ -1497,17 +1498,17 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                   onClick={handleSingleSubmit}
                   disabled={!canCreate || isSubmittingSingle || !singleForm.amount || Number(singleForm.amount) <= 0 || !singleForm.title.trim()}
                   style={{
-                    background: "linear-gradient(135deg, #dc2626 0%, #ef4444 100%)",
-                    boxShadow: "0 4px 14px rgba(239, 68, 68, 0.4)"
+                    background: "var(--danger)",
+                    boxShadow: "var(--shadow-sm)"
                   }}
                 >
                   {isSubmittingSingle ? (
                     <span>{t("expenses.recording", "Recording Expense...")}</span>
                   ) : !canCreate ? (
-                    <span>⚠️ {t("expenses.restricted_btn", "Restricted to Manager/Staff")}</span>
+                    <span><TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {t("expenses.restricted_btn", "Restricted to Manager/Staff")}</span>
                   ) : (
                     <span>
-                      💸 {t("expenses.record_btn", "Record Expense")}
+                      {t("expenses.record_btn", "Record Expense")}
                       {singleForm.amount && Number(singleForm.amount) > 0
                         ? ` (PKR ${Number(singleForm.amount).toLocaleString()})`
                         : ""}
@@ -1528,7 +1529,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
           {/* FINANCIAL PULSE KPI SUMMARY CARDS */}
           <div className="expense-kpi-grid" style={{ marginBottom: 0 }}>
             <div className="expense-kpi-card">
-              <div className="expense-kpi-icon today">💸</div>
+              <div className="expense-kpi-icon today"><Banknote size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></div>
               <div className="expense-kpi-content">
                 <div className="expense-kpi-label">{t("expenses.todays_outflow", "Today's Outflow")}</div>
                 <div className="expense-kpi-value">
@@ -1541,7 +1542,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
             </div>
 
             <div className="expense-kpi-card">
-              <div className="expense-kpi-icon month">📅</div>
+              <div className="expense-kpi-icon month"><Calendar size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></div>
               <div className="expense-kpi-content">
                 <div className="expense-kpi-label">
                   {t("expenses.this_month", "This Month")} ({kpi.currentMonthLabel})
@@ -1556,7 +1557,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
             </div>
 
             <div className="expense-kpi-card">
-              <div className="expense-kpi-icon category">📊</div>
+              <div className="expense-kpi-icon category"><BarChart3 size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></div>
               <div className="expense-kpi-content">
                 <div className="expense-kpi-label">{t("expenses.top_category", "Top Expense Category")}</div>
                 <div className="expense-kpi-value">{kpi.topCatLabel}</div>
@@ -1579,7 +1580,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
               onClick={() => exportToCSV("Branch_Expenses", filteredExpenses)}
               title="Download CSV export of currently filtered expenses"
             >
-              📥 {t("common.export_csv", "Export CSV")}
+              {t("common.export_csv", "Export CSV")}
             </button>
           }
         >
@@ -1588,16 +1589,16 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
             style={{
               display: "flex",
               alignItems: "center",
-              gap: "0.6rem",
+              gap: "0.5rem",
               flexWrap: "wrap",
-              marginBottom: "0.85rem"
+              marginBottom: "0.75rem"
             }}
           >
             <span
               style={{
                 fontSize: "0.78rem",
-                fontWeight: 700,
-                textTransform: "uppercase",
+                fontWeight: 600,
+
                 color: "var(--text-muted)"
               }}
             >
@@ -1656,7 +1657,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                 setSearchQuery(e.target.value);
                 setPage(1);
               }}
-              placeholder={t("expenses.search_placeholder", "🔍 Search title, notes, payee, or amount...")}
+              placeholder={t("expenses.search_placeholder", "Search title, notes, payee, or amount...")}
             />
 
             <select
@@ -1696,13 +1697,13 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
-              marginBottom: "0.6rem"
+              marginBottom: "0.5rem"
             }}
           >
             <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
               {t("common.showing", "Showing")} {filteredExpenses.length} {t("expenses.directory_count", "records", { count: filteredExpenses.length })}
             </span>
-            <span style={{ fontSize: "0.88rem", fontWeight: 700 }}>
+            <span style={{ fontSize: "0.88rem", fontWeight: 600 }}>
               {t("expenses.filtered_total", "Filtered Outflow Total")}: PKR{" "}
               {filteredExpenses
                 .reduce((sum, e) => sum + Number(e.amount || 0), 0)
@@ -1731,7 +1732,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                     <td colSpan={6} style={{ textAlign: "center", padding: "2rem", color: "var(--text-muted)" }}>
                       {expenses.length > 0
                         ? t("expenses.no_matching_filter", "No expenses match the current filter criteria.")
-                        : t("expenses.no_expenses_recorded", "No branch expenses recorded yet. Use the 'Record Expense' tab to log your first expenditure!")}
+                        : t("expenses.no_expenses_recorded", "No branch expenses recorded yet. Use the 'Record Expense' tab to log your first expenditure.")}
                     </td>
                   </tr>
                 ) : (
@@ -1744,7 +1745,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                     return (
                       <tr key={expense.id}>
                         <td style={{ whiteSpace: "nowrap", fontSize: "0.85rem" }}>
-                          📅 {expense.expense_date ? String(expense.expense_date).slice(0, 10) : ""}
+                          {expense.expense_date ? String(expense.expense_date).slice(0, 10) : ""}
                         </td>
                         <td>
                           <span className={`badge ${badgeClass}`}>
@@ -1762,11 +1763,11 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                           </div>
                         </td>
                         <td style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
-                          🏪 {branchName}
+                          {branchName}
                         </td>
                         <td
                           style={{
-                            fontWeight: 800,
+                            fontWeight: 600,
                             fontSize: "0.95rem",
                             textAlign: isRtl ? "left" : "right",
                             whiteSpace: "nowrap"
@@ -1775,26 +1776,26 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                           PKR {Number(expense.amount).toLocaleString(undefined, { maximumFractionDigits: 2 })}
                         </td>
                         <td style={{ textAlign: "center" }}>
-                          <div style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}>
                             {canEdit ? (
                               <button
                                 type="button"
                                 className="ghost-btn"
-                                style={{ padding: "0.25rem 0.45rem", fontSize: "0.8rem" }}
+                                style={{ padding: "0.25rem 0.5rem", fontSize: "0.8rem" }}
                                 onClick={() => startEdit(expense)}
                                 title="Edit expense"
                               >
-                                ✏️
+                                <Pencil size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                               </button>
                             ) : (
-                              <button
+                              <button aria-label="Edit permission required"
                                 type="button"
                                 disabled
                                 className="ghost-btn"
-                                style={{ padding: "0.25rem 0.45rem", opacity: 0.4, cursor: "not-allowed" }}
+                                style={{ padding: "0.25rem 0.5rem", opacity: 0.4, cursor: "not-allowed" }}
                                 title="Edit permission required"
                               >
-                                🔒
+                                <Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                               </button>
                             )}
 
@@ -1802,24 +1803,24 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                               <button
                                 type="button"
                                 className="ghost-btn"
-                                style={{ color: "#ef4444", padding: "0.25rem 0.45rem", fontSize: "0.8rem" }}
+                                style={{ color: "var(--danger)", padding: "0.25rem 0.5rem", fontSize: "0.8rem" }}
                                 onClick={() => {
                                   setDeleteReason("");
                                   setDeleteTarget(expense);
                                 }}
                                 title="Delete expense"
                               >
-                                🗑️
+                                <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                               </button>
                             ) : (
-                              <button
+                              <button aria-label="Delete permission required"
                                 type="button"
                                 disabled
                                 className="ghost-btn"
-                                style={{ padding: "0.25rem 0.45rem", opacity: 0.4, cursor: "not-allowed" }}
+                                style={{ padding: "0.25rem 0.5rem", opacity: 0.4, cursor: "not-allowed" }}
                                 title="Delete permission required"
                               >
-                                🔒
+                                <Lock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                               </button>
                             )}
                           </div>
@@ -1860,11 +1861,11 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                   disabled={isSavingEdit}
                   onClick={() => setEditTarget(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
-              <div className="modal-body" style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+              <div className="modal-body" style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
                 <label>
                   <span>{t("common.title", "Title")} *</span>
                   <input
@@ -1973,21 +1974,21 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                   disabled={isDeleting}
                   onClick={() => setDeleteTarget(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
               <div className="modal-body">
                 <div
                   style={{
-                    background: "rgba(239, 68, 68, 0.1)",
-                    border: "1px solid rgba(239, 68, 68, 0.3)",
+                    background: "var(--danger-bg)",
+                    border: "1px solid var(--danger-border)",
                     borderRadius: "8px",
                     padding: "1rem",
                     marginBottom: "1rem"
                   }}
                 >
-                  <h4 style={{ color: "#ef4444", margin: "0 0 0.5rem 0" }}>
+                  <h4 style={{ color: "var(--danger)", margin: "0 0 0.5rem 0" }}>
                     {t("common.confirm_action", "Do you want to perform this?")}
                   </h4>
                   <p style={{ margin: 0, fontSize: "0.92rem" }}>
@@ -2002,7 +2003,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                   </p>
                 </div>
 
-                <label className="full-span" style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
+                <label className="full-span" style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
                   <span>{t("common.reason_for_deletion", "Reason for Deletion")} *</span>
                   <input
                     required
@@ -2025,7 +2026,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                 <button
                   type="submit"
                   className="primary-btn"
-                  style={{ background: "#ef4444", borderColor: "#dc2626" }}
+                  style={{ background: "var(--danger)", borderColor: "var(--danger)" }}
                   disabled={isDeleting || !deleteReason.trim() || !canDelete}
                   title={!canDelete ? "Permission denied: Cannot delete expense" : ""}
                 >

@@ -5,26 +5,26 @@ import { api } from "../api.js";
  * and employee permissions management. Stable keys across backend and frontend.
  */
 export const SYSTEM_MODULES = [
-  { key: "dashboard", label: "Dashboard Overview", category: "Core POS Modules", icon: "📊", description: "Real-time revenue, order metrics, and business KPIs" },
-  { key: "sales", label: "POS Sales Counter", category: "Core POS Modules", icon: "💰", description: "Counter checkout, barcode/IMEI scanning, and receipts" },
-  { key: "sale_returns", label: "Customer Sale Returns", category: "Core POS Modules", icon: "↩️", description: "Customer sale returns, refunds, restock IMEIs, and credit notes" },
-  { key: "purchases", label: "Vendor Purchases", category: "Core POS Modules", icon: "🛒", description: "Vendor bills, purchase orders, and IMEI intake" },
-  { key: "purchase_returns", label: "Vendor Purchase Returns", category: "Core POS Modules", icon: "🔄", description: "Vendor returns, defective stock returns, and credit adjustments" },
-  { key: "inventory", label: "Inventory Management", category: "Core POS Modules", icon: "📦", description: "IMEI units tracker, accessories, pricing, stock alerts" },
-  { key: "cash_register", label: "Cash Register", category: "Core POS Modules", icon: "💵", description: "Opening/closing drawer cash, discrepancy verification" },
-  { key: "parties", label: "Customer & Vendor Parties", category: "Core POS Modules", icon: "👥", description: "Contact profiles, credit balance, and ledger records" },
-  { key: "expenses", label: "Expense Management", category: "Core POS Modules", icon: "📉", description: "Operating costs, salary payments, bills, and petty cash" },
-  { key: "invoices", label: "Invoice History & Collections", category: "Core POS Modules", icon: "🧾", description: "Invoice archive, print receipts, and collection tracking" },
-  { key: "employees", label: "Salaries & Payroll", category: "Core POS Modules", icon: "💵", description: "Employee roster, monthly attendance, salary disbursals" },
-  { key: "repairs", label: "Repair Services Counter", category: "Core POS Modules", icon: "🔧", description: "Repair tickets, technician assignments, spare parts" },
-  { key: "admin", label: "Business Administration", category: "Core POS Modules", icon: "⚙️", description: "Staff accounts, role permissions, and branch settings" },
-  { key: "reports_inventory", label: "Inventory Valuation Reports", category: "Reports & Audits", icon: "📋", description: "Stock balance valuation, dead-stock, depreciation" },
-  { key: "reports_receivables", label: "Receivables & Aging Analysis", category: "Reports & Audits", icon: "📈", description: "Customer debts, overdue payment reminders" },
-  { key: "reports_payables", label: "Payables & Supplier Outflow", category: "Reports & Audits", icon: "📑", description: "Vendor liabilities, purchase order payables" },
-  { key: "stock_transfers", label: "Inter-Branch Stock Transfers", category: "Advanced Operations", icon: "🔄", description: "Dispatch, transfer, and receive inventory across stores" },
-  { key: "partner_shares", label: "Partner Equity & Dividends", category: "Advanced Operations", icon: "🤝", description: "Branch equity shares, profit margins, distribution" },
-  { key: "theme_selection", label: "Theme Customization & Colors", category: "Appearance & Branding", icon: "🎨", description: "Allow users to customize UI color themes" },
-  { key: "dual_language", label: "Dual Language Support (Urdu / English)", category: "Appearance & Branding", icon: "🌐", description: "Allow users and company staff to switch between English and Urdu language interface" }
+  { key: "dashboard", label: "Dashboard Overview", category: "Core POS Modules", icon: "", description: "Real-time revenue, order metrics, and business KPIs" },
+  { key: "sales", label: "POS Sales Counter", category: "Core POS Modules", icon: "", description: "Counter checkout, barcode/IMEI scanning, and receipts" },
+  { key: "sale_returns", label: "Customer Sale Returns", category: "Core POS Modules", icon: "", description: "Customer sale returns, refunds, restock IMEIs, and credit notes" },
+  { key: "purchases", label: "Vendor Purchases", category: "Core POS Modules", icon: "", description: "Vendor bills, purchase orders, and IMEI intake" },
+  { key: "purchase_returns", label: "Vendor Purchase Returns", category: "Core POS Modules", icon: "", description: "Vendor returns, defective stock returns, and credit adjustments" },
+  { key: "inventory", label: "Inventory Management", category: "Core POS Modules", icon: "", description: "IMEI units tracker, accessories, pricing, stock alerts" },
+  { key: "cash_register", label: "Cash Register", category: "Core POS Modules", icon: "", description: "Opening/closing drawer cash, discrepancy verification" },
+  { key: "parties", label: "Customer & Vendor Parties", category: "Core POS Modules", icon: "", description: "Contact profiles, credit balance, and ledger records" },
+  { key: "expenses", label: "Expense Management", category: "Core POS Modules", icon: "", description: "Operating costs, salary payments, bills, and petty cash" },
+  { key: "invoices", label: "Invoice History & Collections", category: "Core POS Modules", icon: "", description: "Invoice archive, print receipts, and collection tracking" },
+  { key: "employees", label: "Salaries & Payroll", category: "Core POS Modules", icon: "", description: "Employee roster, monthly attendance, salary disbursals" },
+  { key: "repairs", label: "Repair Services Counter", category: "Core POS Modules", icon: "", description: "Repair tickets, technician assignments, spare parts" },
+  { key: "admin", label: "Business Administration", category: "Core POS Modules", icon: "", description: "Staff accounts, role permissions, and branch settings" },
+  { key: "reports_inventory", label: "Inventory Valuation Reports", category: "Reports & Audits", icon: "", description: "Stock balance valuation, dead-stock, depreciation" },
+  { key: "reports_receivables", label: "Receivables & Aging Analysis", category: "Reports & Audits", icon: "", description: "Customer debts, overdue payment reminders" },
+  { key: "reports_payables", label: "Payables & Supplier Outflow", category: "Reports & Audits", icon: "", description: "Vendor liabilities, purchase order payables" },
+  { key: "stock_transfers", label: "Inter-Branch Stock Transfers", category: "Advanced Operations", icon: "", description: "Dispatch, transfer, and receive inventory across stores" },
+  { key: "partner_shares", label: "Partner Equity & Dividends", category: "Advanced Operations", icon: "", description: "Branch equity shares, profit margins, distribution" },
+  { key: "theme_selection", label: "Appearance (Day/Night)", category: "Appearance & Branding", icon: "", description: "Emerald Light and Dark, switched with the Day/Night toggle" },
+  { key: "dual_language", label: "Dual Language Support (Urdu / English)", category: "Appearance & Branding", icon: "", description: "Allow users and company staff to switch between English and Urdu language interface" }
 ];
 
 export const FORM_TO_MODULE_MAP = {
@@ -259,7 +259,7 @@ export const ENTITY_FORMS = [
     id: "sales",
     name: "Sales & POS Checkout",
     category: "Sales & Orders",
-    icon: "🛒",
+    icon: "",
     description: "Counter sales, barcode/IMEI scanning, discounts and line items",
     rights: ["view", "create", "edit", "delete", "export", "approve"]
   },
@@ -267,7 +267,7 @@ export const ENTITY_FORMS = [
     id: "purchases",
     name: "Vendor Purchases",
     category: "Sales & Orders",
-    icon: "📥",
+    icon: "",
     description: "Stock procurement, PO line items, and unit costs",
     rights: ["view", "create", "edit", "delete", "export", "approve"]
   },
@@ -275,7 +275,7 @@ export const ENTITY_FORMS = [
     id: "invoices",
     name: "Invoices & Billing History",
     category: "Sales & Orders",
-    icon: "🧾",
+    icon: "",
     description: "Past customer invoices, thermal receipts, and reprints",
     rights: ["view", "create", "edit", "delete", "export"]
   },
@@ -283,7 +283,7 @@ export const ENTITY_FORMS = [
     id: "sale_returns",
     name: "Customer Sale Returns",
     category: "Sales & Orders",
-    icon: "↩️",
+    icon: "",
     description: "Returns for refund, restocking fees, and credit notes",
     rights: ["view", "create", "edit", "delete", "approve"]
   },
@@ -291,7 +291,7 @@ export const ENTITY_FORMS = [
     id: "purchase_returns",
     name: "Purchase Returns to Vendor",
     category: "Sales & Orders",
-    icon: "🔄",
+    icon: "",
     description: "Defective stock returns and vendor credit adjustments",
     rights: ["view", "create", "edit", "delete", "approve"]
   },
@@ -299,7 +299,7 @@ export const ENTITY_FORMS = [
     id: "quotations",
     name: "Sales Quotations & Estimates",
     category: "Sales & Orders",
-    icon: "📄",
+    icon: "",
     description: "Price quotations and commercial proposals",
     rights: ["view", "create", "edit", "delete", "export"]
   },
@@ -307,7 +307,7 @@ export const ENTITY_FORMS = [
     id: "deliveries",
     name: "Delivery & Order Dispatch",
     category: "Sales & Orders",
-    icon: "🚚",
+    icon: "",
     description: "Outbound delivery tracking and rider manifests",
     rights: ["view", "create", "edit", "delete"]
   },
@@ -317,7 +317,7 @@ export const ENTITY_FORMS = [
     id: "inventory",
     name: "Inventory & Serialized Handsets",
     category: "Inventory & Catalog",
-    icon: "📱",
+    icon: "",
     description: "Handset inventory, IMEI lookups, status tracking",
     rights: ["view", "create", "edit", "delete", "export"]
   },
@@ -325,7 +325,7 @@ export const ENTITY_FORMS = [
     id: "models",
     name: "Mobile Models & Specs",
     category: "Inventory & Catalog",
-    icon: "🏷️",
+    icon: "",
     description: "Handset master catalog, variants, and colors",
     rights: ["view", "create", "edit", "delete"]
   },
@@ -333,7 +333,7 @@ export const ENTITY_FORMS = [
     id: "categories",
     name: "Product Categories",
     category: "Inventory & Catalog",
-    icon: "📂",
+    icon: "",
     description: "Hierarchy groups for accessories and spare parts",
     rights: ["view", "create", "edit", "delete"]
   },
@@ -341,7 +341,7 @@ export const ENTITY_FORMS = [
     id: "products",
     name: "Accessories & Spare Parts",
     category: "Inventory & Catalog",
-    icon: "🎧",
+    icon: "",
     description: "Non-serialized retail products, chargers, glass, parts",
     rights: ["view", "create", "edit", "delete", "export"]
   },
@@ -349,7 +349,7 @@ export const ENTITY_FORMS = [
     id: "transfers",
     name: "Inter-Branch Stock Transfers",
     category: "Inventory & Catalog",
-    icon: "🔁",
+    icon: "",
     description: "Transfer orders between store outlets",
     rights: ["view", "create", "edit", "delete", "approve"]
   },
@@ -357,7 +357,7 @@ export const ENTITY_FORMS = [
     id: "stock_adjustments",
     name: "Stock Adjustments & Write-Offs",
     category: "Inventory & Catalog",
-    icon: "⚖️",
+    icon: "",
     description: "Inventory reconciliation, damaged goods write-offs",
     rights: ["view", "create", "edit", "delete", "approve"]
   },
@@ -365,7 +365,7 @@ export const ENTITY_FORMS = [
     id: "qr_tags",
     name: "Barcode & QR Sticker Printing",
     category: "Inventory & Catalog",
-    icon: "🖨️",
+    icon: "",
     description: "Adhesive label printing for mobile handsets",
     rights: ["view", "create", "export"]
   },
@@ -373,7 +373,7 @@ export const ENTITY_FORMS = [
     id: "imei_history",
     name: "Serial Number & IMEI Audit Trail",
     category: "Inventory & Catalog",
-    icon: "🔍",
+    icon: "",
     description: "Comprehensive lifecycle timeline for every IMEI",
     rights: ["view", "export"]
   },
@@ -383,7 +383,7 @@ export const ENTITY_FORMS = [
     id: "cash_register",
     name: "Cash Register & Drawers",
     category: "Financial & Cash",
-    icon: "💵",
+    icon: "",
     description: "Shift opening, cash-in/out, closing verification",
     rights: ["view", "create", "edit", "delete", "approve"]
   },
@@ -391,7 +391,7 @@ export const ENTITY_FORMS = [
     id: "expenses",
     name: "Operating Expenses & Vouchers",
     category: "Financial & Cash",
-    icon: "💸",
+    icon: "",
     description: "Store utilities, rent, tea, petty cash expenses",
     rights: ["view", "create", "edit", "delete", "export", "approve"]
   },
@@ -399,7 +399,7 @@ export const ENTITY_FORMS = [
     id: "parties",
     name: "Customer & Vendor Parties",
     category: "Financial & Cash",
-    icon: "👥",
+    icon: "",
     description: "Customer contacts, suppliers, opening balances",
     rights: ["view", "create", "edit", "delete", "export"]
   },
@@ -407,7 +407,7 @@ export const ENTITY_FORMS = [
     id: "receivables",
     name: "Customer Receivables & Aging",
     category: "Financial & Cash",
-    icon: "📈",
+    icon: "",
     description: "Credit customer ledger, due dates, WhatsApp alerts",
     rights: ["view", "edit", "export"]
   },
@@ -415,7 +415,7 @@ export const ENTITY_FORMS = [
     id: "payables",
     name: "Supplier Payables Ledger",
     category: "Financial & Cash",
-    icon: "📉",
+    icon: "",
     description: "Procurement debt schedule and vendor payments",
     rights: ["view", "edit", "export"]
   },
@@ -423,7 +423,7 @@ export const ENTITY_FORMS = [
     id: "bank_accounts",
     name: "Bank Accounts & Cheques",
     category: "Financial & Cash",
-    icon: "🏦",
+    icon: "",
     description: "Bank deposits, POS card machine settlement",
     rights: ["view", "create", "edit", "delete", "approve"]
   },
@@ -431,7 +431,7 @@ export const ENTITY_FORMS = [
     id: "pnl",
     name: "Profit & Loss Statement",
     category: "Financial & Cash",
-    icon: "📊",
+    icon: "",
     description: "Store profitability, gross & net profit margins",
     rights: ["view", "export"]
   },
@@ -439,7 +439,7 @@ export const ENTITY_FORMS = [
     id: "tax_rates",
     name: "Tax Rates & Fiscal Surcharges",
     category: "Financial & Cash",
-    icon: "🏛️",
+    icon: "",
     description: "Sales tax brackets and fiscal invoice compliance",
     rights: ["view", "create", "edit", "delete"]
   },
@@ -449,7 +449,7 @@ export const ENTITY_FORMS = [
     id: "users",
     name: "Staff Accounts & Permissions",
     category: "Staff & Payroll",
-    icon: "👤",
+    icon: "",
     description: "Staff logins, password reset, and role assignment",
     rights: ["view", "create", "edit", "delete"]
   },
@@ -457,7 +457,7 @@ export const ENTITY_FORMS = [
     id: "employees",
     name: "Employee Roster & Profiles",
     category: "Staff & Payroll",
-    icon: "👔",
+    icon: "",
     description: "Employee master directory, CNIC, base salaries",
     rights: ["view", "create", "edit", "delete", "export"]
   },
@@ -465,7 +465,7 @@ export const ENTITY_FORMS = [
     id: "attendance",
     name: "Daily Attendance & Roll Call",
     category: "Staff & Payroll",
-    icon: "📅",
+    icon: "",
     description: "Daily check-in, presence, absents, leave marking",
     rights: ["view", "create", "edit", "delete"]
   },
@@ -473,7 +473,7 @@ export const ENTITY_FORMS = [
     id: "advances",
     name: "Salary Advances & Loans",
     category: "Staff & Payroll",
-    icon: "🪙",
+    icon: "",
     description: "Staff loans and advance disbursement ledger",
     rights: ["view", "create", "edit", "delete", "approve"]
   },
@@ -481,7 +481,7 @@ export const ENTITY_FORMS = [
     id: "salaries",
     name: "Payroll & Salary Payments",
     category: "Staff & Payroll",
-    icon: "💰",
+    icon: "",
     description: "Net salary calculations, bonuses, advance deduction",
     rights: ["view", "create", "edit", "delete", "export", "approve"]
   },
@@ -489,7 +489,7 @@ export const ENTITY_FORMS = [
     id: "commissions",
     name: "Staff Sales Commissions",
     category: "Staff & Payroll",
-    icon: "🎯",
+    icon: "",
     description: "Incentive targets and salesperson commission rules",
     rights: ["view", "create", "edit", "delete", "approve"]
   },
@@ -499,7 +499,7 @@ export const ENTITY_FORMS = [
     id: "repairs",
     name: "Device Repairs & Warranty",
     category: "Technical Services",
-    icon: "🔧",
+    icon: "",
     description: "Customer phone repair ticketing, diagnostic status",
     rights: ["view", "create", "edit", "delete", "export", "approve"]
   },
@@ -507,7 +507,7 @@ export const ENTITY_FORMS = [
     id: "technician_workbench",
     name: "Technician Workbench",
     category: "Technical Services",
-    icon: "🛠️",
+    icon: "",
     description: "Assigned repair jobs, consumed spare parts, testing",
     rights: ["view", "create", "edit", "approve"]
   },
@@ -515,7 +515,7 @@ export const ENTITY_FORMS = [
     id: "warranty_claims",
     name: "Warranty Claims & Tracking",
     category: "Technical Services",
-    icon: "🛡️",
+    icon: "",
     description: "Handset warranty validations and claim vouchers",
     rights: ["view", "create", "edit", "delete", "approve"]
   },
@@ -525,7 +525,7 @@ export const ENTITY_FORMS = [
     id: "dashboard",
     name: "Executive Dashboard",
     category: "Analytics & Reports",
-    icon: "⚡",
+    icon: "",
     description: "Real-time revenue KPI counters and stock metrics",
     rights: ["view", "export"]
   },
@@ -533,7 +533,7 @@ export const ENTITY_FORMS = [
     id: "reports",
     name: "Sales & Turnover Reports",
     category: "Analytics & Reports",
-    icon: "📉",
+    icon: "",
     description: "Periodic sales volume, turnover graphs, trends",
     rights: ["view", "export"]
   },
@@ -541,7 +541,7 @@ export const ENTITY_FORMS = [
     id: "inventory_valuation",
     name: "Inventory Valuation & Health",
     category: "Analytics & Reports",
-    icon: "💎",
+    icon: "",
     description: "Cost valuation, retail valuation, aging inventory",
     rights: ["view", "export"]
   },
@@ -549,7 +549,7 @@ export const ENTITY_FORMS = [
     id: "dividends",
     name: "Branch Dividend Reports",
     category: "Analytics & Reports",
-    icon: "🤝",
+    icon: "",
     description: "Partner equity profit sharing breakdown by store",
     rights: ["view", "export", "approve"]
   },
@@ -557,7 +557,7 @@ export const ENTITY_FORMS = [
     id: "security_audits",
     name: "Security & Login Audits",
     category: "Analytics & Reports",
-    icon: "🔐",
+    icon: "",
     description: "Login history, IP tracking, failed attempts",
     rights: ["view", "export"]
   },
@@ -565,7 +565,7 @@ export const ENTITY_FORMS = [
     id: "audit_logs",
     name: "System Audit Logs & Restores",
     category: "Analytics & Reports",
-    icon: "📜",
+    icon: "",
     description: "Universal immutable activity log with void restoration",
     rights: ["view", "edit", "delete", "export", "approve"]
   },
@@ -575,7 +575,7 @@ export const ENTITY_FORMS = [
     id: "branches",
     name: "Store Outlets & Branches",
     category: "Store & Settings",
-    icon: "🏢",
+    icon: "",
     description: "Store locations, unique branch codes, addresses",
     rights: ["view", "create", "edit", "delete"]
   },
@@ -583,7 +583,7 @@ export const ENTITY_FORMS = [
     id: "partners",
     name: "Partners & Equity Shares",
     category: "Store & Settings",
-    icon: "🤝",
+    icon: "",
     description: "Share capital, partner CNICs, 100% share validation",
     rights: ["view", "create", "edit", "delete"]
   },
@@ -591,7 +591,7 @@ export const ENTITY_FORMS = [
     id: "company_profile",
     name: "Company Profile & Logo",
     category: "Store & Settings",
-    icon: "🏬",
+    icon: "",
     description: "Branding, contact info, invoice footers, logo upload",
     rights: ["view", "edit"]
   },
@@ -599,7 +599,7 @@ export const ENTITY_FORMS = [
     id: "loyalty_discounts",
     name: "Customer Loyalty & Discounts",
     category: "Store & Settings",
-    icon: "🎁",
+    icon: "",
     description: "VIP discounts, promotional point systems",
     rights: ["view", "create", "edit", "delete"]
   },
@@ -607,7 +607,7 @@ export const ENTITY_FORMS = [
     id: "promotions",
     name: "Promotional Campaigns & Coupons",
     category: "Store & Settings",
-    icon: "🎟️",
+    icon: "",
     description: "Discount vouchers, seasonal campaign codes",
     rights: ["view", "create", "edit", "delete"]
   },
@@ -615,7 +615,7 @@ export const ENTITY_FORMS = [
     id: "supplier_prices",
     name: "Supplier Price Agreements",
     category: "Store & Settings",
-    icon: "🤝",
+    icon: "",
     description: "Negotiated wholesale price lists from vendors",
     rights: ["view", "create", "edit", "delete"]
   },
@@ -623,7 +623,7 @@ export const ENTITY_FORMS = [
     id: "print_templates",
     name: "Receipt & Invoice Print Layouts",
     category: "Store & Settings",
-    icon: "📐",
+    icon: "",
     description: "A4, 80mm thermal, 58mm thermal templates",
     rights: ["view", "create", "edit", "delete"]
   },
@@ -631,7 +631,7 @@ export const ENTITY_FORMS = [
     id: "notifications",
     name: "Alerts & Notifications",
     category: "Store & Settings",
-    icon: "🔔",
+    icon: "",
     description: "Due date alerts, low stock warnings, notifications",
     rights: ["view", "edit", "delete"]
   },
@@ -639,7 +639,7 @@ export const ENTITY_FORMS = [
     id: "support_tickets",
     name: "Helpdesk & Support Tickets",
     category: "Store & Settings",
-    icon: "🎫",
+    icon: "",
     description: "Internal store issue reporting and tracking",
     rights: ["view", "create", "edit", "delete"]
   },
@@ -647,7 +647,7 @@ export const ENTITY_FORMS = [
     id: "subscriptions",
     name: "SaaS Subscription & License",
     category: "Store & Settings",
-    icon: "💳",
+    icon: "",
     description: "Package renewal, invoice history, payment verification",
     rights: ["view", "create"]
   },
@@ -655,7 +655,7 @@ export const ENTITY_FORMS = [
     id: "backups",
     name: "Database Backups & Dumps",
     category: "Store & Settings",
-    icon: "💾",
+    icon: "",
     description: "Timestamped SQL dumps, data exports, recovery points",
     rights: ["view", "create", "export"]
   },
@@ -663,7 +663,7 @@ export const ENTITY_FORMS = [
     id: "integrations",
     name: "API & Third-Party Integrations",
     category: "Store & Settings",
-    icon: "🔌",
+    icon: "",
     description: "SMS gateway, WhatsApp Webhook, accounting exports",
     rights: ["view", "edit"]
   }
@@ -686,12 +686,12 @@ export const CATEGORIES = [
 ];
 
 export const RIGHT_DEFINITIONS = [
-  { key: "view", label: "View", icon: "👁️", color: "#38bdf8", description: "Read & inspect records" },
-  { key: "create", label: "Create", icon: "➕", color: "#34d399", description: "Add new entries" },
-  { key: "edit", label: "Edit", icon: "✏️", color: "#fbbf24", description: "Modify existing records" },
-  { key: "delete", label: "Delete", icon: "🗑️", color: "#f87171", description: "Void or delete records" },
-  { key: "export", label: "Export", icon: "📥", color: "#a855f7", description: "Download CSV / Excel files" },
-  { key: "approve", label: "Approve", icon: "✅", color: "#10b981", description: "Authorize transactions & shifts" }
+  { key: "view", label: "View", icon: "", color: "#38bdf8", description: "Read & inspect records" },
+  { key: "create", label: "Create", icon: "", color: "#34d399", description: "Add new entries" },
+  { key: "edit", label: "Edit", icon: "", color: "#fbbf24", description: "Modify existing records" },
+  { key: "delete", label: "Delete", icon: "", color: "#f87171", description: "Void or delete records" },
+  { key: "export", label: "Export", icon: "", color: "#a855f7", description: "Download CSV / Excel files" },
+  { key: "approve", label: "Approve", icon: "", color: "#10b981", description: "Authorize transactions & shifts" }
 ];
 
 /**

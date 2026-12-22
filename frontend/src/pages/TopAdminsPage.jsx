@@ -4,6 +4,7 @@ import { SectionCard } from "../components/SectionCard.jsx";
 import { PaginationBar } from "../components/PaginationBar.jsx";
 import { ToggleSwitch } from "../components/ToggleSwitch.jsx";
 import { SearchableSelect } from "../components/SearchableSelect.jsx";
+import { Check, LockKeyhole, Search, ShieldCheck, TriangleAlert, Users, X } from "lucide-react";
 
 export function TopAdminsPage({ initialBusinessId = "", onOpenMfaSetup, context, canActivate, initialAdmins = null }) {
   const [admins, setAdmins] = useState(initialAdmins || []);
@@ -270,16 +271,16 @@ export function TopAdminsPage({ initialBusinessId = "", onOpenMfaSetup, context,
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: "0.6rem" }}>
+        <div style={{ display: "flex", gap: "0.5rem" }}>
           {onOpenMfaSetup && (
             <button
               type="button"
               className="secondary-btn"
               onClick={onOpenMfaSetup}
-              style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}
               title="Configure Two-Factor Authentication"
             >
-              <span>🔐</span> Setup 2FA / MFA
+              <span><LockKeyhole size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> Setup 2FA / MFA
             </button>
           )}
           <button
@@ -287,7 +288,7 @@ export function TopAdminsPage({ initialBusinessId = "", onOpenMfaSetup, context,
             className="primary-btn"
             onClick={handleOpenCreateModal}
           >
-            ➕ Add Company Administrator
+            Add Company Administrator
           </button>
         </div>
       </div>
@@ -302,7 +303,7 @@ export function TopAdminsPage({ initialBusinessId = "", onOpenMfaSetup, context,
         {/* Filters Toolbar */}
         <div className="table-filter-bar">
           <div className="search-field">
-            <span className="search-icon">🔍</span>
+            <span className="search-icon"><Search size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <input
               type="text"
               placeholder="Search administrator name, email, company..."
@@ -319,7 +320,7 @@ export function TopAdminsPage({ initialBusinessId = "", onOpenMfaSetup, context,
                   setTimeout(loadAdmins, 0);
                 }}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             )}
           </div>
@@ -385,7 +386,7 @@ export function TopAdminsPage({ initialBusinessId = "", onOpenMfaSetup, context,
                   <th>Primary Branch</th>
                   <th>Role</th>
                   <th>Created Date</th>
-                  <th style={{ textAlign: "right", width: "130px" }}>Actions</th>
+                  <th style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", width: "130px" }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -444,7 +445,7 @@ export function TopAdminsPage({ initialBusinessId = "", onOpenMfaSetup, context,
                       <td className="small muted">
                         {a.created_at ? new Date(a.created_at).toLocaleDateString() : "N/A"}
                       </td>
-                      <td style={{ textAlign: "right", verticalAlign: "middle", whiteSpace: "nowrap" }}>
+                      <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", verticalAlign: "middle", whiteSpace: "nowrap" }}>
                         <div className="saas-table-action-group">
                           {/* 1. ACTIVATION TOGGLE SWITCH */}
                           <span
@@ -526,7 +527,7 @@ export function TopAdminsPage({ initialBusinessId = "", onOpenMfaSetup, context,
           </div>
         ) : (
           <div className="empty-state-card">
-            <span className="empty-icon">👥</span>
+            <span className="empty-icon"><Users size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <p>No company administrators found matching your filter.</p>
           </div>
         )}
@@ -550,7 +551,7 @@ export function TopAdminsPage({ initialBusinessId = "", onOpenMfaSetup, context,
                   disabled={isSubmitting}
                   onClick={() => setShowCreateModal(false)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -638,7 +639,7 @@ export function TopAdminsPage({ initialBusinessId = "", onOpenMfaSetup, context,
                 </label>
 
                 <p className="full-span small muted notice-text">
-                  🛡️ Security Note: The company administrator is granted access only to their assigned company and branches. They cannot view or manage any other company's records or access the TOP Admin SaaS panel.
+                  <ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Security Note: The company administrator is granted access only to their assigned company and branches. They cannot view or manage any other company's records or access the TOP Admin SaaS panel.
                 </p>
               </div>
 
@@ -678,7 +679,7 @@ export function TopAdminsPage({ initialBusinessId = "", onOpenMfaSetup, context,
                   disabled={isSubmitting}
                   onClick={() => setEditingAdmin(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -764,7 +765,7 @@ export function TopAdminsPage({ initialBusinessId = "", onOpenMfaSetup, context,
                 disabled={isSubmitting}
                 onClick={() => setDeletingAdmin(null)}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
 
@@ -772,7 +773,7 @@ export function TopAdminsPage({ initialBusinessId = "", onOpenMfaSetup, context,
               {deleteConflict ? (
                 <div className="conflict-alert-box">
                   <div className="alert warning">
-                    <strong>⚠️ Historical Business Records Detected</strong>
+                    <strong><TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Historical Business Records Detected</strong>
                     <p style={{ marginTop: "0.5rem" }}>{deleteConflict.error}</p>
                   </div>
                   <p className="small muted" style={{ marginTop: "0.75rem" }}>

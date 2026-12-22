@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { PaginationBar } from "../components/PaginationBar.jsx";
 import { SectionCard } from "../components/SectionCard.jsx";
+import { Search, ShieldCheck, Trash2, X } from "lucide-react";
 
 function formatPKR(val) {
   const num = Number(val || 0);
@@ -127,7 +128,7 @@ export function TopDeletedTransactionsPage({ context }) {
     setError("");
     try {
       await api.topRestoreTransaction(restoreItem.transaction_type, restoreItem.id);
-      setSuccessMsg(`Transaction #${restoreItem.reference_no || restoreItem.id} restored successfully!`);
+      setSuccessMsg(`Transaction #${restoreItem.reference_no || restoreItem.id} restored successfully.`);
       setRestoreItem(null);
       if (inspectItem && inspectItem.id === restoreItem.id) {
         setInspectItem(null);
@@ -153,16 +154,16 @@ export function TopDeletedTransactionsPage({ context }) {
               width: "48px",
               height: "48px",
               borderRadius: "14px",
-              background: "rgba(239, 68, 68, 0.15)",
-              color: "#ef4444",
+              background: "var(--danger-bg)",
+              color: "var(--danger)",
               fontSize: "1.5rem",
               flexShrink: 0
             }}
           >
-            🗑️
+            <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
           </div>
           <div>
-            <h1 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 700 }}>
+            <h1 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 600 }}>
               Deleted Transactions Audit & Restoration
             </h1>
             <p className="muted" style={{ margin: "0.25rem 0 0 0", fontSize: "0.88rem" }}>
@@ -178,7 +179,7 @@ export function TopDeletedTransactionsPage({ context }) {
           disabled={loading}
           title="Refresh deleted records"
         >
-          🔄 Refresh
+          Refresh
         </button>
       </div>
 
@@ -195,19 +196,19 @@ export function TopDeletedTransactionsPage({ context }) {
 
         <div className="stat-card">
           <span className="muted small">Voided Sales Volume</span>
-          <strong style={{ fontSize: "1.35rem", color: "#f87171" }}>{formatPKR(stats.voidedSalesAmount)}</strong>
+          <strong style={{ fontSize: "1.35rem", color: "var(--danger)" }}>{formatPKR(stats.voidedSalesAmount)}</strong>
           <span className="muted small">{stats.voidedSalesCount || 0} voided sale invoices</span>
         </div>
 
         <div className="stat-card">
           <span className="muted small">Voided Purchases Volume</span>
-          <strong style={{ fontSize: "1.35rem", color: "#fb923c" }}>{formatPKR(stats.voidedPurchasesAmount)}</strong>
+          <strong style={{ fontSize: "1.35rem", color: "var(--warning)" }}>{formatPKR(stats.voidedPurchasesAmount)}</strong>
           <span className="muted small">{stats.voidedPurchasesCount || 0} voided purchase bills</span>
         </div>
 
         <div className="stat-card">
           <span className="muted small">Voided Expenses</span>
-          <strong style={{ fontSize: "1.35rem", color: "#a855f7" }}>{formatPKR(stats.voidedExpensesAmount)}</strong>
+          <strong style={{ fontSize: "1.35rem", color: "var(--primary)" }}>{formatPKR(stats.voidedExpensesAmount)}</strong>
           <span className="muted small">{stats.voidedExpensesCount || 0} voided expense items</span>
         </div>
       </div>
@@ -220,7 +221,7 @@ export function TopDeletedTransactionsPage({ context }) {
         {/* Responsive Filter Toolbar */}
         <form className="table-filter-bar wrap" onSubmit={handleSearchSubmit}>
           <div className="search-field">
-            <span className="search-icon">🔍</span>
+            <span className="search-icon"><Search size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <input
               type="text"
               placeholder="Search by invoice #, party, reason, staff name..."
@@ -237,7 +238,7 @@ export function TopDeletedTransactionsPage({ context }) {
                 }}
                 title="Clear search"
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             )}
           </div>
@@ -305,8 +306,8 @@ export function TopDeletedTransactionsPage({ context }) {
           </div>
         ) : transactions.length === 0 ? (
           <div style={{ padding: "3rem 1rem", textAlign: "center" }} className="muted">
-            <p style={{ fontSize: "2.2rem", margin: "0 0 0.5rem 0" }}>🛡️</p>
-            <h3 style={{ margin: "0 0 0.35rem 0" }}>No deleted transactions found</h3>
+            <p style={{ fontSize: "2.2rem", margin: "0 0 0.5rem 0" }}><ShieldCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></p>
+            <h3 style={{ margin: "0 0 0.25rem 0" }}>No deleted transactions found</h3>
             <p style={{ margin: 0 }}>No records match the current filters or no transactions have been deleted yet.</p>
           </div>
         ) : (
@@ -320,7 +321,7 @@ export function TopDeletedTransactionsPage({ context }) {
                   <th style={{ width: "14%" }}>Deleted Timing</th>
                   <th style={{ width: "16%" }}>Deleted By</th>
                   <th style={{ width: "16%" }}>Reason</th>
-                  <th className="sticky-actions-cell" style={{ textAlign: "right", minWidth: "140px" }}>Actions</th>
+                  <th className="sticky-actions-cell" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", minWidth: "140px" }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -342,8 +343,8 @@ export function TopDeletedTransactionsPage({ context }) {
                     <tr key={`${item.transaction_type}-${item.id}`}>
                       {/* Transaction Column: Badge + Reference # + Party */}
                       <td>
-                        <div style={{ display: "flex", flexDirection: "column", gap: "0.2rem" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
                             <span className={`badge ${typeClass}`}>
                               {typeLabel}
                             </span>
@@ -430,26 +431,26 @@ export function TopDeletedTransactionsPage({ context }) {
                           <button
                             type="button"
                             className="secondary-btn btn-sm"
-                            style={{ padding: "0.32rem 0.6rem", fontSize: "0.8rem" }}
+                            style={{ padding: "0.25rem 0.5rem", fontSize: "0.8rem" }}
                             onClick={() => handleInspect(item)}
                             title="Inspect items & audit"
                           >
-                            👁️ Inspect
+                            Inspect
                           </button>
                           <button
                             type="button"
                             className="primary-btn btn-sm"
                             style={{
-                              padding: "0.32rem 0.6rem",
+                              padding: "0.25rem 0.5rem",
                               fontSize: "0.8rem",
-                              background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
-                              borderColor: "#10b981",
-                              color: "#fff"
+                              background: "var(--positive)",
+                              borderColor: "var(--positive)",
+                              color: "var(--primary-contrast)"
                             }}
                             onClick={() => setRestoreItem(item)}
                             title="Restore transaction"
                           >
-                            ♻️ Restore
+                             Restore
                           </button>
                         </div>
                       </td>
@@ -487,7 +488,7 @@ export function TopDeletedTransactionsPage({ context }) {
                 <span className="badge badge-danger">DELETED / VOIDED</span>
               </div>
               <button type="button" className="close-btn" onClick={() => setInspectItem(null)}>
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
 
@@ -495,15 +496,15 @@ export function TopDeletedTransactionsPage({ context }) {
               {/* Audit Warning Box */}
               <div
                 style={{
-                  background: "rgba(239, 68, 68, 0.08)",
-                  border: "1px solid rgba(239, 68, 68, 0.25)",
+                  background: "var(--danger-bg)",
+                  border: "1px solid var(--danger-border)",
                   borderRadius: "10px",
                   padding: "1rem",
                   marginBottom: "1.25rem"
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.5rem" }}>
-                  <strong style={{ color: "#ef4444" }}>🗑️ Deletion Audit Record</strong>
+                  <strong style={{ color: "var(--danger)" }}>Deletion Audit Record</strong>
                   <span className="muted small">{formatDate(inspectItem.deleted_at)}</span>
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem", fontSize: "0.9rem" }}>
@@ -514,7 +515,7 @@ export function TopDeletedTransactionsPage({ context }) {
                   </div>
                   <div>
                     <span className="muted small">Reason Provided:</span>
-                    <div style={{ marginTop: "0.2rem", fontWeight: "600", color: "#f87171" }}>
+                    <div style={{ marginTop: "0.25rem", fontWeight: "600", color: "var(--danger)" }}>
                       "{inspectItem.deletion_reason || "No reason specified"}"
                     </div>
                   </div>
@@ -558,8 +559,8 @@ export function TopDeletedTransactionsPage({ context }) {
                           <th style={{ minWidth: "130px", whiteSpace: "nowrap" }}>Variant / Storage</th>
                           <th style={{ minWidth: "140px", whiteSpace: "nowrap" }}>IMEI / Serial</th>
                           <th style={{ minWidth: "65px", textAlign: "center", whiteSpace: "nowrap" }}>Qty</th>
-                          <th style={{ minWidth: "110px", textAlign: "right", whiteSpace: "nowrap" }}>Unit Price</th>
-                          <th style={{ minWidth: "110px", textAlign: "right", whiteSpace: "nowrap" }}>Total</th>
+                          <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Unit Price</th>
+                          <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Total</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -606,15 +607,15 @@ export function TopDeletedTransactionsPage({ context }) {
                 type="button"
                 className="primary-btn"
                 style={{
-                  background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
-                  borderColor: "#10b981"
+                  background: "var(--positive)",
+                  borderColor: "var(--positive)"
                 }}
                 onClick={() => {
                   setRestoreItem(inspectItem);
                   setInspectItem(null);
                 }}
               >
-                ♻️ Restore This Transaction
+                 Restore This Transaction
               </button>
             </div>
           </div>
@@ -633,21 +634,21 @@ export function TopDeletedTransactionsPage({ context }) {
                 disabled={isRestoring}
                 onClick={() => setRestoreItem(null)}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
 
             <div className="modal-body">
               <div
                 style={{
-                  background: "rgba(16, 185, 129, 0.1)",
-                  border: "1px solid rgba(16, 185, 129, 0.3)",
+                  background: "var(--positive-bg)",
+                  border: "1px solid var(--positive-border)",
                   borderRadius: "10px",
                   padding: "1rem",
                   marginBottom: "1rem"
                 }}
               >
-                <h4 style={{ color: "#10b981", margin: "0 0 0.5rem 0" }}>♻️ Restoring to Active Status</h4>
+                <h4 style={{ color: "var(--positive)", margin: "0 0 0.5rem 0" }}> Restoring to Active Status</h4>
                 <p style={{ margin: 0, fontSize: "0.9rem" }}>
                   You are about to restore transaction <strong>#{restoreItem.reference_no || restoreItem.id}</strong> belonging to <strong>{restoreItem.business_name}</strong>.
                 </p>
@@ -673,7 +674,7 @@ export function TopDeletedTransactionsPage({ context }) {
 
                 <div style={{ marginTop: "0.5rem", padding: "0.75rem", background: "var(--surface-strong)", borderRadius: "8px" }}>
                   <strong>What will happen upon restoration:</strong>
-                  <ul style={{ margin: "0.35rem 0 0 1.25rem", padding: 0, fontSize: "0.85rem" }}>
+                  <ul style={{ margin: "0.25rem 0 0 1.25rem", padding: 0, fontSize: "0.85rem" }}>
                     <li>The transaction will be set back to active (`is_deleted = 0`).</li>
                     <li>Associated stock/inventory and mobile IMEI unit statuses will be restored.</li>
                     <li>The action will be recorded in the system audit trail with your admin credentials.</li>
@@ -696,8 +697,8 @@ export function TopDeletedTransactionsPage({ context }) {
                 className="primary-btn"
                 disabled={isRestoring}
                 style={{
-                  background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
-                  borderColor: "#10b981"
+                  background: "var(--positive)",
+                  borderColor: "var(--positive)"
                 }}
                 onClick={handleConfirmRestore}
               >

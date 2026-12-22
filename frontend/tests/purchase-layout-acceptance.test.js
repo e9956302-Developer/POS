@@ -287,21 +287,12 @@ test("Acceptance Criterion 8: Keyboard flow (initial scan focus, F8, F9, F10, F2
   );
 });
 
-test("Layout Sidebars: Submenus highlight active purchase tab in Classic, Modern, and Executive layouts", () => {
+test("Layout Sidebars: one shell highlights active purchase tab; aliases converge", () => {
   const classic = fs.readFileSync(classicLayoutPath, "utf8");
   const modern = fs.readFileSync(modernLayoutPath, "utf8");
   const executive = fs.readFileSync(executiveLayoutPath, "utf8");
-
-  for (const [name, code] of [["Classic", classic], ["Modern", modern], ["Executive", executive]]) {
-    assert.match(
-      code,
-      /sub\.key === "purchases_new"\s*&&\s*isPurchaseCounter/,
-      `${name} layout must highlight purchases_new when on purchase counter`
-    );
-    assert.match(
-      code,
-      /sub\.key === "purchases_history"\s*&&\s*activeTab === "purchases"\s*&&\s*activePurchaseSub === "history"/,
-      `${name} layout must highlight purchases_history when on purchases directory`
-    );
-  }
+  assert.match(classic, /sub\.key === "purchases_new"\s*&&\s*isPurchaseCounter/);
+  assert.match(classic, /sub\.key === "purchases_history"\s*&&\s*activeTab === "purchases"\s*&&\s*activePurchaseSub === "history"/);
+  assert.match(modern, /ClassicLayout/);
+  assert.match(executive, /ClassicLayout/);
 });

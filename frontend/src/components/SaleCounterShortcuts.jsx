@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { Keyboard, X } from "lucide-react";
 
 export function SaleCounterShortcuts() {
   const [isOpen, setIsOpen] = useState(false);
@@ -48,7 +49,7 @@ export function SaleCounterShortcuts() {
         style={{
           fontSize: "0.75rem",
           fontWeight: "500",
-          color: "var(--text-muted, #94a3b8)",
+          color: "var(--text-muted)",
           userSelect: "none",
           whiteSpace: "nowrap"
         }}
@@ -78,7 +79,7 @@ export function SaleCounterShortcuts() {
           cursor: "pointer"
         }}
       >
-        <span>⌨</span>
+        <span><Keyboard size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
         <span>Shortcuts</span>
       </button>
 
@@ -91,11 +92,11 @@ export function SaleCounterShortcuts() {
             top: "calc(100% + 4px)",
             right: 0,
             zIndex: 1000,
-            background: "var(--surface, #1e293b)",
-            border: "1px solid var(--border, #334155)",
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
             borderRadius: "8px",
-            boxShadow: "0 10px 25px rgba(0,0,0,0.45)",
-            padding: "0.6rem 0.8rem",
+            boxShadow: "var(--shadow-md)",
+            padding: "0.5rem 0.75rem",
             minWidth: "15.5rem",
             color: "var(--text)"
           }}
@@ -106,11 +107,11 @@ export function SaleCounterShortcuts() {
               justifyContent: "space-between",
               alignItems: "center",
               marginBottom: "0.5rem",
-              paddingBottom: "0.3rem",
+              paddingBottom: "0.25rem",
               borderBottom: "1px solid var(--border)"
             }}
           >
-            <span style={{ fontSize: "0.75rem", fontWeight: "700", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.03em" }}>
+            <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--text-muted)", }}>
               Keyboard Shortcuts
             </span>
             <button
@@ -120,30 +121,30 @@ export function SaleCounterShortcuts() {
               style={{ fontSize: "0.75rem", padding: "0 4px", color: "var(--text-muted)", cursor: "pointer" }}
               aria-label="Close shortcuts"
             >
-              ✕
+              <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
             </button>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", fontSize: "0.8rem" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", fontSize: "0.8rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
-              <kbd style={{ background: "var(--surface-hover, #334155)", padding: "2px 6px", borderRadius: "4px", border: "1px solid var(--border)", fontSize: "0.75rem", fontWeight: "600" }}>
+              <kbd style={{ background: "var(--surface-hover)", padding: "2px 4px", borderRadius: "4px", border: "1px solid var(--border)", fontSize: "0.75rem", fontWeight: "600" }}>
                 F2 / Ctrl+Enter
               </kbd>
               <span style={{ color: "var(--text)", fontWeight: "500" }}>Complete Sale</span>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
-              <kbd style={{ background: "var(--surface-hover, #334155)", padding: "2px 6px", borderRadius: "4px", border: "1px solid var(--border)", fontSize: "0.75rem", fontWeight: "600" }}>
+              <kbd style={{ background: "var(--surface-hover)", padding: "2px 4px", borderRadius: "4px", border: "1px solid var(--border)", fontSize: "0.75rem", fontWeight: "600" }}>
                 F8
               </kbd>
               <span style={{ color: "var(--text)", fontWeight: "500" }}>Scan Field</span>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
-              <kbd style={{ background: "var(--surface-hover, #334155)", padding: "2px 6px", borderRadius: "4px", border: "1px solid var(--border)", fontSize: "0.75rem", fontWeight: "600" }}>
+              <kbd style={{ background: "var(--surface-hover)", padding: "2px 4px", borderRadius: "4px", border: "1px solid var(--border)", fontSize: "0.75rem", fontWeight: "600" }}>
                 F9
               </kbd>
               <span style={{ color: "var(--text)", fontWeight: "500" }}>Discount</span>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
-              <kbd style={{ background: "var(--surface-hover, #334155)", padding: "2px 6px", borderRadius: "4px", border: "1px solid var(--border)", fontSize: "0.75rem", fontWeight: "600" }}>
+              <kbd style={{ background: "var(--surface-hover)", padding: "2px 4px", borderRadius: "4px", border: "1px solid var(--border)", fontSize: "0.75rem", fontWeight: "600" }}>
                 F10
               </kbd>
               <span style={{ color: "var(--text)", fontWeight: "500" }}>Payment Modes</span>

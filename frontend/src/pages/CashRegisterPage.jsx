@@ -86,7 +86,7 @@ export function CashRegisterPage({ context }) {
         subtitle={t("cash_register.reconcile_subtitle", "Open, reconcile, close, and verify daily branch cash.")}
         action={
           <button className="primary-btn" type="button" onClick={loadSession}>
-            🔄 {t("cash_register.refresh", "Refresh")}
+            {t("cash_register.refresh", "Refresh")}
           </button>
         }
       >

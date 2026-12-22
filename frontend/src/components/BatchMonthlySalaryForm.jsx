@@ -5,6 +5,7 @@ import { SalaryVoucherModal } from "./SalaryVoucherModal.jsx";
 import { StatCard } from "./StatCard.jsx";
 import { SectionCard } from "./SectionCard.jsx";
 import { ConfirmModal } from "./ConfirmModal.jsx";
+import { Ban, CircleCheck, Hourglass, Receipt, RefreshCw } from "lucide-react";
 
 /**
  * BatchMonthlySalaryForm - Unified Batch Processing Screen for ALL Employees
@@ -17,7 +18,7 @@ import { ConfirmModal } from "./ConfirmModal.jsx";
  * - Bulk actions: Apply bonus to all, Copy first row's bonus to all, Reset all adjustments.
  * - Totals footer row summing all columns and excluding invalid rows.
  * - All-or-nothing validation preventing partial saves.
- * - In-memory pagination / view limits so large rosters remain blazing fast.
+ * - In-memory pagination / view limits so large rosters remain fast.
  * - Month-wise previously disbursed salary report & historical voucher slips displayed right below the batch table.
  */
 export function BatchMonthlySalaryForm({
@@ -660,18 +661,17 @@ export function BatchMonthlySalaryForm({
           justifyContent: "space-between",
           alignItems: "center",
           flexWrap: "wrap",
-          gap: "14px",
+          gap: "12px",
           padding: "1.25rem",
           background: "var(--surface)",
           borderRadius: "12px",
           border: "1px solid var(--border)",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.04)"
+          boxShadow: "var(--shadow-sm)"
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <span style={{ fontSize: "1.8rem" }}>⚡</span>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: "800" }}>
+            <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 600 }}>
               Batch Monthly Salary Processing
             </h2>
             <div style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginTop: "2px" }}>
@@ -681,26 +681,26 @@ export function BatchMonthlySalaryForm({
         </div>
 
         {/* Top Controls: Month Selector, Branch & Top Save All */}
-        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-          <label style={{ display: "flex", alignItems: "center", gap: "6px", margin: 0, fontWeight: "700" }}>
-            <span style={{ fontSize: "0.88rem" }}>🗓️ Month:</span>
+        <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: "4px", margin: 0, fontWeight: 600 }}>
+            <span style={{ fontSize: "0.88rem" }}>Month:</span>
             <input
               type="month"
               value={salaryMonth}
               onChange={(e) => setSalaryMonth(e.target.value)}
               className="input-text"
-              style={{ width: "auto", padding: "6px 10px", fontWeight: "700" }}
+              style={{ width: "auto", padding: "4px 8px", fontWeight: 600 }}
             />
           </label>
 
           {context?.branches && context.branches.length > 1 && (
-            <label style={{ display: "flex", alignItems: "center", gap: "6px", margin: 0 }}>
-              <span style={{ fontSize: "0.88rem" }}>🏢 Branch:</span>
+            <label style={{ display: "flex", alignItems: "center", gap: "4px", margin: 0 }}>
+              <span style={{ fontSize: "0.88rem" }}>Branch:</span>
               <select
                 value={branchFilter}
                 onChange={(e) => setBranchFilter(e.target.value)}
                 className="input-select"
-                style={{ width: "auto", padding: "6px 10px" }}
+                style={{ width: "auto", padding: "4px 8px" }}
               >
                 <option value="">All Branches</option>
                 {context.branches.map((b) => (
@@ -716,15 +716,15 @@ export function BatchMonthlySalaryForm({
             onClick={handleSaveAll}
             disabled={saving || loading || totals.eligibleCount === 0 || !canCreate}
             style={{
-              padding: "8px 18px",
-              fontWeight: "800",
+              padding: "8px 16px",
+              fontWeight: 600,
               fontSize: "0.95rem",
               background: totals.invalidCount > 0 ? "var(--danger)" : "var(--primary)",
-              color: "var(--primary-contrast, #ffffff)"
+              color: "var(--primary-contrast)"
             }}
             title={!canCreate ? "Permission denied: Cannot disburse salaries" : totals.invalidCount > 0 ? "Errors exist on some rows" : "Save and disburse for all eligible employees"}
           >
-            {saving ? "Saving All..." : `💾 Save All (${totals.eligibleCount} Staff)`}
+            {saving ? "Saving All..." : `Save All (${totals.eligibleCount} Staff)`}
           </button>
         </div>
       </div>
@@ -733,18 +733,18 @@ export function BatchMonthlySalaryForm({
       {successMessage && (
         <div
           style={{
-            padding: "0.85rem 1.25rem",
+            padding: "0.75rem 1.25rem",
             background: "var(--positive-bg)",
-            border: "1px solid var(--positive-border, rgba(16, 185, 129, 0.4))",
+            border: "1px solid var(--positive-border)",
             borderRadius: "10px",
             color: "var(--positive)",
-            fontWeight: "700",
+            fontWeight: 600,
             display: "flex",
             alignItems: "center",
-            gap: "10px"
+            gap: "8px"
           }}
         >
-          <span style={{ fontSize: "1.4rem" }}>✅</span>
+          <span style={{ fontSize: "1.4rem" }}><CircleCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
           <div>{successMessage}</div>
         </div>
       )}
@@ -755,20 +755,20 @@ export function BatchMonthlySalaryForm({
           style={{
             padding: "1rem 1.25rem",
             background: "var(--danger-bg)",
-            border: "1px solid var(--danger-border, rgba(239, 68, 68, 0.4))",
+            border: "1px solid var(--danger-border)",
             borderRadius: "10px",
             color: "var(--danger)",
             display: "flex",
             flexDirection: "column",
-            gap: "6px"
+            gap: "4px"
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: "800", fontSize: "0.98rem" }}>
-            <span>⛔</span>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 600, fontSize: "0.98rem" }}>
+            <span><Ban size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <span>{error}</span>
           </div>
           {validationErrors.length > 0 && (
-            <ul style={{ margin: "4px 0 0 24px", padding: 0, fontSize: "0.85rem", color: "#b91c1c" }}>
+            <ul style={{ margin: "4px 0 0 24px", padding: 0, fontSize: "0.85rem", color: "var(--danger)" }}>
               {validationErrors.map((errText, idx) => (
                 <li key={idx} style={{ marginBottom: "2px" }}>{errText}</li>
               ))}
@@ -785,22 +785,22 @@ export function BatchMonthlySalaryForm({
           alignItems: "center",
           flexWrap: "wrap",
           gap: "12px",
-          padding: "0.85rem 1.25rem",
-          background: "var(--surface-sunken, rgba(0,0,0,0.03))",
+          padding: "0.75rem 1.25rem",
+          background: "var(--surface-sunken)",
           borderRadius: "10px",
           border: "1px solid var(--border)"
         }}
       >
         {/* Search & Department Filters */}
-        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap", flex: 1 }}>
+        <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", flex: 1 }}>
           <div style={{ minWidth: "220px", flex: "1 1 220px" }}>
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="🔍 Search employee name or ID..."
+              placeholder="Search employee name or ID..."
               className="input-text"
-              style={{ width: "100%", padding: "7px 12px" }}
+              style={{ width: "100%", padding: "8px 12px" }}
             />
           </div>
 
@@ -809,7 +809,7 @@ export function BatchMonthlySalaryForm({
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
               className="input-select"
-              style={{ width: "auto", padding: "7px 12px" }}
+              style={{ width: "auto", padding: "8px 12px" }}
             >
               <option value="all">All Roles / Designations ({rows.length})</option>
               {uniqueDesignations.map((desig) => (
@@ -831,7 +831,7 @@ export function BatchMonthlySalaryForm({
               value={bulkBonusValue}
               onChange={(e) => setBulkBonusValue(e.target.value)}
               className="input-text"
-              style={{ width: "120px", padding: "6px 8px" }}
+              style={{ width: "120px", padding: "4px 8px" }}
             />
             <button
               type="button"
@@ -849,7 +849,7 @@ export function BatchMonthlySalaryForm({
             onClick={handleCopyFirstRowBonus}
             title="Copy the bonus value from the first row to all other rows"
           >
-            📋 Copy 1st Bonus
+            Copy 1st Bonus
           </button>
 
           <button
@@ -857,7 +857,7 @@ export function BatchMonthlySalaryForm({
             className="ghost-btn btn-sm"
             onClick={handleResetAllOverrides}
             title="Clear all manual edits and restore formula computations"
-            style={{ color: "#f59e0b" }}
+            style={{ color: "var(--warning)" }}
           >
             ↺ Reset All Overrides
           </button>
@@ -892,7 +892,7 @@ export function BatchMonthlySalaryForm({
             {loading ? (
               <tr>
                 <td colSpan="8" style={{ textAlign: "center", padding: "3rem", color: "var(--text-muted)" }}>
-                  ⏳ Loading employees and calculating monthly preview data...
+                  <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Loading employees and calculating monthly preview data...
                 </td>
               </tr>
             ) : paginatedRows.length === 0 ? (
@@ -915,14 +915,14 @@ export function BatchMonthlySalaryForm({
                   Number(row.deductions || 0) !== Number(row.prefilledDeductions || 0);
 
                 const rowBg = row.hasError
-                  ? "rgba(239, 68, 68, 0.08)"
+                  ? "var(--danger-bg)"
                   : row.isAlreadyPaid
-                  ? "rgba(16, 185, 129, 0.04)"
+                  ? "var(--positive-bg)"
                   : isRowEdited
-                  ? "rgba(245, 158, 11, 0.04)"
+                  ? "var(--warning-bg)"
                   : "transparent";
 
-                const rowBorder = row.hasError ? "2px solid #ef4444" : "none";
+                const rowBorder = row.hasError ? "2px solid var(--danger)" : "none";
 
                 return (
                   <tr
@@ -942,9 +942,9 @@ export function BatchMonthlySalaryForm({
                     <td>
                       <div style={{ display: "flex", flexDirection: "column" }}>
                         <strong style={{ fontSize: "0.95rem" }}>{row.employeeName}</strong>
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "2px" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "4px", marginTop: "2px" }}>
                           <span className="small muted">ID: #{row.employeeId}</span>
-                          <span className="status-pill status-info" style={{ fontSize: "0.7rem", padding: "1px 6px" }}>
+                          <span className="status-pill status-info" style={{ fontSize: "0.7rem", padding: "1px 4px" }}>
                             {row.designation}
                           </span>
                         </div>
@@ -961,14 +961,14 @@ export function BatchMonthlySalaryForm({
                         ) : (
                           <span
                             className="status-pill status-danger"
-                            style={{ fontSize: "0.72rem", fontWeight: "700" }}
+                            style={{ fontSize: "0.72rem", fontWeight: 600 }}
                             title="Base monthly salary is not configured on employee roster."
                           >
-                            ⛔ No Base Salary
+                            <Ban size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> No Base Salary
                           </span>
                         )}
                         {row.errorMessage && (
-                          <div style={{ fontSize: "0.72rem", color: "#ef4444", fontWeight: "600", marginTop: "2px" }}>
+                          <div style={{ fontSize: "0.72rem", color: "var(--danger)", fontWeight: "600", marginTop: "2px" }}>
                             {row.errorMessage}
                           </div>
                         )}
@@ -993,7 +993,7 @@ export function BatchMonthlySalaryForm({
                           }}
                         />
                         {row.isBonusEdited && Number(row.bonus) !== row.prefilledBonus && (
-                          <span style={{ fontSize: "0.7rem", color: "#f59e0b" }}>
+                          <span style={{ fontSize: "0.7rem", color: "var(--warning)" }}>
                             prefilled: {row.prefilledBonus}
                           </span>
                         )}
@@ -1018,7 +1018,7 @@ export function BatchMonthlySalaryForm({
                           }}
                         />
                         {row.pendingAdvanceTotal > 0 && (
-                          <span style={{ fontSize: "0.7rem", color: "#f59e0b", fontWeight: "600" }}>
+                          <span style={{ fontSize: "0.7rem", color: "var(--warning)", fontWeight: "600" }}>
                             Loan: Rs. {row.pendingAdvanceTotal.toLocaleString()}
                           </span>
                         )}
@@ -1046,9 +1046,9 @@ export function BatchMonthlySalaryForm({
                       <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
                         <strong
                           style={{
-                            color: "#10b981",
+                            color: "var(--positive)",
                             fontSize: "1.05rem",
-                            fontWeight: "800",
+                            fontWeight: 600,
                             padding: "4px 0"
                           }}
                         >
@@ -1065,20 +1065,20 @@ export function BatchMonthlySalaryForm({
                       {row.isAlreadyPaid ? (
                         <span
                           className="status-pill status-success"
-                          style={{ fontSize: "0.75rem", fontWeight: "700" }}
+                          style={{ fontSize: "0.75rem", fontWeight: 600 }}
                           title={`Salary was already disbursed on ${row.existingSalary?.payment_date || ""}`}
                         >
-                          ✅ Paid
+                          <CircleCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Paid
                         </span>
                       ) : !row.hasBaseSalary ? (
                         <span className="status-pill status-danger" style={{ fontSize: "0.72rem" }}>
-                          ⛔ Blocked
+                          <Ban size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Blocked
                         </span>
                       ) : isRowEdited ? (
                         <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                           <span
                             className="status-pill status-warning"
-                            style={{ fontSize: "0.72rem", padding: "1px 6px" }}
+                            style={{ fontSize: "0.72rem", padding: "1px 4px" }}
                             title="Admin modified adjustments"
                           >
                             adjusted
@@ -1096,7 +1096,7 @@ export function BatchMonthlySalaryForm({
                       ) : (
                         <span
                           className="status-pill status-info"
-                          style={{ fontSize: "0.72rem", padding: "1px 6px" }}
+                          style={{ fontSize: "0.72rem", padding: "1px 4px" }}
                           title="All values calculated automatically from base formula"
                         >
                           auto
@@ -1111,20 +1111,20 @@ export function BatchMonthlySalaryForm({
 
           {/* TOTALS FOOTER ROW (SUM OF ALL COLUMNS, EXCLUDING INVALID) */}
           <tfoot style={{ position: "sticky", bottom: 0, zIndex: 2, background: "var(--surface)", borderTop: "2px solid var(--border)" }}>
-            <tr style={{ fontWeight: "800", background: "var(--surface-sunken, rgba(0,0,0,0.06))" }}>
-              <td colSpan="2" style={{ padding: "10px 12px", fontSize: "0.92rem" }}>
+            <tr style={{ fontWeight: 600, background: "var(--surface-sunken)" }}>
+              <td colSpan="2" style={{ padding: "8px 12px", fontSize: "0.92rem" }}>
                 <span>TOTALS ({totals.eligibleCount} Eligible Staff):</span>
                 {totals.invalidCount > 0 && (
-                  <span style={{ fontSize: "0.75rem", color: "#ef4444", marginLeft: "8px", fontWeight: "600" }}>
+                  <span style={{ fontSize: "0.75rem", color: "var(--danger)", marginLeft: "8px", fontWeight: "600" }}>
                     ({totals.invalidCount} excluded due to missing base salary)
                   </span>
                 )}
               </td>
               <td>Rs. {totals.totalBase.toLocaleString()}</td>
-              <td style={{ color: "#10b981" }}>+Rs. {totals.totalBonus.toLocaleString()}</td>
-              <td style={{ color: "#f59e0b" }}>-Rs. {totals.totalAdvance.toLocaleString()}</td>
-              <td style={{ color: "#ef4444" }}>-Rs. {totals.totalDeductions.toLocaleString()}</td>
-              <td style={{ color: "#10b981", fontSize: "1.1rem", fontWeight: "900" }}>
+              <td style={{ color: "var(--positive)" }}>+Rs. {totals.totalBonus.toLocaleString()}</td>
+              <td style={{ color: "var(--warning)" }}>-Rs. {totals.totalAdvance.toLocaleString()}</td>
+              <td style={{ color: "var(--danger)" }}>-Rs. {totals.totalDeductions.toLocaleString()}</td>
+              <td style={{ color: "var(--positive)", fontSize: "1.1rem", fontWeight: 600 }}>
                 Rs. {totals.totalNet.toLocaleString()}
               </td>
               <td style={{ textAlign: "center", fontSize: "0.82rem", color: "var(--text-muted)" }}>
@@ -1142,7 +1142,7 @@ export function BatchMonthlySalaryForm({
           justifyContent: "space-between",
           alignItems: "center",
           flexWrap: "wrap",
-          gap: "10px",
+          gap: "8px",
           padding: "0.5rem 0.5rem"
         }}
       >
@@ -1158,7 +1158,7 @@ export function BatchMonthlySalaryForm({
                 setCurrentPage(1);
               }}
               className="input-select"
-              style={{ width: "auto", padding: "2px 6px", fontSize: "0.82rem" }}
+              style={{ width: "auto", padding: "2px 4px", fontSize: "0.82rem" }}
             >
               <option value="10">10</option>
               <option value="25">25</option>
@@ -1170,7 +1170,7 @@ export function BatchMonthlySalaryForm({
         </div>
 
         {pageSize !== "all" && totalPages > 1 && (
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
             <button
               type="button"
               className="ghost-btn btn-sm"
@@ -1179,7 +1179,7 @@ export function BatchMonthlySalaryForm({
             >
               ◀ Prev
             </button>
-            <span style={{ fontSize: "0.85rem", fontWeight: "700" }}>
+            <span style={{ fontSize: "0.85rem", fontWeight: 600 }}>
               Page {currentPage} of {totalPages}
             </span>
             <button
@@ -1203,11 +1203,11 @@ export function BatchMonthlySalaryForm({
           border: "1px solid var(--border)",
           display: "flex",
           flexDirection: "column",
-          gap: "14px",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.04)"
+          gap: "12px",
+          boxShadow: "var(--shadow-sm)"
         }}
       >
-        <div style={{ fontWeight: "800", fontSize: "1rem" }}>
+        <div style={{ fontWeight: 600, fontSize: "1rem" }}>
           Disbursement Batch Configuration
         </div>
 
@@ -1278,8 +1278,8 @@ export function BatchMonthlySalaryForm({
           }}
         >
           <div>
-            <span style={{ fontSize: "0.95rem", fontWeight: "700" }}>Total Payout: </span>
-            <span style={{ fontSize: "1.45rem", fontWeight: "900", color: "#10b981", marginLeft: "4px" }}>
+            <span style={{ fontSize: "0.95rem", fontWeight: 600 }}>Total Payout: </span>
+            <span style={{ fontSize: "1.45rem", fontWeight: 600, color: "var(--positive)", marginLeft: "4px" }}>
               Rs. {totals.totalNet.toLocaleString()}
             </span>
             <span style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginLeft: "8px" }}>
@@ -1287,22 +1287,22 @@ export function BatchMonthlySalaryForm({
             </span>
           </div>
 
-          <div style={{ display: "flex", gap: "10px" }}>
+          <div style={{ display: "flex", gap: "8px" }}>
             <button
               type="button"
               className="primary-btn"
               onClick={handleSaveAll}
               disabled={saving || loading || totals.eligibleCount === 0 || !canCreate}
               style={{
-                padding: "10px 24px",
-                fontWeight: "800",
+                padding: "8px 24px",
+                fontWeight: 600,
                 fontSize: "1rem",
                 background: totals.invalidCount > 0 ? "var(--danger)" : "var(--primary)",
-                color: "var(--primary-contrast, #ffffff)"
+                color: "var(--primary-contrast)"
               }}
               title={!canCreate ? "Permission denied: Cannot disburse salaries" : totals.invalidCount > 0 ? "Fix highlighted errors before saving" : "Save All eligible monthly salaries"}
             >
-              {saving ? "Processing Batch..." : `💾 Save All (${totals.eligibleCount} Staff)`}
+              {saving ? "Processing Batch..." : `Save All (${totals.eligibleCount} Staff)`}
             </button>
           </div>
         </div>
@@ -1312,26 +1312,26 @@ export function BatchMonthlySalaryForm({
       {/* 5. MONTH-WISE SALARY DISBURSEMENT REPORT & HISTORICAL RECORDS */}
       {/* ======================================================== */}
       <SectionCard
-        title="📜 Previously Disbursed Salaries & Monthly Report"
+        title="Previously Disbursed Salaries & Monthly Report"
         subtitle={`Historical salary records for ${historyScope === "month" ? `month ${salaryMonth}` : "all recorded months"}, including bonuses, advances recovered, deductions, and net payouts.`}
         action={
           <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }} className="no-print">
-            <div style={{ display: "inline-flex", background: "var(--surface-sunken, rgba(0,0,0,0.04))", padding: "3px", borderRadius: "8px", border: "1px solid var(--border)" }}>
+            <div style={{ display: "inline-flex", background: "var(--surface-sunken)", padding: "3px", borderRadius: "8px", border: "1px solid var(--border)" }}>
               <button
                 type="button"
                 className={historyScope === "month" ? "primary-btn btn-sm" : "ghost-btn btn-sm"}
                 onClick={() => setHistoryScope("month")}
-                style={{ fontSize: "0.82rem", padding: "4px 10px" }}
+                style={{ fontSize: "0.82rem", padding: "4px 8px" }}
               >
-                📅 Selected Month ({salaryMonth})
+                Selected Month ({salaryMonth})
               </button>
               <button
                 type="button"
                 className={historyScope === "all" ? "primary-btn btn-sm" : "ghost-btn btn-sm"}
                 onClick={() => setHistoryScope("all")}
-                style={{ fontSize: "0.82rem", padding: "4px 10px" }}
+                style={{ fontSize: "0.82rem", padding: "4px 8px" }}
               >
-                🗓️ All Months History
+                All Months History
               </button>
             </div>
 
@@ -1342,7 +1342,7 @@ export function BatchMonthlySalaryForm({
               disabled={filteredHistory.length === 0}
               title="Export visible salary records to CSV"
             >
-              📥 Export CSV
+              Export CSV
             </button>
             <button
               type="button"
@@ -1351,15 +1351,15 @@ export function BatchMonthlySalaryForm({
               disabled={filteredHistory.length === 0}
               title="Print report"
             >
-              🖨️ Print
+              Print
             </button>
-            <button
+            <button aria-label="Refresh records"
               type="button"
               className="ghost-btn btn-sm"
               onClick={loadHistory}
               title="Refresh records"
             >
-              🔄
+              <RefreshCw size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
             </button>
           </div>
         }
@@ -1375,10 +1375,10 @@ export function BatchMonthlySalaryForm({
         </div>
 
         {/* Filter bar */}
-        <div style={{ marginBottom: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }} className="no-print">
+        <div style={{ marginBottom: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }} className="no-print">
           <input
             type="text"
-            placeholder="🔍 Search disbursed records by employee name, ID, or notes..."
+            placeholder="Search disbursed records by employee name, ID, or notes..."
             value={historySearch}
             onChange={(e) => setHistorySearch(e.target.value)}
             className="input-text"
@@ -1400,11 +1400,11 @@ export function BatchMonthlySalaryForm({
                 <th style={{ minWidth: "150px", whiteSpace: "nowrap" }}>Employee</th>
                 <th style={{ minWidth: "120px", whiteSpace: "nowrap" }}>Designation</th>
                 <th style={{ minWidth: "120px", whiteSpace: "nowrap" }}>Branch</th>
-                <th style={{ minWidth: "110px", textAlign: "right", whiteSpace: "nowrap" }}>Base Salary</th>
-                <th style={{ minWidth: "100px", textAlign: "right", whiteSpace: "nowrap" }}>Bonus (+)</th>
-                <th style={{ minWidth: "130px", textAlign: "right", whiteSpace: "nowrap" }}>Advance Ded. (-)</th>
-                <th style={{ minWidth: "120px", textAlign: "right", whiteSpace: "nowrap" }}>Other Ded. (-)</th>
-                <th style={{ minWidth: "130px", textAlign: "right", whiteSpace: "nowrap" }}>Net Salary Paid</th>
+                <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Base Salary</th>
+                <th style={{ minWidth: "100px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Bonus (+)</th>
+                <th style={{ minWidth: "130px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Advance Ded. (-)</th>
+                <th style={{ minWidth: "120px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Other Ded. (-)</th>
+                <th style={{ minWidth: "130px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Net Salary Paid</th>
                 <th style={{ minWidth: "100px", whiteSpace: "nowrap" }}>Method</th>
                 <th style={{ minWidth: "160px", whiteSpace: "nowrap" }}>Authorized By / Notes</th>
                 <th style={{ minWidth: "70px", textAlign: "center", whiteSpace: "nowrap" }} className="no-print">Slip</th>
@@ -1414,14 +1414,14 @@ export function BatchMonthlySalaryForm({
               {loadingHistory ? (
                 <tr>
                   <td colSpan="14" style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
-                    ⏳ Loading previously disbursed salary records...
+                    <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Loading previously disbursed salary records...
                   </td>
                 </tr>
               ) : filteredHistory.length === 0 ? (
                 <tr>
                   <td colSpan="14" style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
-                    <div style={{ fontSize: "1.6rem", marginBottom: "6px" }}>🧾</div>
-                    <div style={{ fontWeight: "700", fontSize: "1rem", color: "var(--text-primary)" }}>
+                    <div style={{ fontSize: "1.6rem", marginBottom: "4px" }}><Receipt size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></div>
+                    <div style={{ fontWeight: 600, fontSize: "1rem", color: "var(--text-primary)" }}>
                       {historyScope === "month"
                         ? `No Salaries Disbursed For ${salaryMonth} Yet`
                         : "No Historical Salary Disbursements Found"}
@@ -1437,7 +1437,7 @@ export function BatchMonthlySalaryForm({
                         className="secondary-btn btn-sm"
                         onClick={() => setHistoryScope("all")}
                       >
-                        🗓️ View All Months History
+                        View All Months History
                       </button>
                     )}
                   </td>
@@ -1450,25 +1450,25 @@ export function BatchMonthlySalaryForm({
                     </td>
                     <td>{s.payment_date}</td>
                     <td>
-                      <span style={{ fontWeight: "700", color: "#059669" }}>{s.salary_month}</span>
+                      <span style={{ fontWeight: 600, color: "var(--positive)" }}>{s.salary_month}</span>
                     </td>
                     <td>
-                      <div style={{ fontWeight: "700" }}>{s.employee_name}</div>
+                      <div style={{ fontWeight: 600 }}>{s.employee_name}</div>
                       <span className="small muted">ID: #{s.employee_id}</span>
                     </td>
                     <td>{s.designation}</td>
                     <td><span className="small">{s.branch_name}</span></td>
-                    <td style={{ textAlign: "right" }}>Rs. {Number(s.base_salary || 0).toLocaleString()}</td>
-                    <td style={{ textAlign: "right", color: "#10b981", fontWeight: "600" }}>
+                    <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Rs. {Number(s.base_salary || 0).toLocaleString()}</td>
+                    <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--positive)", fontWeight: "600" }}>
                       {Number(s.bonus || 0) > 0 ? `+Rs. ${Number(s.bonus).toLocaleString()}` : "Rs. 0"}
                     </td>
-                    <td style={{ textAlign: "right", color: "#f59e0b", fontWeight: "600" }}>
+                    <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--warning)", fontWeight: "600" }}>
                       {Number(s.advance_deduction || 0) > 0 ? `-Rs. ${Number(s.advance_deduction).toLocaleString()}` : "Rs. 0"}
                     </td>
-                    <td style={{ textAlign: "right", color: "#ef4444" }}>
+                    <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--danger)" }}>
                       {Number(s.deductions || 0) > 0 ? `-Rs. ${Number(s.deductions).toLocaleString()}` : "Rs. 0"}
                     </td>
-                    <td style={{ textAlign: "right", fontWeight: "800", color: "#10b981", fontSize: "1.05rem" }}>
+                    <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600, color: "var(--positive)", fontSize: "1.05rem" }}>
                       Rs. {Number(s.net_salary || 0).toLocaleString()}
                     </td>
                     <td>
@@ -1489,7 +1489,7 @@ export function BatchMonthlySalaryForm({
                         onClick={() => setViewingVoucher(s)}
                         title="View & print official salary payment voucher slip"
                       >
-                        🧾 Slip
+                        Slip
                       </button>
                     </td>
                   </tr>
@@ -1498,22 +1498,22 @@ export function BatchMonthlySalaryForm({
             </tbody>
             <tfoot>
               <tr className="accounting-total-row">
-                <td colSpan={6} style={{ fontWeight: "800" }}>
+                <td colSpan={6} style={{ fontWeight: 600 }}>
                   TOTAL DISBURSED SALARIES ({filteredHistory.length} Staff)
                 </td>
-                <td style={{ textAlign: "right", fontWeight: "700" }}>
+                <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
                   Rs. {Math.round(filteredHistory.reduce((s, r) => s + Number(r.base_salary || 0), 0)).toLocaleString()}
                 </td>
-                <td style={{ textAlign: "right", fontWeight: "700", color: "#10b981" }}>
+                <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600, color: "var(--positive)" }}>
                   +Rs. {Math.round(filteredHistory.reduce((s, r) => s + Number(r.bonus || 0), 0)).toLocaleString()}
                 </td>
-                <td style={{ textAlign: "right", fontWeight: "700", color: "#f59e0b" }}>
+                <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600, color: "var(--warning)" }}>
                   -Rs. {Math.round(filteredHistory.reduce((s, r) => s + Number(r.advance_deduction || 0), 0)).toLocaleString()}
                 </td>
-                <td style={{ textAlign: "right", fontWeight: "700", color: "#ef4444" }}>
+                <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600, color: "var(--danger)" }}>
                   -Rs. {Math.round(filteredHistory.reduce((s, r) => s + Number(r.deductions || 0), 0)).toLocaleString()}
                 </td>
-                <td style={{ textAlign: "right", fontWeight: "900", color: "#10b981", fontSize: "1.1rem" }}>
+                <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600, color: "var(--positive)", fontSize: "1.1rem" }}>
                   Rs. {Math.round(filteredHistory.reduce((s, r) => s + Number(r.net_salary || 0), 0)).toLocaleString()}
                 </td>
                 <td colSpan={2} style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import { openWhatsAppReminder } from "../utils/whatsapp.js";
+import { Receipt, X } from "lucide-react";
 
 /**
  * Universal Multi-Flow Receipt & Voucher Modal
@@ -80,30 +81,30 @@ export function ReceiptModal({
   let standardBadge = "";
 
   if (type === "sale") {
-    modalTitle = modalTitle || `🧾 Sale Receipt #${data.invoice_number || data.id}`;
+    modalTitle = modalTitle || `Sale Receipt #${data.invoice_number || data.id}`;
     thermalBadge = isUrdu ? "فروخت کی رسید / SALE RECEIPT" : "SALE RECEIPT";
     standardBadge = "TAX INVOICE";
   } else if (type === "purchase") {
-    modalTitle = modalTitle || `📦 Purchase Inward Voucher #${data.invoice_number || data.id}`;
+    modalTitle = modalTitle || `Purchase Inward Voucher #${data.invoice_number || data.id}`;
     thermalBadge = isUrdu ? "خریداری واؤچر / PURCHASE INWARD VOUCHER" : "PURCHASE INWARD VOUCHER";
     standardBadge = "PURCHASE PROCUREMENT VOUCHER";
   } else if (type === "return") {
     const isCustomer = data.return_type === "customer_return" || !data.return_type;
-    modalTitle = modalTitle || `↩️ ${isCustomer ? "Customer Sale Return" : "Vendor Purchase Return"} #${data.return_number || data.id}`;
+    modalTitle = modalTitle || `${isCustomer ? "Customer Sale Return" : "Vendor Purchase Return"} #${data.return_number || data.id}`;
     thermalBadge = isCustomer
       ? (isUrdu ? "واپسی و ریفنڈ سلپ / SALE RETURN & REFUND" : "SALE RETURN & REFUND")
       : (isUrdu ? "وینڈر واپسی سلپ / VENDOR RETURN (RMA)" : "VENDOR PURCHASE RETURN (RMA)");
     standardBadge = isCustomer ? "CREDIT NOTE / REFUND VOUCHER" : "DEBIT NOTE / VENDOR RETURN";
   } else if (type === "payment") {
     const isInward = data.direction === "in" || data.type === "sale" || !data.direction;
-    modalTitle = modalTitle || `💳 Payment Receipt #${data.voucher_number || data.id}`;
+    modalTitle = modalTitle || `Payment Receipt #${data.voucher_number || data.id}`;
     thermalBadge = isInward
       ? (isUrdu ? "ادائیگی کی رسید / CASH RECEIPT" : "PAYMENT RECEIPT (RECEIVED)")
       : (isUrdu ? "ادائیگی واؤچر / PAYMENT VOUCHER" : "PAYMENT VOUCHER (PAID OUT)");
     standardBadge = isInward ? "OFFICIAL CASH RECEIPT" : "DISBURSEMENT VOUCHER";
   } else if (type === "repair") {
     const isDelivered = data.status === "delivered" || data.is_delivery;
-    modalTitle = modalTitle || `🔧 Repair ${isDelivered ? "Delivery Receipt" : "Intake Slip"} #${data.ticket_number || data.id}`;
+    modalTitle = modalTitle || `Repair ${isDelivered ? "Delivery Receipt" : "Intake Slip"} #${data.ticket_number || data.id}`;
     thermalBadge = isDelivered
       ? (isUrdu ? "مرمت ڈلیوری رسید / REPAIR DELIVERY" : "REPAIR DELIVERY & SETTLEMENT")
       : (isUrdu ? "مرمت داخلہ سلپ / REPAIR CLAIM SLIP" : "REPAIR INTAKE CLAIM SLIP");
@@ -213,7 +214,7 @@ export function ReceiptModal({
             </div>
           </div>
           <button type="button" className="close-btn" onClick={onClose} aria-label="Close">
-            ✕
+            <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
           </button>
         </div>
 
@@ -248,7 +249,7 @@ export function ReceiptModal({
             >
               {/* Slip Header */}
               <div style={{ textAlign: "center", marginBottom: "0.5rem" }}>
-                <h3 className="receipt-company-title" style={{ margin: "0 0 2px", fontSize: "1.2rem", fontWeight: "900", letterSpacing: "0.8px", textTransform: "uppercase" }}>
+                <h3 className="receipt-company-title" style={{ margin: "0 0 2px", fontSize: "1.2rem", fontWeight: 600, letterSpacing: "0.8px", textTransform: "uppercase" }}>
                   {shopName}
                 </h3>
                 {/* Mono printed above branch name */}
@@ -272,11 +273,11 @@ export function ReceiptModal({
                     </div>
                   )}
                 </div>
-                <div style={{ fontSize: "0.80rem", fontWeight: "700" }}>Branch: {branchName}</div>
+                <div style={{ fontSize: "0.80rem", fontWeight: 600 }}>Branch: {branchName}</div>
                 {storePhone && <div style={{ fontSize: "0.74rem", color: "#222" }}>Tel: {storePhone}</div>}
                 <div style={{ fontSize: "0.70rem", color: "#444" }}>POS Billing & Inventory Management</div>
                 <div style={{ margin: "4px 0", borderBottom: "1px dashed #000" }} />
-                <div style={{ fontWeight: "800", fontSize: "0.78rem" }}>*** {thermalBadge} ***</div>
+                <div style={{ fontWeight: 600, fontSize: "0.78rem" }}>*** {thermalBadge} ***</div>
               </div>
 
               {/* Transaction Metadata */}
@@ -284,7 +285,7 @@ export function ReceiptModal({
                 {/* Document Reference # */}
                 <div>
                   <strong>{isUrdu ? "حوالہ نمبر (Ref #) :" : "Ref / No   :"}</strong>{" "}
-                  <span style={{ direction: "ltr", display: "inline-block", fontWeight: "700" }}>
+                  <span style={{ direction: "ltr", display: "inline-block", fontWeight: 600 }}>
                     {data.invoice_number || data.voucher_number || data.ticket_number || data.return_number || `TX-${data.id}`}
                   </span>
                 </div>
@@ -342,7 +343,7 @@ export function ReceiptModal({
                     {data.imei && <div><strong>IMEI / S#  :</strong> <span style={{ direction: "ltr" }}>{data.imei}</span></div>}
                     <div><strong>Issue / Fault:</strong> {data.issue_description}</div>
                     {data.technician_name && <div><strong>Tech Expert:</strong> {data.technician_name}</div>}
-                    <div><strong>Status     :</strong> <span style={{ textTransform: "uppercase", fontWeight: "700" }}>{data.status || "Received"}</span></div>
+                    <div><strong>Status     :</strong> <span style={{ textTransform: "uppercase", fontWeight: 600 }}>{data.status || "Received"}</span></div>
                     {data.warranty_days > 0 && (
                       <div><strong>Warranty   :</strong> {data.warranty_days} Days {data.warranty_until ? `(until ${data.warranty_until})` : ""}</div>
                     )}
@@ -361,11 +362,11 @@ export function ReceiptModal({
                   <div style={{ borderBottom: "1px dashed #000", marginBottom: "0.4rem" }} />
 
                   {/* Header Row */}
-                  <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "800", fontSize: "0.72rem", marginBottom: "0.3rem" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, fontSize: "0.72rem", marginBottom: "0.3rem" }}>
                     <span style={{ flex: 2 }}>{isUrdu ? "چیز / تفصیل" : "ITEM / DESCRIPTION"}</span>
                     <span style={{ width: "30px", textAlign: "center" }}>{isUrdu ? "تعداد" : "QTY"}</span>
-                    <span style={{ width: "65px", textAlign: "right" }}>{isUrdu ? "ریٹ" : "RATE"}</span>
-                    <span style={{ width: "70px", textAlign: "right" }}>{isUrdu ? "رقم" : "AMOUNT"}</span>
+                    <span style={{ width: "65px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{isUrdu ? "ریٹ" : "RATE"}</span>
+                    <span style={{ width: "70px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{isUrdu ? "رقم" : "AMOUNT"}</span>
                   </div>
 
                   <div style={{ borderBottom: "1px dashed #ccc", marginBottom: "0.4rem" }} />
@@ -373,7 +374,7 @@ export function ReceiptModal({
                   {/* Item Rows */}
                   {items.map((it, idx) => (
                     <div key={idx} style={{ marginBottom: "0.4rem", fontSize: "0.74rem" }}>
-                      <div style={{ fontWeight: "700" }}>{it.name}</div>
+                      <div style={{ fontWeight: 600 }}>{it.name}</div>
                       {it.imei && (
                         <div style={{ fontSize: "0.68rem", color: "#333", direction: "ltr", textAlign: isRtl ? "right" : "left", unicodeBidi: "isolate" }}>
                           IMEI: {it.imei}
@@ -387,8 +388,8 @@ export function ReceiptModal({
                       <div style={{ display: "flex", justifyContent: "space-between" }}>
                         <span style={{ flex: 2 }} />
                         <span style={{ width: "30px", textAlign: "center" }}>{it.qty}</span>
-                        <span style={{ width: "65px", textAlign: "right" }}>{it.rate.toLocaleString()}</span>
-                        <span style={{ width: "70px", textAlign: "right", fontWeight: "700" }}>{it.amount.toLocaleString()}</span>
+                        <span style={{ width: "65px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{it.rate.toLocaleString()}</span>
+                        <span style={{ width: "70px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{it.amount.toLocaleString()}</span>
                       </div>
                     </div>
                   ))}
@@ -415,7 +416,7 @@ export function ReceiptModal({
                       <span>Advance Received:</span>
                       <span>Rs. {Number(data.advance_paid || 0).toLocaleString()}</span>
                     </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "800", fontSize: "0.85rem", marginTop: "3px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, fontSize: "0.85rem", marginTop: "3px" }}>
                       <span>Balance Payable:</span>
                       <span>
                         Rs. {Math.max(0, Number(data.actual_cost || data.estimated_cost || 0) - Number(data.advance_paid || 0)).toLocaleString()}
@@ -424,7 +425,7 @@ export function ReceiptModal({
                   </>
                 ) : type === "payment" ? (
                   <>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "900", fontSize: "0.92rem", margin: "4px 0" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, fontSize: "0.92rem", margin: "4px 0" }}>
                       <span>{isUrdu ? "وصول شدہ رقم (AMOUNT):" : "AMOUNT PAID:"}</span>
                       <span>Rs. {Number(data.amount || totalAmount).toLocaleString()}</span>
                     </div>
@@ -435,14 +436,14 @@ export function ReceiptModal({
                       </div>
                     )}
                     {data.new_balance !== undefined && (
-                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "700" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600 }}>
                         <span>Remaining Balance:</span>
                         <span>Rs. {Number(data.new_balance).toLocaleString()}</span>
                       </div>
                     )}
                   </>
                 ) : type === "return" ? (
-                  <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "900", fontSize: "0.92rem", margin: "4px 0" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, fontSize: "0.92rem", margin: "4px 0" }}>
                     <span>{isUrdu ? "کل ریفنڈ رقم (TOTAL REFUND):" : "TOTAL REFUND:"}</span>
                     <span>Rs. {totalAmount.toLocaleString()}</span>
                   </div>
@@ -464,7 +465,7 @@ export function ReceiptModal({
                         <span>Rs. {tax.toLocaleString()}</span>
                       </div>
                     )}
-                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "900", fontSize: "0.92rem", margin: "4px 0" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, fontSize: "0.92rem", margin: "4px 0" }}>
                       <span>{isUrdu ? "کل واجب الادا (NET TOTAL):" : "NET TOTAL:"}</span>
                       <span>Rs. {totalAmount.toLocaleString()}</span>
                     </div>
@@ -476,7 +477,7 @@ export function ReceiptModal({
                       style={{
                         display: "flex",
                         justifyContent: "space-between",
-                        fontWeight: "700",
+                        fontWeight: 600,
                         color: balanceAmount > 0 ? "#b45309" : "#059669"
                       }}
                     >
@@ -491,7 +492,7 @@ export function ReceiptModal({
                     )}
                     {hasPaymentHistory && (
                       <div style={{ marginTop: "0.4rem", paddingTop: "0.3rem", borderTop: "1px dotted #888", fontSize: "0.75rem" }}>
-                        <div style={{ fontWeight: "700", marginBottom: "2px" }}>Payment History:</div>
+                        <div style={{ fontWeight: 600, marginBottom: "2px" }}>Payment History:</div>
                         {initialPaymentAmt > 0 && (
                           <div style={{ display: "flex", justifyContent: "space-between" }}>
                             <span>
@@ -541,7 +542,7 @@ export function ReceiptModal({
               <div style={{ textAlign: "center", fontSize: "0.70rem", color: "#333", lineHeight: "1.3" }}>
                 {type === "sale" && (
                   <>
-                    <div>{isUrdu ? "آپ کی خریداری کا شکریہ!" : "Thank you for your business!"}</div>
+                    <div>{isUrdu ? "آپ کی خریداری کا شکریہ!" : "Thank you for your business"}</div>
                     <div>{isUrdu ? "وارنٹی کلیم کیلئے رسید ضروری ہے۔" : "Exchange / warranty valid with receipt."}</div>
                   </>
                 )}
@@ -565,7 +566,7 @@ export function ReceiptModal({
                 )}
                 {type === "repair" && (
                   <>
-                    <div style={{ fontWeight: "700" }}>Claim slip required upon collection.</div>
+                    <div style={{ fontWeight: 600 }}>Claim slip required upon collection.</div>
                     <div>Not responsible for unclaimed devices after 30 days.</div>
                   </>
                 )}
@@ -592,7 +593,7 @@ export function ReceiptModal({
                 }}
               >
                 <div>
-                  <h2 className="receipt-company-title" style={{ margin: "0 0 4px", fontSize: "1.5rem", fontWeight: "900", color: "#111827", textTransform: "uppercase" }}>
+                  <h2 className="receipt-company-title" style={{ margin: "0 0 4px", fontSize: "1.5rem", fontWeight: 600, color: "#111827", textTransform: "uppercase" }}>
                     {shopName}
                   </h2>
                   {/* Mono printed above branch name */}
@@ -609,7 +610,7 @@ export function ReceiptModal({
                       </div>
                     )}
                   </div>
-                  <div style={{ color: "#2563eb", fontWeight: "700", fontSize: "0.90rem" }}>
+                  <div style={{ color: "#2563eb", fontWeight: 600, fontSize: "0.90rem" }}>
                     Branch: {branchName}
                   </div>
                   {storePhone && (
@@ -621,11 +622,11 @@ export function ReceiptModal({
                     Mobile Retail POS, Procurement & Device Repair Center
                   </div>
                 </div>
-                <div style={{ textAlign: "right" }}>
-                  <div style={{ display: "inline-block", background: "#f3f4f6", padding: "4px 12px", borderRadius: "8px", fontWeight: "800", fontSize: "0.82rem", color: "#1f2937", marginBottom: "4px" }}>
+                <div style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+                  <div style={{ display: "inline-block", background: "#f3f4f6", padding: "4px 12px", borderRadius: "8px", fontWeight: 600, fontSize: "0.82rem", color: "#1f2937", marginBottom: "4px" }}>
                     {standardBadge}
                   </div>
-                  <div style={{ fontWeight: "700", fontSize: "1rem", fontFamily: "var(--font-mono, monospace)" }}>
+                  <div style={{ fontWeight: 600, fontSize: "1rem", fontFamily: "var(--font-mono, monospace)" }}>
                     #{data.invoice_number || data.voucher_number || data.ticket_number || data.return_number || `TX-${data.id}`}
                   </div>
                   <div style={{ fontSize: "0.82rem", color: "#6b7280" }}>
@@ -653,7 +654,7 @@ export function ReceiptModal({
                   {partyPhone && <div><strong style={{ color: "#475569" }}>Phone:</strong> <span style={{ direction: "ltr" }}>{partyPhone}</span></div>}
                   {partyCnic && <div><strong style={{ color: "#475569" }}>CNIC:</strong> <span style={{ direction: "ltr" }}>{partyCnic}</span></div>}
                 </div>
-                <div style={{ textAlign: "right" }}>
+                <div style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                   {type !== "repair" && <div><strong style={{ color: "#475569" }}>Payment Mode:</strong> {paymentMethodStr}</div>}
                   {(data.reference_invoice || data.reference_number) && (
                     <div><strong style={{ color: "#475569" }}>Linked Order:</strong> {data.reference_invoice || data.reference_number}</div>
@@ -662,7 +663,7 @@ export function ReceiptModal({
                     <>
                       <div><strong style={{ color: "#475569" }}>Device:</strong> {data.model_name}</div>
                       {data.imei && <div><strong style={{ color: "#475569" }}>IMEI:</strong> <span style={{ direction: "ltr" }}>{data.imei}</span></div>}
-                      <div><strong style={{ color: "#475569" }}>Status:</strong> <span style={{ textTransform: "uppercase", fontWeight: "700" }}>{data.status || "Received"}</span></div>
+                      <div><strong style={{ color: "#475569" }}>Status:</strong> <span style={{ textTransform: "uppercase", fontWeight: 600 }}>{data.status || "Received"}</span></div>
                     </>
                   )}
                 </div>
@@ -676,8 +677,8 @@ export function ReceiptModal({
                       <th style={{ padding: "8px 10px", textAlign: "left", width: "35px" }}>#</th>
                       <th style={{ padding: "8px 10px", textAlign: "left" }}>Description</th>
                       <th style={{ padding: "8px 10px", textAlign: "center", width: "50px" }}>Qty</th>
-                      <th style={{ padding: "8px 10px", textAlign: "right", width: "110px" }}>Rate</th>
-                      <th style={{ padding: "8px 10px", textAlign: "right", width: "120px" }}>Amount</th>
+                      <th style={{ padding: "8px 10px", textAlign: "right", fontVariantNumeric: "tabular-nums", width: "110px" }}>Rate</th>
+                      <th style={{ padding: "8px 10px", textAlign: "right", fontVariantNumeric: "tabular-nums", width: "120px" }}>Amount</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -690,8 +691,8 @@ export function ReceiptModal({
                           {it.condition && <div style={{ fontSize: "0.75rem", color: "#475569" }}>Condition: <span style={{ textTransform: "capitalize" }}>{it.condition}</span></div>}
                         </td>
                         <td style={{ padding: "8px 10px", textAlign: "center" }}>{it.qty}</td>
-                        <td style={{ padding: "8px 10px", textAlign: "right" }}>PKR {it.rate.toLocaleString()}</td>
-                        <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: "600" }}>PKR {it.amount.toLocaleString()}</td>
+                        <td style={{ padding: "8px 10px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>PKR {it.rate.toLocaleString()}</td>
+                        <td style={{ padding: "8px 10px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: "600" }}>PKR {it.amount.toLocaleString()}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -717,14 +718,14 @@ export function ReceiptModal({
                         <span>Advance Paid:</span>
                         <span>PKR {Number(data.advance_paid || 0).toLocaleString()}</span>
                       </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "700", borderTop: "1px solid #cbd5e1", paddingTop: "4px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, borderTop: "1px solid #cbd5e1", paddingTop: "4px" }}>
                         <span>Balance Payable:</span>
                         <span>PKR {Math.max(0, Number(data.actual_cost || data.estimated_cost || 0) - Number(data.advance_paid || 0)).toLocaleString()}</span>
                       </div>
                     </>
                   ) : type === "payment" ? (
                     <>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "700", fontSize: "1rem" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, fontSize: "1rem" }}>
                         <span>Amount Paid:</span>
                         <span>PKR {Number(data.amount || totalAmount).toLocaleString()}</span>
                       </div>
@@ -742,7 +743,7 @@ export function ReceiptModal({
                       )}
                     </>
                   ) : type === "return" ? (
-                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "700", fontSize: "1rem", borderTop: "2px solid #cbd5e1", paddingTop: "4px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, fontSize: "1rem", borderTop: "2px solid #cbd5e1", paddingTop: "4px" }}>
                       <span>Total Refund:</span>
                       <span>PKR {totalAmount.toLocaleString()}</span>
                     </div>
@@ -764,7 +765,7 @@ export function ReceiptModal({
                           <span>PKR {tax.toLocaleString()}</span>
                         </div>
                       )}
-                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "700", borderTop: "1px solid #cbd5e1", paddingTop: "4px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, borderTop: "1px solid #cbd5e1", paddingTop: "4px" }}>
                         <span>Total:</span>
                         <span>PKR {totalAmount.toLocaleString()}</span>
                       </div>
@@ -772,13 +773,13 @@ export function ReceiptModal({
                         <span>Paid:</span>
                         <span>PKR {paidAmount.toLocaleString()}</span>
                       </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "700", color: balanceAmount > 0 ? "#d97706" : "#059669" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, color: balanceAmount > 0 ? "#d97706" : "#059669" }}>
                         <span>Balance:</span>
                         <span>PKR {balanceAmount.toLocaleString()}</span>
                       </div>
                       {hasPaymentHistory && (
                         <div style={{ marginTop: "0.5rem", paddingTop: "0.4rem", borderTop: "1px dashed #cbd5e1", fontSize: "0.82rem" }}>
-                          <div style={{ fontWeight: "700", marginBottom: "0.25rem", color: "#475569" }}>Payment History:</div>
+                          <div style={{ fontWeight: 600, marginBottom: "0.25rem", color: "#475569" }}>Payment History:</div>
                           {initialPaymentAmt > 0 && (
                             <div style={{ display: "flex", justifyContent: "space-between", color: "#475569", marginBottom: "2px" }}>
                               <span>
@@ -848,7 +849,7 @@ export function ReceiptModal({
                   })
                 }
               >
-                💬 WhatsApp Reminder
+                WhatsApp Reminder
               </button>
             )}
           </div>
@@ -862,7 +863,7 @@ export function ReceiptModal({
                 onClick={() => onRecordPayment(data)}
                 title="Record payment against this transaction"
               >
-                💵 Record Payment
+                Record Payment
               </button>
             )}
             <button type="button" className="secondary-btn" onClick={onClose}>
@@ -874,7 +875,7 @@ export function ReceiptModal({
               onClick={handlePrint}
               style={{ background: "#059669", borderColor: "#047857" }}
             >
-              🖨️ Print {receiptMode === "thermal" ? "80mm Thermal Receipt" : "A4 Document"}
+              Print {receiptMode === "thermal" ? "80mm Thermal Receipt" : "A4 Document"}
             </button>
           </div>
         </div>

@@ -13,6 +13,7 @@ import {
 } from "../components/TableActionColumn.jsx";
 
 import { SYSTEM_MODULES } from "../services/rightsManagementService.js";
+import { ArrowDown, Ban, Check, ClipboardList, Clock, Info, Pencil, Search, ShieldCheck, Trash2, TriangleAlert, X } from "lucide-react";
 export { SYSTEM_MODULES };
 
 // Fixed duration options: 1 Month / 2 Months / 3 Months / 6 Months / 1 Year
@@ -400,7 +401,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
     try {
       if (packageForm.id) {
         await api.updateSubscriptionPlan(packageForm.id, payload);
-        setMessage(`Subscription package '${payload.name}' updated successfully!`);
+        setMessage(`Subscription package '${payload.name}' updated successfully.`);
       } else {
         const pagesToUse =
           packageForm.allowedPages && packageForm.allowedPages.length > 0
@@ -415,7 +416,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
         setMessage(
           packageForm.isClone
             ? `Package '${created.name}' cloned successfully with all ${pagesToUse.length} module permissions copied from '${packageForm.cloneSourcePlanName}'!`
-            : `Subscription package '${created.name}' created successfully! You can toggle its module blocks below.`
+            : `Subscription package '${created.name}' created successfully. You can toggle its module blocks below.`
         );
         setSelectedPlanId(created.id);
       }
@@ -557,7 +558,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
         )
       );
 
-      setMessage(`Module access for package '${selectedPlan.name}' saved successfully! (${sanitizedModules.length} of ${SYSTEM_MODULES.length} modules included).`);
+      setMessage(`Module access for package '${selectedPlan.name}' saved successfully. (${sanitizedModules.length} of ${SYSTEM_MODULES.length} modules included).`);
 
       // Once saved, automatically scroll back to the same package row in the table above!
       setTimeout(() => {
@@ -565,7 +566,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
         if (rowEl) {
           rowEl.scrollIntoView({ behavior: "smooth", block: "center" });
           rowEl.style.transition = "background-color 0.4s ease";
-          rowEl.style.backgroundColor = "rgba(16, 185, 129, 0.25)";
+          rowEl.style.backgroundColor = "var(--positive-bg)";
           setTimeout(() => {
             rowEl.style.backgroundColor = "";
           }, 1800);
@@ -651,7 +652,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
     setIsSubmitting(true);
     try {
       const res = await api.assignBranchSubscription(payload);
-      setMessage(res.message || "Package assigned successfully!");
+      setMessage(res.message || "Package assigned successfully.");
       setAssignModalOpen(false);
       await loadData();
     } catch (err) {
@@ -695,7 +696,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
       {/* Top Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem", flexWrap: "wrap", gap: "1rem" }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: "1.75rem", fontWeight: 800 }}>
+          <h1 style={{ margin: 0, fontSize: "1.75rem", fontWeight: 600 }}>
             {activeScreen === "subscriptions" ? "Assign Branch Packages" : "Subscription Packages"}
           </h1>
           <p className="muted small" style={{ margin: "0.25rem 0 0 0" }}>
@@ -710,13 +711,13 @@ export function TopPackagesPage({ initialView = "packages" }) {
       {error && (
         <div className="alert alert-error" style={{ marginBottom: "1rem" }}>
           <span>{error}</span>
-          <button type="button" className="close-btn" onClick={() => setError("")}>✕</button>
+          <button type="button" className="close-btn" onClick={() => setError("")}><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
         </div>
       )}
       {message && (
         <div className="alert alert-success" style={{ marginBottom: "1rem" }}>
           <span>{message}</span>
-          <button type="button" className="close-btn" onClick={() => setMessage("")}>✕</button>
+          <button type="button" className="close-btn" onClick={() => setMessage("")}><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
         </div>
       )}
 
@@ -728,21 +729,21 @@ export function TopPackagesPage({ initialView = "packages" }) {
           {/* Top Section: Table of Packages */}
           <SectionCard
             title="Configured Subscription Packages"
-            subtitle="Click '🛡️ Modules ⬇' on any package to smoothly scroll down and manage its module blocks. Module access comes only from the active package."
+            subtitle="Click 'Modules ' on any package to smoothly scroll down and manage its module blocks. Module access comes only from the active package."
             action={
               <button
                 type="button"
                 className="primary-btn btn-sm"
                 onClick={handleOpenCreatePackage}
               >
-                ➕ Create Package
+                Create Package
               </button>
             }
           >
             {/* Search Toolbar */}
             <div className="table-filter-bar">
               <div className="search-field">
-                <span className="search-icon">🔍</span>
+                <span className="search-icon"><Search size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                 <input
                   type="text"
                   placeholder="Search packages by name or description..."
@@ -753,7 +754,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                   }}
                 />
                 {packageSearch && (
-                  <button type="button" className="clear-search-btn" onClick={() => setPackageSearch("")}>✕</button>
+                  <button type="button" className="clear-search-btn" onClick={() => setPackageSearch("")}><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
                 )}
               </div>
             </div>
@@ -767,13 +768,13 @@ export function TopPackagesPage({ initialView = "packages" }) {
                 <table style={{ width: "100%", tableLayout: "auto", borderCollapse: "collapse" }}>
                   <thead>
                     <tr>
-                      <th style={{ minWidth: "120px", padding: "0.55rem 0.6rem" }}>Name</th>
-                      <th style={{ whiteSpace: "nowrap", padding: "0.55rem 0.5rem" }}>Duration</th>
-                      <th style={{ whiteSpace: "nowrap", padding: "0.55rem 0.5rem" }}>Price</th>
-                      <th style={{ whiteSpace: "nowrap", padding: "0.55rem 0.5rem" }}>Allowed Branches</th>
-                      <th style={{ whiteSpace: "nowrap", padding: "0.55rem 0.5rem" }}>Modules</th>
-                      <th style={{ whiteSpace: "nowrap", padding: "0.55rem 0.5rem" }}>Subscribers</th>
-                      <th style={{ textAlign: "center", whiteSpace: "nowrap", padding: "0.55rem 0.4rem" }}>Status</th>
+                      <th style={{ minWidth: "120px", padding: "0.5rem 0.5rem" }}>Name</th>
+                      <th style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem" }}>Duration</th>
+                      <th style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem" }}>Price</th>
+                      <th style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem" }}>Allowed Branches</th>
+                      <th style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem" }}>Modules</th>
+                      <th style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem" }}>Subscribers</th>
+                      <th style={{ textAlign: "center", whiteSpace: "nowrap", padding: "0.5rem 0.5rem" }}>Status</th>
                       <TableActionHeader />
                     </tr>
                   </thead>
@@ -792,17 +793,17 @@ export function TopPackagesPage({ initialView = "packages" }) {
                           onClick={() => setSelectedPlanId(plan.id)}
                           style={{
                             cursor: "pointer",
-                            background: isSelected ? "rgba(99, 102, 241, 0.08)" : undefined,
+                            background: isSelected ? "var(--primary-subtle)" : undefined,
                             borderLeft: isSelected ? "4px solid var(--primary)" : "4px solid transparent",
-                            transition: "all 0.15s ease"
+                            transition: "background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease"
                           }}
                           title="Click to select this package"
                         >
-                          <td style={{ minWidth: "120px", maxWidth: "200px", padding: "0.45rem 0.55rem", borderBottom: "1px solid var(--border)" }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", flexWrap: "wrap" }}>
+                          <td style={{ minWidth: "120px", maxWidth: "200px", padding: "0.5rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "0.25rem", flexWrap: "wrap" }}>
                               <strong style={{ fontSize: "0.88rem" }}>{plan.name}</strong>
                               {isSelected && (
-                                <span className="status-pill status-info" style={{ fontSize: "0.62rem", padding: "0.1rem 0.35rem" }}>
+                                <span className="status-pill status-info" style={{ fontSize: "0.62rem", padding: "0.1rem 0.25rem" }}>
                                   Active Below
                                 </span>
                               )}
@@ -825,29 +826,29 @@ export function TopPackagesPage({ initialView = "packages" }) {
                               </p>
                             )}
                           </td>
-                          <td style={{ whiteSpace: "nowrap", padding: "0.45rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
-                            <span className="status-pill status-info" style={{ fontSize: "0.76rem", padding: "0.22rem 0.45rem" }}>
-                              ⏱️ {formatDurationLabel(plan)}
+                          <td style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
+                            <span className="status-pill status-info" style={{ fontSize: "0.76rem", padding: "0.25rem 0.5rem" }}>
+                              <Clock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {formatDurationLabel(plan)}
                             </span>
                           </td>
-                          <td style={{ whiteSpace: "nowrap", padding: "0.45rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
+                          <td style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
                             <strong style={{ fontSize: "0.85rem" }}>{isFree ? "Free (PKR 0)" : `PKR ${Number(plan.price).toLocaleString()}`}</strong>
                           </td>
-                          <td style={{ whiteSpace: "nowrap", padding: "0.45rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
+                          <td style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
                             <span
                               className="status-pill"
                               style={{
-                                background: "rgba(16, 185, 129, 0.12)",
-                                color: "#059669",
-                                fontWeight: 700,
+                                background: "var(--positive-bg)",
+                                color: "var(--positive)",
+                                fontWeight: 600,
                                 fontSize: "0.76rem",
-                                padding: "0.22rem 0.45rem"
+                                padding: "0.25rem 0.5rem"
                               }}
                             >
-                              🏢 {Number(plan.max_branches) === 0 ? "Unlimited" : `${plan.max_branches || 1} ${Number(plan.max_branches) === 1 ? "Branch" : "Branches"}`}
+                              {Number(plan.max_branches) === 0 ? "Unlimited" : `${plan.max_branches || 1} ${Number(plan.max_branches) === 1 ? "Branch" : "Branches"}`}
                             </span>
                           </td>
-                          <td style={{ whiteSpace: "nowrap", padding: "0.45rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
+                          <td style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
                             <button
                               type="button"
                               className="status-pill"
@@ -856,25 +857,25 @@ export function TopPackagesPage({ initialView = "packages" }) {
                                 handleScrollToModuleBlocks(plan);
                               }}
                               style={{
-                                background: count === 0 ? "rgba(239, 68, 68, 0.12)" : "rgba(16, 185, 129, 0.12)",
-                                color: count === 0 ? "#ef4444" : "#10b981",
-                                fontWeight: 700,
+                                background: count === 0 ? "var(--danger-bg)" : "var(--positive-bg)",
+                                color: count === 0 ? "var(--danger)" : "var(--positive)",
+                                fontWeight: 600,
                                 fontSize: "0.76rem",
                                 border: "none",
                                 cursor: "pointer",
-                                padding: "0.22rem 0.45rem"
+                                padding: "0.25rem 0.5rem"
                               }}
                               title="Click to scroll directly down to module blocks below"
                             >
-                              🛡️ {count} / {SYSTEM_MODULES.length} ⬇
+                              <ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {count} / {SYSTEM_MODULES.length} <ArrowDown size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                             </button>
                           </td>
-                          <td style={{ whiteSpace: "nowrap", padding: "0.45rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
-                            <span className="status-pill" style={{ background: "rgba(99, 102, 241, 0.12)", color: "var(--primary)", fontSize: "0.76rem", padding: "0.22rem 0.45rem" }}>
-                              🏬 {subsCount} {subsCount === 1 ? "Sub" : "Subs"}
+                          <td style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
+                            <span className="status-pill" style={{ background: "var(--primary-subtle)", color: "var(--primary)", fontSize: "0.76rem", padding: "0.25rem 0.5rem" }}>
+                              {subsCount} {subsCount === 1 ? "Sub" : "Subs"}
                             </span>
                           </td>
-                          <td style={{ textAlign: "center", whiteSpace: "nowrap", padding: "0.45rem 0.4rem", borderBottom: "1px solid var(--border)" }}>
+                          <td style={{ textAlign: "center", whiteSpace: "nowrap", padding: "0.5rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
                             <div onClick={(e) => e.stopPropagation()} style={{ display: "inline-block" }}>
                               <ToggleSwitch
                                 checked={Boolean(plan.is_active)}
@@ -888,7 +889,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                           <TableActionCell>
                             <TableActionButton
                               variant="edit"
-                              icon="✏️"
+                              icon={<Pencil size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                               label="Edit"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -898,7 +899,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                             />
                             <TableActionButton
                               variant="clone"
-                              icon="📋"
+                              icon={<ClipboardList size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                               label="Clone"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -908,7 +909,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                             />
                             <TableActionButton
                               variant="access"
-                              icon="🛡️"
+                              icon={<ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                               label="Access"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -918,7 +919,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                             />
                             <TableActionButton
                               variant="delete"
-                              icon="🗑️"
+                              icon={<Trash2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                               label="Delete"
                               disabled={subsCount > 0}
                               onClick={(e) => {
@@ -962,10 +963,10 @@ export function TopPackagesPage({ initialView = "packages" }) {
                 <div
                   id="module-blocks-grid-anchor"
                   style={{
-                    background: "rgba(17, 100, 102, 0.08)",
-                    border: "1.5px solid rgba(17, 100, 102, 0.25)",
+                    background: "var(--primary-subtle)",
+                    border: "1.5px solid var(--info-border)",
                     borderRadius: "10px",
-                    padding: "0.85rem 1.25rem",
+                    padding: "0.75rem 1.25rem",
                     marginBottom: "1.5rem",
                     display: "flex",
                     justifyContent: "space-between",
@@ -975,25 +976,25 @@ export function TopPackagesPage({ initialView = "packages" }) {
                     scrollMarginTop: "20px"
                   }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
-                    <span style={{ fontSize: "1.3rem" }}>🛡️</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "1.3rem" }}><ShieldCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                     <div>
                       <strong style={{ fontSize: "0.95rem", color: "var(--primary-strong, var(--primary))" }}>
                         Module Access for &quot;{selectedPlan.name}&quot;
                       </strong>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginTop: "0.2rem", flexWrap: "wrap" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginTop: "0.25rem", flexWrap: "wrap" }}>
                         <span className="status-pill status-info" style={{ fontSize: "0.75rem" }}>
                           {Number(selectedPlan.price) === 0 ? "Free" : `PKR ${Number(selectedPlan.price).toLocaleString()} / ${formatDurationLabel(selectedPlan)}`}
                         </span>
-                        <span className="status-pill" style={{ background: "rgba(16, 185, 129, 0.15)", color: "#10b981", fontSize: "0.75rem" }}>
-                          ✓ {currentDraftModules.length} of {SYSTEM_MODULES.length} Modules Included
+                        <span className="status-pill" style={{ background: "var(--positive-bg)", color: "var(--positive)", fontSize: "0.75rem" }}>
+                          {currentDraftModules.length} of {SYSTEM_MODULES.length} Modules Included
                         </span>
-                        <span className="status-pill" style={{ background: "rgba(59, 130, 246, 0.12)", color: "#2563eb", fontSize: "0.75rem", fontWeight: 700 }}>
-                          🏢 {Number(selectedPlan.max_branches) === 0 ? "Unlimited Branches" : `${selectedPlan.max_branches || 1} ${Number(selectedPlan.max_branches) === 1 ? "Branch" : "Branches"} Allowed`}
+                        <span className="status-pill" style={{ background: "var(--info-bg)", color: "var(--info)", fontSize: "0.75rem", fontWeight: 600 }}>
+                          {Number(selectedPlan.max_branches) === 0 ? "Unlimited Branches" : `${selectedPlan.max_branches || 1} ${Number(selectedPlan.max_branches) === 1 ? "Branch" : "Branches"} Allowed`}
                         </span>
                         {hasUnsavedModuleChanges && (
                           <span className="status-pill status-warning" style={{ fontSize: "0.75rem" }}>
-                            ⚠️ Unsaved Changes
+                            <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Unsaved Changes
                           </span>
                         )}
                       </div>
@@ -1007,7 +1008,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                       onClick={handleSelectAllModulesForSelectedPlan}
                       title="Include all modules in this package"
                     >
-                      ✓ Include All
+                      Include All
                     </button>
                     <button
                       type="button"
@@ -1015,16 +1016,16 @@ export function TopPackagesPage({ initialView = "packages" }) {
                       onClick={handleClearAllModulesForSelectedPlan}
                       title="Exclude all modules from this package"
                     >
-                      ✕ Exclude All
+                      Exclude All
                     </button>
                     <button
                       type="button"
                       className="primary-btn btn-sm"
                       disabled={savingModules || !hasUnsavedModuleChanges}
                       onClick={handleSaveModuleAccess}
-                      style={{ fontWeight: 700 }}
+                      style={{ fontWeight: 600 }}
                     >
-                      {savingModules ? "Saving..." : "💾 Save Module Access"}
+                      {savingModules ? "Saving..." : "Save Module Access"}
                     </button>
                     <button
                       type="button"
@@ -1036,7 +1037,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                       }}
                       title="Scroll back up to packages table"
                     >
-                      ⬆ Back to Table
+                      Back to Table
                     </button>
                   </div>
                 </div>
@@ -1046,8 +1047,8 @@ export function TopPackagesPage({ initialView = "packages" }) {
 
                 {Object.entries(groupedModules).map(([category, mods]) => (
                   <div key={category}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.75rem", paddingBottom: "0.35rem", borderBottom: "1px solid var(--border)" }}>
-                      <span style={{ fontWeight: 800, fontSize: "0.95rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.75rem", paddingBottom: "0.25rem", borderBottom: "1px solid var(--border)" }}>
+                      <span style={{ fontWeight: 600, fontSize: "0.95rem", color: "var(--muted)" }}>
                         {category}
                       </span>
                       <span className="badge" style={{ fontSize: "0.72rem" }}>
@@ -1070,33 +1071,32 @@ export function TopPackagesPage({ initialView = "packages" }) {
                           <div
                             key={mod.key}
                             style={{
-                              background: isIncluded ? "rgba(16, 185, 129, 0.05)" : "var(--surface)",
-                              border: isIncluded ? "1.5px solid rgba(16, 185, 129, 0.45)" : "1.5px solid var(--border)",
+                              background: isIncluded ? "var(--positive-bg)" : "var(--surface)",
+                              border: isIncluded ? "1.5px solid var(--positive-border)" : "1.5px solid var(--border)",
                               borderRadius: "10px",
                               padding: "1rem",
                               display: "flex",
                               flexDirection: "column",
                               justifyContent: "space-between",
-                              boxShadow: isIncluded ? "0 2px 8px rgba(16, 185, 129, 0.08)" : "none",
-                              transition: "all 0.18s ease"
+                              boxShadow: isIncluded ? "var(--shadow-sm)" : "none",
+                              transition: "background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease"
                             }}
                           >
                             <div>
                               {/* Block Header */}
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem", marginBottom: "0.4rem" }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                                  <span style={{ fontSize: "1.35rem" }}>{mod.icon}</span>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem", marginBottom: "0.5rem" }}>
+                                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                                   <strong style={{ fontSize: "0.95rem" }}>{mod.label}</strong>
                                 </div>
                                 <span
                                   className="badge"
                                   style={{
                                     fontSize: "0.68rem",
-                                    background: isIncluded ? "rgba(16, 185, 129, 0.15)" : "var(--surface-strong)",
-                                    color: isIncluded ? "#10b981" : "var(--muted)"
+                                    background: isIncluded ? "var(--positive-bg)" : "var(--surface-strong)",
+                                    color: isIncluded ? "var(--positive)" : "var(--muted)"
                                   }}
                                 >
-                                  {isIncluded ? "✓ Included" : "✕ Excluded"}
+                                  {isIncluded ? "Included" : "Excluded"}
                                 </span>
                               </div>
 
@@ -1116,7 +1116,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                                 borderTop: "1px solid var(--border)"
                               }}
                             >
-                              <span style={{ fontSize: "0.82rem", fontWeight: 600, color: isIncluded ? "#10b981" : "var(--muted)" }}>
+                              <span style={{ fontSize: "0.82rem", fontWeight: 600, color: isIncluded ? "var(--positive)" : "var(--muted)" }}>
                                 {isIncluded ? "Status: Included" : "Status: Not Included"}
                               </span>
 
@@ -1185,7 +1185,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                     }}
                     title="Scroll back up to packages table"
                   >
-                    ⬆ Back to Table
+                    Back to Table
                   </button>
                   <button
                     type="button"
@@ -1193,7 +1193,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                     disabled={savingModules || !hasUnsavedModuleChanges}
                     onClick={handleSaveModuleAccess}
                   >
-                    {savingModules ? "Saving Access..." : "💾 Save Module Access"}
+                    {savingModules ? "Saving Access..." : "Save Module Access"}
                   </button>
                 </div>
               </div>
@@ -1216,14 +1216,14 @@ export function TopPackagesPage({ initialView = "packages" }) {
               className="primary-btn"
               onClick={() => handleOpenAssignModal()}
             >
-              ➕ Assign / Change Package
+              Assign / Change Package
             </button>
           }
         >
           {/* Subscriptions Filter Toolbar */}
           <div className="table-filter-bar">
             <div className="search-field">
-              <span className="search-icon">🔍</span>
+              <span className="search-icon"><Search size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
               <input
                 type="text"
                 placeholder="Search customers by store name, business, or package..."
@@ -1234,7 +1234,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                 }}
               />
               {subSearch && (
-                <button type="button" className="clear-search-btn" onClick={() => setSubSearch("")}>✕</button>
+                <button type="button" className="clear-search-btn" onClick={() => setSubSearch("")}><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
               )}
             </div>
 
@@ -1264,12 +1264,12 @@ export function TopPackagesPage({ initialView = "packages" }) {
               <table style={{ width: "100%", tableLayout: "auto", borderCollapse: "separate", borderSpacing: 0 }}>
                 <thead>
                   <tr>
-                    <th style={{ minWidth: "130px", padding: "0.55rem 0.6rem" }}>Customer</th>
-                    <th style={{ minWidth: "120px", padding: "0.55rem 0.5rem" }}>Package</th>
-                    <th style={{ whiteSpace: "nowrap", padding: "0.55rem 0.5rem" }}>Start Date</th>
-                    <th style={{ whiteSpace: "nowrap", padding: "0.55rem 0.5rem" }}>End Date</th>
-                    <th style={{ whiteSpace: "nowrap", padding: "0.55rem 0.5rem" }}>Days Left</th>
-                    <th style={{ whiteSpace: "nowrap", padding: "0.55rem 0.5rem" }}>Status</th>
+                    <th style={{ minWidth: "130px", padding: "0.5rem 0.5rem" }}>Customer</th>
+                    <th style={{ minWidth: "120px", padding: "0.5rem 0.5rem" }}>Package</th>
+                    <th style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem" }}>Start Date</th>
+                    <th style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem" }}>End Date</th>
+                    <th style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem" }}>Days Left</th>
+                    <th style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem" }}>Status</th>
                     <TableActionHeader />
                   </tr>
                 </thead>
@@ -1283,13 +1283,13 @@ export function TopPackagesPage({ initialView = "packages" }) {
 
                     return (
                       <tr key={sub.subscription_id || sub.branch_id}>
-                        <td style={{ minWidth: "130px", maxWidth: "200px", padding: "0.45rem 0.6rem", borderBottom: "1px solid var(--border)" }}>
+                        <td style={{ minWidth: "130px", maxWidth: "200px", padding: "0.5rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
                           <strong>{custName}</strong>
                           <p className="small muted" style={{ margin: "0.15rem 0 0 0" }}>
                             {sub.business_name} {sub.branch_code ? `(${sub.branch_code})` : ""}
                           </p>
                         </td>
-                        <td style={{ minWidth: "120px", maxWidth: "180px", padding: "0.45rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
+                        <td style={{ minWidth: "120px", maxWidth: "180px", padding: "0.5rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
                           {isUnassigned ? (
                             <span className="muted">No package assigned</span>
                           ) : (
@@ -1301,34 +1301,34 @@ export function TopPackagesPage({ initialView = "packages" }) {
                             </>
                           )}
                         </td>
-                        <td style={{ whiteSpace: "nowrap", padding: "0.45rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
+                        <td style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
                           {isUnassigned || !sub.startDate ? "—" : formatDatePK(sub.startDate)}
                         </td>
-                        <td style={{ whiteSpace: "nowrap", padding: "0.45rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
+                        <td style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
                           {isUnassigned || !sub.endDate ? "—" : <strong>{formatDatePK(sub.endDate)}</strong>}
                         </td>
-                        <td style={{ whiteSpace: "nowrap", padding: "0.45rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
+                        <td style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
                           {isUnassigned ? (
                             <span className="small muted">—</span>
                           ) : sub.status === "cancelled" ? (
                             <span className="small muted">—</span>
                           ) : isExp ? (
-                            <span style={{ color: "#ef4444", fontWeight: 700 }}>
-                              ⛔ Expired {Math.abs(days)}d ago
+                            <span style={{ color: "var(--danger)", fontWeight: 600 }}>
+                              <Ban size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Expired {Math.abs(days)}d ago
                             </span>
                           ) : isSoon ? (
-                            <span style={{ color: "#f59e0b", fontWeight: 700 }}>
-                              ⚠️ {days}d left
+                            <span style={{ color: "var(--warning)", fontWeight: 600 }}>
+                              <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {days}d left
                             </span>
                           ) : (
-                            <span style={{ color: "#10b981" }}>
+                            <span style={{ color: "var(--positive)" }}>
                               {days}d left
                             </span>
                           )}
                         </td>
-                        <td style={{ whiteSpace: "nowrap", padding: "0.45rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
+                        <td style={{ whiteSpace: "nowrap", padding: "0.5rem 0.5rem", borderBottom: "1px solid var(--border)" }}>
                           {isUnassigned ? (
-                            <span className="status-pill status-disabled" style={{ background: "rgba(148, 163, 184, 0.15)", color: "#94a3b8" }}>No package assigned</span>
+                            <span className="status-pill status-disabled" style={{ background: "var(--surface-subtle)", color: "var(--text-muted)" }}>No package assigned</span>
                           ) : sub.status === "cancelled" ? (
                             <span className="status-pill status-disabled">Cancelled</span>
                           ) : isExp ? (
@@ -1342,7 +1342,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                         <TableActionCell>
                           <TableActionButton
                             variant="edit"
-                            icon={isUnassigned ? "➕" : "🔄"}
+                            icon={isUnassigned ? <Plus size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <RefreshCw size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label={isUnassigned ? "Assign" : "Change"}
                             onClick={() => handleOpenAssignModal(sub)}
                             title={isUnassigned ? "Assign package" : "Assign or change active package"}
@@ -1350,7 +1350,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                           {!isUnassigned && sub.status !== "cancelled" && (
                             <TableActionButton
                               variant="delete"
-                              icon="✕"
+                              icon={<X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                               label="Cancel"
                               onClick={() => handleCancelSubscription(sub)}
                               title="Cancel subscription immediately"
@@ -1390,12 +1390,12 @@ export function TopPackagesPage({ initialView = "packages" }) {
                 <div>
                   <h3 style={{ margin: 0 }}>
                     {packageForm.isClone
-                      ? `📋 Clone Package: ${packageForm.cloneSourcePlanName}`
+                      ? `Clone Package: ${packageForm.cloneSourcePlanName}`
                       : packageForm.id
                       ? `Edit Package: ${packageForm.name}`
                       : "Create Subscription Package"}
                   </h3>
-                  <p className="muted small" style={{ margin: "0.2rem 0 0 0" }}>
+                  <p className="muted small" style={{ margin: "0.25rem 0 0 0" }}>
                     {packageForm.isClone
                       ? `Creates a new package with the exact same ${sanitizeAllowedPages(packageForm.allowedPages).length} module permissions from '${packageForm.cloneSourcePlanName}'. You can rename it and set a different duration & price.`
                       : "Configure the package name, fixed duration, and price. Module blocks can be toggled below."}
@@ -1407,7 +1407,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                   disabled={isSubmitting}
                   onClick={() => setPackageModalOpen(false)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -1416,8 +1416,8 @@ export function TopPackagesPage({ initialView = "packages" }) {
                   <div
                     className="full-span"
                     style={{
-                      background: "rgba(99, 102, 241, 0.08)",
-                      border: "1px solid rgba(99, 102, 241, 0.3)",
+                      background: "var(--primary-subtle)",
+                      border: "1px solid var(--info-border)",
                       borderRadius: "8px",
                       padding: "0.75rem 1rem",
                       display: "flex",
@@ -1428,14 +1428,14 @@ export function TopPackagesPage({ initialView = "packages" }) {
                   >
                     <div>
                       <strong style={{ fontSize: "0.85rem", color: "var(--primary)" }}>
-                        📋 Inheriting Module Access from &quot;{packageForm.cloneSourcePlanName}&quot;
+                        Inheriting Module Access from &quot;{packageForm.cloneSourcePlanName}&quot;
                       </strong>
                       <p className="small muted" style={{ margin: "0.15rem 0 0 0" }}>
                         All <strong>{sanitizeAllowedPages(packageForm.allowedPages).length} modules</strong> will be copied into this new package.
                       </p>
                     </div>
-                    <span className="badge" style={{ background: "rgba(16, 185, 129, 0.15)", color: "#10b981", fontSize: "0.75rem" }}>
-                      ✓ {sanitizeAllowedPages(packageForm.allowedPages).length} Modules
+                    <span className="badge" style={{ background: "var(--positive-bg)", color: "var(--positive)", fontSize: "0.75rem" }}>
+                      {sanitizeAllowedPages(packageForm.allowedPages).length} Modules
                     </span>
                   </div>
                 )}
@@ -1452,7 +1452,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                   />
                   {packageForm.isClone && (
                     <span className="small muted" style={{ display: "block", marginTop: "0.25rem" }}>
-                      ✏️ You can rename this package if desired (e.g. for monthly, 2 months, paying customers).
+                      You can rename this package if desired (e.g. for monthly, 2 months, paying customers).
                     </span>
                   )}
                 </label>
@@ -1505,7 +1505,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                     onChange={(e) => setPackageForm({ ...packageForm, maxBranches: e.target.value })}
                   />
                   <span className="small muted" style={{ display: "block", marginTop: "0.25rem" }}>
-                    🏢 Maximum store branches a subscriber can create under this package:{" "}
+                    Maximum store branches a subscriber can create under this package:{" "}
                     <strong>
                       {Number(packageForm.maxBranches) === 0
                         ? "Unlimited branches"
@@ -1546,7 +1546,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                   {isSubmitting
                     ? "Saving..."
                     : packageForm.isClone
-                    ? "📋 Clone & Create Package"
+                    ? "Clone & Create Package"
                     : packageForm.id
                     ? "Save Package Changes"
                     : "Create Package"}
@@ -1567,7 +1567,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
               <div className="modal-header">
                 <div>
                   <h3 style={{ margin: 0 }}>Assign / Change Customer Package</h3>
-                  <p className="muted small" style={{ margin: "0.2rem 0 0 0" }}>
+                  <p className="muted small" style={{ margin: "0.25rem 0 0 0" }}>
                     Select customer and active package. End date auto-computes automatically.
                   </p>
                 </div>
@@ -1577,7 +1577,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
                   disabled={isSubmitting}
                   onClick={() => setAssignModalOpen(false)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -1628,8 +1628,8 @@ export function TopPackagesPage({ initialView = "packages" }) {
                     min={assignForm.isBackdated ? undefined : getTodayDateStringPK()}
                     onChange={(e) => setAssignForm({ ...assignForm, startDate: e.target.value })}
                   />
-                  <div style={{ marginTop: "0.35rem" }}>
-                    <label style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontSize: "0.82rem", cursor: "pointer" }}>
+                  <div style={{ marginTop: "0.25rem" }}>
+                    <label style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontSize: "0.82rem", cursor: "pointer" }}>
                       <input
                         type="checkbox"
                         checked={assignForm.isBackdated}
@@ -1638,23 +1638,23 @@ export function TopPackagesPage({ initialView = "packages" }) {
                       <span>Backdate this subscription (allow past start date)</span>
                     </label>
                   </div>
-                  <div style={{ marginTop: "0.35rem" }}>
-                    <label style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontSize: "0.82rem", cursor: "pointer", color: "var(--primary)", fontWeight: 600 }}>
+                  <div style={{ marginTop: "0.25rem" }}>
+                    <label style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontSize: "0.82rem", cursor: "pointer", color: "var(--primary)", fontWeight: 600 }}>
                       <input
                         type="checkbox"
                         checked={assignForm.applyToAllBranches}
                         onChange={(e) => setAssignForm({ ...assignForm, applyToAllBranches: e.target.checked })}
                       />
-                      <span>🏢 Apply this package to all branches of this company</span>
+                      <span>Apply this package to all branches of this company</span>
                     </label>
                   </div>
                 </label>
 
                 {/* 4. End Date (Auto-computes from package duration — admin never types it) */}
-                <div className="full-span" style={{ background: "rgba(99, 102, 241, 0.08)", border: "1px solid rgba(99, 102, 241, 0.25)", borderRadius: "8px", padding: "0.85rem" }}>
+                <div className="full-span" style={{ background: "var(--info-border)", border: "1px solid var(--info-border)", borderRadius: "8px", padding: "0.75rem" }}>
                   <div style={{ fontSize: "0.85rem", color: "var(--muted)" }}>Calculated Expiration / End Date:</div>
-                  <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem" }}>
-                    📅 {computedAssignEndDate || "Select package & start date"}
+                  <div style={{ fontSize: "1.2rem", fontWeight: 600, color: "var(--primary)", marginTop: "0.25rem" }}>
+                    {computedAssignEndDate || "Select package & start date"}
                   </div>
                   <div className="small muted" style={{ marginTop: "0.25rem" }}>
                     Auto-computed from duration: <strong>{selectedAssignPlan ? formatDurationLabel(selectedAssignPlan) : "1 Month"}</strong>. Admin never types this.
@@ -1662,11 +1662,11 @@ export function TopPackagesPage({ initialView = "packages" }) {
                 </div>
 
                 <div className="full-span small muted">
-                  ℹ️ <strong>Rule:</strong> A customer has exactly ONE active package at a time. Changing package replaces the old one immediately (prorating is out of scope).
+                  <Info size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> <strong>Rule:</strong> A customer has exactly ONE active package at a time. Changing package replaces the old one immediately (prorating is out of scope).
                 </div>
 
-                <div className="full-span small" style={{ background: "rgba(14, 165, 233, 0.08)", border: "1px solid rgba(14, 165, 233, 0.25)", borderRadius: "8px", padding: "0.6rem 0.85rem", color: "var(--primary)", fontWeight: 600 }}>
-                  🔔 <strong>Automatic Notification:</strong> Company Administrator account(s) will instantly receive an in-app alert, notification badge, and audit entry upon package update.
+                <div className="full-span small" style={{ background: "var(--info-border)", border: "1px solid var(--info-border)", borderRadius: "8px", padding: "0.5rem 0.75rem", color: "var(--primary)", fontWeight: 600 }}>
+                   <strong>Automatic Notification:</strong> Company Administrator account(s) will instantly receive an in-app alert, notification badge, and audit entry upon package update.
                 </div>
               </div>
 
@@ -1703,7 +1703,7 @@ export function TopPackagesPage({ initialView = "packages" }) {
       <ConfirmModal
         isOpen={confirmingModuleUpdate}
         title="Confirm Module Access Update"
-        message={`⚠️ This will immediately update module access for ${Number(selectedPlan?.subscribersCount || selectedPlan?.assigned_branches_count || 0)} subscriber(s) of package '${selectedPlan?.name}'. Continue?`}
+        message={`This will immediately update module access for ${Number(selectedPlan?.subscribersCount || selectedPlan?.assigned_branches_count || 0)} subscriber(s) of package '${selectedPlan?.name}'. Continue?`}
         confirmLabel="Update Modules"
         onConfirm={executeSaveModuleAccess}
         onCancel={() => setConfirmingModuleUpdate(false)}

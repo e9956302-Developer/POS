@@ -2,15 +2,14 @@ import { useState, useEffect } from "react";
 import { api } from "../api.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import { DayNightSwitch, useDayNightTheme } from "../components/DayNightSwitch.jsx";
+import { ShieldCheck, CheckCircle2 } from "lucide-react";
 
 export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, onMfaSetupRequired }) {
   const { t, isRtl } = useLanguage();
   const {
     theme: dayNightTheme,
-    isAuto: isAutoTheme,
     canAnimate: canAnimateTheme,
-    handleToggleTheme,
-    handleResetToAuto
+    handleToggleTheme
   } = useDayNightTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -138,7 +137,7 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
             onClick={onBackToLanding}
             className="login-back-to-landing-btn"
           >
-            <span>{isRtl ? "→" : "←"}</span> Main Page
+            <span>{isRtl ? "→" : "←"}</span> Main page
           </button>
         ) : (
           <span />
@@ -146,10 +145,8 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
 
         <DayNightSwitch
           theme={dayNightTheme}
-          isAuto={isAutoTheme}
           canAnimate={canAnimateTheme}
           onToggle={handleToggleTheme}
-          onResetToAuto={handleResetToAuto}
         />
       </div>
 
@@ -159,21 +156,21 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
            STEP: FORCED MFA ENROLLMENT (top_admin first login)
            ======================================================== */
         <div className="login-card login-mfa-step">
-          <div className="login-mfa-icon-badge"><span>🔐</span></div>
-          <h2 style={{ fontSize: "1.3rem", margin: "0 0 4px", fontWeight: 800 }}>Set Up Two-Factor Authentication</h2>
+          <div className="login-mfa-icon-badge"><ShieldCheck size={20} /></div>
+          <h2 className="login-title">Set up two-factor authentication</h2>
           <p className="muted small" style={{ margin: "0 0 1rem" }}>
-            MFA is mandatory for SaaS Top Admin accounts. Please set it up to continue.
+            Two-factor authentication is required for SaaS Top Admin accounts. Set it up to continue.
           </p>
 
           {activeError && <div className="alert error" style={{ marginBottom: "1rem" }}>{activeError}</div>}
 
           {enrollDone ? (
             <div style={{ textAlign: "center" }}>
-              <div style={{ fontSize: "2.5rem", marginBottom: "0.5rem" }}>✅</div>
-              <p style={{ fontWeight: 700, color: "#22c55e", marginBottom: "0.5rem" }}>MFA Enabled Successfully!</p>
+              <div style={{ marginBottom: "0.5rem" }}><CheckCircle2 size={28} /></div>
+              <p style={{ fontWeight: 600, marginBottom: "0.5rem" }}>Two-factor authentication is on</p>
               <p className="muted small" style={{ marginBottom: "1rem" }}>Please log in again with your authenticator app.</p>
               <button className="primary-btn" onClick={() => { setStep("credentials"); setLocalError(""); setEnrollData(null); }}>
-                Back to Login
+                Back to login
               </button>
             </div>
           ) : busy && !enrollData ? (
@@ -191,16 +188,16 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
                 />
               </div>
               <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginBottom: "0.4rem" }}>
-                Or enter this key manually: <code style={{ background: "var(--surface-strong, rgba(255,255,255,0.08))", padding: "2px 6px", borderRadius: "4px", fontSize: "0.76rem" }}>{enrollData.secret}</code>
+                Or enter this key manually: <code style={{ background: "var(--surface-strong)", padding: "2px 6px", borderRadius: "4px", fontSize: "0.76rem" }}>{enrollData.secret}</code>
               </p>
               <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", margin: "0.75rem 0 0.3rem" }}>
-                2. Save your recovery codes (keep these safe — you won&apos;t see them again):
+                2. Save your recovery codes. They are shown only once:
               </p>
-              <div style={{ background: "var(--surface-strong, rgba(15,23,42,0.6))", borderRadius: "6px", padding: "0.5rem 0.75rem", fontSize: "0.74rem", fontFamily: "monospace", lineHeight: 1.8, marginBottom: "0.75rem", maxHeight: "120px", overflowY: "auto", border: "1px solid var(--border)" }}>
+              <div style={{ background: "var(--surface-strong)", borderRadius: "6px", padding: "0.5rem 0.75rem", fontSize: "0.74rem", fontFamily: "monospace", lineHeight: 1.8, marginBottom: "0.75rem", maxHeight: "120px", overflowY: "auto", border: "1px solid var(--border)" }}>
                 {enrollData.recoveryCodes.map((c) => <div key={c}>{c}</div>)}
               </div>
               <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", margin: "0 0 0.3rem" }}>
-                3. Enter the 6-digit code from your authenticator to confirm:
+                3. Enter the 6-digit code from your authenticator:
               </p>
               <input
                 type="text"
@@ -221,10 +218,10 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
                 disabled={busy || enrollCode.length !== 6}
                 style={{ width: "100%", marginTop: "0.5rem" }}
               >
-                {busy ? "Enabling MFA…" : "Confirm & Enable MFA 🔐"}
+                {busy ? "Enabling…" : "Confirm and enable"}
               </button>
               <button type="button" className="btn btn-ghost" onClick={() => { setStep("credentials"); setLocalError(""); setEnrollData(null); }} style={{ marginTop: "0.6rem", fontSize: "0.82rem", color: "var(--text-muted)" }}>
-                ← Back to Login
+                ← Back to login
               </button>
             </form>
           ) : null}
@@ -234,8 +231,8 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
           <div className="brand-lockup large" style={{ flexDirection: "column", alignItems: "center", textAlign: "center", gap: "0.6rem" }}>
             <img src="/logo.png" alt="DigitalMarkaz360" className="login-logo-img" />
             <div>
-              <h1 style={{ fontSize: "1.6rem", margin: 0, fontWeight: 800, letterSpacing: "-0.02em" }}>DigitalMarkaz360</h1>
-              <p className="muted login-tagline" style={{ margin: "4px 0 2px", fontWeight: 600, color: "var(--primary, #0ea5e9)" }}>
+              <h1 className="login-title">DigitalMarkaz360</h1>
+              <p className="muted login-tagline" style={{ margin: "4px 0 2px", fontWeight: 500 }}>
                 Poora Karobar, Ek Markaz
               </p>
               <p className="urdu-tagline" style={{ margin: 0, fontSize: "0.88rem", opacity: 0.8, direction: "rtl" }}>
@@ -250,8 +247,8 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
               style={
                 isDeactivatedAlert
                   ? {
-                      borderLeft: "4px solid #ef4444",
-                      background: "rgba(239, 68, 68, 0.12)",
+                      borderLeft: "4px solid var(--danger)",
+                      background: "var(--danger-bg)",
                       padding: "0.85rem 1rem",
                       borderRadius: "8px",
                       margin: "0.8rem 0"
@@ -260,11 +257,10 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
               }
             >
               {isDeactivatedAlert ? (
-                <div style={{ display: "flex", gap: "0.6rem", alignItems: "flex-start" }}>
-                  <span style={{ fontSize: "1.2rem", lineHeight: 1 }}>⛔</span>
+                <div>
                   <div>
-                    <strong style={{ display: "block", color: "#f87171", marginBottom: "0.2rem" }}>
-                      Account Notice
+                    <strong style={{ display: "block", marginBottom: "0.2rem" }}>
+                      Account notice
                     </strong>
                     <span style={{ fontSize: "0.88rem", lineHeight: 1.4 }}>{activeError}</span>
                   </div>
@@ -305,12 +301,10 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
            ======================================================== */
         <form className="login-card login-mfa-step" onSubmit={handleMfaVerifySubmit}>
           <div className="login-mfa-icon-badge">
-            <span>🔐</span>
+            <ShieldCheck size={20} />
           </div>
 
-          <h2 style={{ fontSize: "1.4rem", margin: "0 0 4px", fontWeight: 800 }}>
-            Two-Factor Authentication
-          </h2>
+          <h2 className="login-title">Two-factor authentication</h2>
           <p className="muted small" style={{ margin: "0 0 1rem" }}>
             Account: <strong>{email}</strong>
           </p>
@@ -348,7 +342,7 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
                 disabled={busy || mfaCode.trim().length !== 6}
                 style={{ width: "100%", marginTop: "0.5rem" }}
               >
-                {busy ? "Verifying code..." : "Verify & Sign In 🔐"}
+                {busy ? "Verifying…" : "Verify and sign in"}
               </button>
 
               <button
@@ -358,15 +352,15 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
                   setUseRecoveryCode(true);
                   setLocalError("");
                 }}
-                style={{ marginTop: "0.8rem", fontSize: "0.82rem", color: "#94a3b8" }}
+                style={{ marginTop: "0.8rem", fontSize: "0.82rem", color: "var(--text-muted)" }}
               >
-                Lost phone? Use an emergency recovery code
+                Use a recovery code instead
               </button>
             </>
           ) : (
             <>
               <p style={{ fontSize: "0.88rem", color: "var(--text-muted)", margin: 0 }}>
-                Enter one of your 10 emergency backup recovery codes (e.g. <code>ABCD-1234-EFGH</code>):
+                Enter one of your recovery codes, for example <code>ABCD-1234-EFGH</code>:
               </p>
 
               <input
@@ -386,7 +380,7 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
                 disabled={busy || !recoveryCode.trim()}
                 style={{ width: "100%", marginTop: "0.5rem" }}
               >
-                {busy ? "Verifying code..." : "Sign In with Recovery Code"}
+                {busy ? "Verifying…" : "Sign in with recovery code"}
               </button>
 
               <button
@@ -396,14 +390,14 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
                   setUseRecoveryCode(false);
                   setLocalError("");
                 }}
-                style={{ marginTop: "0.8rem", fontSize: "0.82rem", color: "var(--primary, #38bdf8)" }}
+                style={{ marginTop: "0.8rem", fontSize: "0.82rem", color: "var(--text-muted)" }}
               >
-                ← Back to 6-digit Authenticator Code
+                ← Back to authenticator code
               </button>
             </>
           )}
 
-          <div style={{ marginTop: "1.25rem", borderTop: "1px solid var(--border, #223048)", width: "100%", paddingTop: "0.8rem" }}>
+          <div style={{ marginTop: "1.25rem", borderTop: "1px solid var(--border)", width: "100%", paddingTop: "0.8rem" }}>
             <button
               type="button"
               className="btn btn-ghost"
@@ -413,7 +407,7 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
               }}
               style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}
             >
-              ← Back to Email / Password
+              ← Back to email and password
             </button>
           </div>
         </form>

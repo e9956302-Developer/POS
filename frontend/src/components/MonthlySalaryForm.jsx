@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { api } from "../api.js";
+import { Ban, TriangleAlert, User } from "lucide-react";
 
 /**
  * MonthlySalaryForm - Unified Single Form for Monthly Salary Processing
@@ -306,15 +307,15 @@ export function MonthlySalaryForm({
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: "14px",
+          gap: "12px",
           padding: "1rem 1.25rem",
-          background: "var(--surface-sunken, rgba(0,0,0,0.04))",
+          background: "var(--surface-sunken)",
           borderRadius: "10px",
           border: "1px solid var(--border)"
         }}
       >
         <div>
-          <label className="input-label" style={{ fontWeight: "700" }}>Employee / Staff Member *</label>
+          <label className="input-label" style={{ fontWeight: 600 }}>Employee / Staff Member *</label>
           {employeesList.length > 0 ? (
             <select
               value={selectedEmpId}
@@ -334,7 +335,7 @@ export function MonthlySalaryForm({
             </select>
           ) : (
             <div style={{ display: "flex", alignItems: "center", gap: "8px", paddingTop: "4px" }}>
-              <span style={{ fontSize: "1.2rem" }}>👤</span>
+              <span style={{ fontSize: "1.2rem" }}><User size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
               <strong style={{ fontSize: "1.05rem" }}>{currentEmp?.full_name || currentEmp?.employee_name}</strong>
               <span className="status-pill status-info">{currentEmp?.designation || "Staff"}</span>
             </div>
@@ -342,7 +343,7 @@ export function MonthlySalaryForm({
         </div>
 
         <div>
-          <label className="input-label" style={{ fontWeight: "700" }}>Salary Month *</label>
+          <label className="input-label" style={{ fontWeight: 600 }}>Salary Month *</label>
           <input
             type="month"
             value={salaryMonth}
@@ -354,11 +355,11 @@ export function MonthlySalaryForm({
 
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <label className="input-label" style={{ fontWeight: "700", margin: 0 }}>
+            <label className="input-label" style={{ fontWeight: 600, margin: 0 }}>
               Base Monthly Salary (PKR) *
             </label>
             {Number(baseSalary) !== Number(prefilledValues.baseSalary) && (
-              <span style={{ fontSize: "0.74rem", color: "#f59e0b", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+              <span style={{ fontSize: "0.74rem", color: "var(--warning)", display: "inline-flex", alignItems: "center", gap: "4px" }}>
                 roster: <strong>Rs. {prefilledValues.baseSalary.toLocaleString()}</strong>
                 <button
                   type="button"
@@ -379,13 +380,13 @@ export function MonthlySalaryForm({
             value={baseSalary}
             onChange={handleBaseSalaryChange}
             className="input-text"
-            style={{ fontWeight: "700" }}
+            style={{ fontWeight: 600 }}
             placeholder="0"
             required
           />
           {isBaseSalaryMissing && (
-            <span style={{ fontSize: "0.75rem", color: "#ef4444", fontWeight: "600" }}>
-              ⚠️ No base salary configured in roster!
+            <span style={{ fontSize: "0.75rem", color: "var(--danger)", fontWeight: "600" }}>
+              <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> No base salary configured in roster.
             </span>
           )}
         </div>
@@ -395,18 +396,18 @@ export function MonthlySalaryForm({
       {error && (
         <div
           style={{
-            padding: "0.85rem 1rem",
-            background: "rgba(239, 68, 68, 0.12)",
-            border: "1px solid rgba(239, 68, 68, 0.35)",
+            padding: "0.75rem 1rem",
+            background: "var(--danger-bg)",
+            border: "1px solid var(--danger-border)",
             borderRadius: "8px",
-            color: "#ef4444",
+            color: "var(--danger)",
             fontSize: "0.88rem",
             display: "flex",
             alignItems: "center",
             gap: "8px"
           }}
         >
-          <span>⛔</span>
+          <span><Ban size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
           <div>{error}</div>
         </div>
       )}
@@ -415,18 +416,18 @@ export function MonthlySalaryForm({
       {isBaseSalaryMissing && (
         <div
           style={{
-            padding: "0.85rem 1rem",
-            background: "rgba(239, 68, 68, 0.1)",
-            border: "1px solid rgba(239, 68, 68, 0.3)",
+            padding: "0.75rem 1rem",
+            background: "var(--danger-bg)",
+            border: "1px solid var(--danger-border)",
             borderRadius: "8px",
-            color: "#ef4444",
+            color: "var(--danger)",
             fontSize: "0.88rem",
             display: "flex",
-            gap: "10px",
+            gap: "8px",
             alignItems: "center"
           }}
         >
-          <span style={{ fontSize: "1.3rem" }}>⛔</span>
+          <span style={{ fontSize: "1.3rem" }}><Ban size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
           <div>
             <strong>Base Salary Missing:</strong> This employee has no base monthly salary set in the system.
             Please set a monthly salary in the Staff Directory before generating a salary disbursement.
@@ -438,18 +439,18 @@ export function MonthlySalaryForm({
       {isAlreadyPaid && (
         <div
           style={{
-            padding: "0.85rem 1rem",
-            background: "rgba(239, 68, 68, 0.12)",
-            border: "1px solid rgba(239, 68, 68, 0.4)",
+            padding: "0.75rem 1rem",
+            background: "var(--danger-bg)",
+            border: "1px solid var(--danger-border)",
             borderRadius: "8px",
             display: "flex",
             gap: "12px",
             alignItems: "center"
           }}
         >
-          <span style={{ fontSize: "1.5rem" }}>⛔</span>
+          <span style={{ fontSize: "1.5rem" }}><Ban size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
           <div>
-            <div style={{ fontWeight: "800", color: "#ef4444", fontSize: "0.95rem" }}>
+            <div style={{ fontWeight: 600, color: "var(--danger)", fontSize: "0.95rem" }}>
               Salary Already Disbursed For {salaryMonth}
             </div>
             <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginTop: "2px" }}>
@@ -466,17 +467,17 @@ export function MonthlySalaryForm({
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
-          gap: "14px"
+          gap: "12px"
         }}
       >
         {/* FIELD 1: BONUS */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "4px" }}>
-            <label className="input-label" style={{ fontWeight: "700", margin: 0 }}>
+            <label className="input-label" style={{ fontWeight: 600, margin: 0 }}>
               1. Bonus / Incentive (PKR)
             </label>
             {Number(bonus) !== Number(prefilledValues.bonus) ? (
-              <span style={{ fontSize: "0.74rem", color: "#f59e0b", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+              <span style={{ fontSize: "0.74rem", color: "var(--warning)", display: "inline-flex", alignItems: "center", gap: "4px" }}>
                 prefilled: <strong>Rs. {prefilledValues.bonus.toLocaleString()}</strong>
                 <button
                   type="button"
@@ -507,13 +508,13 @@ export function MonthlySalaryForm({
         </div>
 
         {/* FIELD 2: ADVANCE */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "4px" }}>
-            <label className="input-label" style={{ fontWeight: "700", margin: 0 }}>
+            <label className="input-label" style={{ fontWeight: 600, margin: 0 }}>
               2. Advance Deduction (PKR)
             </label>
             {Number(advance) !== Number(prefilledValues.advance) ? (
-              <span style={{ fontSize: "0.74rem", color: "#f59e0b", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+              <span style={{ fontSize: "0.74rem", color: "var(--warning)", display: "inline-flex", alignItems: "center", gap: "4px" }}>
                 prefilled: <strong>Rs. {prefilledValues.advance.toLocaleString()}</strong>
                 <button
                   type="button"
@@ -526,7 +527,7 @@ export function MonthlySalaryForm({
                 </button>
               </span>
             ) : pendingAdvanceTotal > 0 ? (
-              <span style={{ fontSize: "0.74rem", color: "#f59e0b", fontWeight: "600" }}>
+              <span style={{ fontSize: "0.74rem", color: "var(--warning)", fontWeight: "600" }}>
                 Pending: Rs. {pendingAdvanceTotal.toLocaleString()}
               </span>
             ) : (
@@ -548,13 +549,13 @@ export function MonthlySalaryForm({
         </div>
 
         {/* FIELD 3: DEDUCTIONS (TAX / STATUTORY / ABSENT) */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "4px" }}>
-            <label className="input-label" style={{ fontWeight: "700", margin: 0 }}>
+            <label className="input-label" style={{ fontWeight: 600, margin: 0 }}>
               3. Deductions (Tax / Statutory / Absent)
             </label>
             {Number(deductions) !== Number(prefilledValues.deductions) ? (
-              <span style={{ fontSize: "0.74rem", color: "#f59e0b", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+              <span style={{ fontSize: "0.74rem", color: "var(--warning)", display: "inline-flex", alignItems: "center", gap: "4px" }}>
                 prefilled: <strong>Rs. {prefilledValues.deductions.toLocaleString()}</strong>
                 <button
                   type="button"
@@ -589,15 +590,15 @@ export function MonthlySalaryForm({
           style={{
             display: "flex",
             flexDirection: "column",
-            gap: "6px",
+            gap: "4px",
             background: "var(--positive-bg)",
-            padding: "10px 14px",
+            padding: "8px 12px",
             borderRadius: "8px",
-            border: "1px solid var(--positive-border, rgba(16, 185, 129, 0.25))"
+            border: "1px solid var(--positive-border)"
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "4px" }}>
-            <label className="input-label" style={{ fontWeight: "800", color: "var(--positive)", margin: 0 }}>
+            <label className="input-label" style={{ fontWeight: 600, color: "var(--positive)", margin: 0 }}>
               4. Net Salary Payable (PKR)
             </label>
             <span style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>
@@ -607,7 +608,7 @@ export function MonthlySalaryForm({
           <div
             style={{
               fontSize: "1.35rem",
-              fontWeight: "900",
+              fontWeight: 600,
               color: "var(--positive)",
               padding: "2px 0"
             }}
@@ -627,7 +628,7 @@ export function MonthlySalaryForm({
           gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
           gap: "12px",
           padding: "1rem",
-          background: "var(--surface-sunken, rgba(0,0,0,0.02))",
+          background: "var(--surface-sunken)",
           borderRadius: "10px",
           border: "1px solid var(--border)"
         }}
@@ -683,7 +684,7 @@ export function MonthlySalaryForm({
       <div
         style={{
           padding: "1rem 1.25rem",
-          background: "var(--surface-sunken, rgba(0,0,0,0.04))",
+          background: "var(--surface-sunken)",
           borderRadius: "10px",
           border: "1px solid var(--border)",
           display: "flex",
@@ -691,22 +692,22 @@ export function MonthlySalaryForm({
           gap: "8px"
         }}
       >
-        <div style={{ fontSize: "0.82rem", fontWeight: "700", color: "var(--text-muted)", textTransform: "uppercase" }}>
+        <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-muted)", }}>
           Formula & Audit Reconciliation
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.86rem" }}>
           <span>Base Salary:</span>
           <span>Rs. {numBase.toLocaleString()}</span>
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.86rem", color: "#10b981" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.86rem", color: "var(--positive)" }}>
           <span>+ Bonus / Incentive:</span>
           <span>+Rs. {numBonus.toLocaleString()}</span>
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.86rem", color: "#f59e0b" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.86rem", color: "var(--warning)" }}>
           <span>− Advance Deduction:</span>
           <span>−Rs. {numAdvance.toLocaleString()}</span>
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.86rem", color: "#ef4444" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.86rem", color: "var(--danger)" }}>
           <span>− Deductions (Tax / Statutory / Absent):</span>
           <span>−Rs. {numDeductions.toLocaleString()}</span>
         </div>
@@ -721,21 +722,21 @@ export function MonthlySalaryForm({
           }}
         >
           <div>
-            <span style={{ fontSize: "1rem", fontWeight: "800" }}>Final Net Salary Payable:</span>
+            <span style={{ fontSize: "1rem", fontWeight: 600 }}>Final Net Salary Payable:</span>
             {overriddenFieldsList.length > 0 && (
               <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginTop: "2px" }}>
                 Customized adjustments: <strong>{overriddenFieldsList.join(", ")}</strong>
               </div>
             )}
           </div>
-          <span style={{ fontSize: "1.45rem", fontWeight: "900", color: "var(--positive)" }}>
+          <span style={{ fontSize: "1.45rem", fontWeight: 600, color: "var(--positive)" }}>
             Rs. {expectedNetSalary.toLocaleString()}
           </span>
         </div>
       </div>
 
       {/* 5. FORM FOOTER ACTIONS */}
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px" }}>
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "8px" }}>
         {onCancel && (
           <button type="button" onClick={onCancel} className="secondary-btn" disabled={submitting}>
             Cancel
@@ -759,10 +760,10 @@ export function MonthlySalaryForm({
           {submitting
             ? "Disbursing..."
             : isAlreadyPaid
-              ? "⛔ Already Disbursed"
+              ? "Already Disbursed"
               : isBaseSalaryMissing
-                ? "⛔ Missing Base Salary"
-                : "✅ Confirm & Disburse Salary"}
+                ? "Missing Base Salary"
+                : "Confirm & Disburse Salary"}
         </button>
       </div>
     </form>

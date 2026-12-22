@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import QRCode from "qrcode";
 import { api } from "../api.js";
+import { Check, CircleCheck, Clock, Download, LockKeyhole, LockOpen, RefreshCw, ShieldCheck, TriangleAlert, X } from "lucide-react";
 
 export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated }) {
   const [loading, setLoading] = useState(true);
@@ -144,7 +145,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
         recoveryCodes: setupData.recoveryCodes,
         ...(targetUserId ? { userId: targetUserId } : {})
       });
-      setSuccessMsg(res.message || "Two-Factor Authentication successfully enabled!");
+      setSuccessMsg(res.message || "Two-Factor Authentication successfully enabled.");
       setViewState("completed");
       if (onMfaUpdated) {
         onMfaUpdated(true, user);
@@ -198,10 +199,10 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
         <div className="modal-header mfa-modal-header">
           <div className="mfa-header-title-box">
             <div className="mfa-header-icon-badge">
-              <span>🔐</span>
+              <span><LockKeyhole size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700 }}>
+              <h3 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 600 }}>
                 {isSelf
                   ? "Two-Factor Authentication (2FA)"
                   : `Two-Factor Authentication: ${targetName}`}
@@ -220,7 +221,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
             onClick={onClose}
             aria-label="Close"
           >
-            ✕
+            <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
           </button>
         </div>
 
@@ -228,14 +229,14 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
         <div className="modal-body mfa-modal-body">
           {error && (
             <div className="alert error mfa-alert" style={{ marginBottom: "1rem" }}>
-              <span style={{ fontSize: "1.1rem" }}>⚠️</span>
+              <span style={{ fontSize: "1.1rem" }}><TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
               <span>{error}</span>
             </div>
           )}
 
           {successMsg && (
             <div className="alert success mfa-alert" style={{ marginBottom: "1rem" }}>
-              <span style={{ fontSize: "1.1rem" }}>✅</span>
+              <span style={{ fontSize: "1.1rem" }}><CircleCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
               <span>{successMsg}</span>
             </div>
           )}
@@ -243,7 +244,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
           {loading ? (
             <div className="mfa-loading-box">
               <div className="spinner" />
-              <p style={{ marginTop: "0.8rem", color: "var(--text-muted)" }}>
+              <p style={{ marginTop: "0.75rem", color: "var(--text-muted)" }}>
                 Connecting to security vault...
               </p>
             </div>
@@ -254,10 +255,10 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
             <div className="mfa-status-card">
               <div className="mfa-status-banner-active">
                 <div className="mfa-status-icon-ring">
-                  <span>🛡️</span>
+                  <span><ShieldCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                 </div>
                 <div>
-                  <h4 style={{ margin: "0 0 4px", fontSize: "1.1rem", color: "#10b981" }}>
+                  <h4 style={{ margin: "0 0 4px", fontSize: "1.1rem", color: "var(--positive)" }}>
                     Two-Factor Authentication is Active
                   </h4>
                   <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--text-muted)" }}>
@@ -282,7 +283,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                 <div className="mfa-stat-box">
                   <span className="mfa-stat-label">Backup Recovery Codes</span>
                   <span className="mfa-stat-value">
-                    <span className="badge badge-success" style={{ fontWeight: 700 }}>
+                    <span className="badge badge-success" style={{ fontWeight: 600 }}>
                       {mfaStatus.remainingRecoveryCodes} of {mfaStatus.totalRecoveryCodes || 10} remaining
                     </span>
                   </span>
@@ -294,9 +295,9 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                   type="button"
                   className="btn btn-secondary"
                   onClick={startEnrollmentWizard}
-                  style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
+                  style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}
                 >
-                  <span>🔄</span> Re-configure Authenticator
+                  <span><RefreshCw size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> Re-configure Authenticator
                 </button>
 
                 {mfaStatus.canDisable ? (
@@ -304,16 +305,16 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                     type="button"
                     className="btn btn-ghost text-danger"
                     onClick={() => setViewState("disable_confirm")}
-                    style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
+                    style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}
                   >
-                    <span>🔓</span> {isSelf ? "Disable 2FA" : "Reset / Disable 2FA"}
+                    <span><LockOpen size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> {isSelf ? "Disable 2FA" : "Reset / Disable 2FA"}
                   </button>
                 ) : (
                   <span
                     className="small muted"
-                    style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+                    style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}
                   >
-                    <span>🛡️</span> Mandatory for SaaS Top Admin
+                    <span><ShieldCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> Mandatory for SaaS Top Admin
                   </span>
                 )}
               </div>
@@ -324,7 +325,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                ======================================================== */
             <form onSubmit={handleDisableMfa} className="mfa-disable-form">
               <div className="alert warning" style={{ marginBottom: "1rem" }}>
-                <strong>⚠️ Warning: Disabling Two-Factor Authentication</strong>
+                <strong><TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Warning: Disabling Two-Factor Authentication</strong>
                 <p style={{ margin: "4px 0 0", fontSize: "0.85rem" }}>
                   {isSelf
                     ? "Disabling 2FA reduces your account security. Your backup recovery codes will also be voided."
@@ -332,7 +333,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                 </p>
               </div>
 
-              <label style={{ display: "block", marginBottom: "0.8rem" }}>
+              <label style={{ display: "block", marginBottom: "0.75rem" }}>
                 <span style={{ fontSize: "0.88rem", fontWeight: 600 }}>
                   {isSelf ? "Current Account Password *" : "Your Administrator Password *"}
                 </span>
@@ -348,7 +349,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
               </label>
 
               {isSelf && (
-                <label style={{ display: "block", marginBottom: "1.2rem" }}>
+                <label style={{ display: "block", marginBottom: "1.25rem" }}>
                   <span style={{ fontSize: "0.88rem", fontWeight: 600 }}>Current 6-Digit Authenticator Code *</span>
                   <input
                     type="text"
@@ -370,7 +371,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                 </label>
               )}
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
                 <button
                   type="button"
                   className="btn btn-secondary"
@@ -429,7 +430,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                       onClick={handleCopyKey}
                       title="Copy Secret Key to clipboard"
                     >
-                      {copiedKey ? "✅ Copied!" : "📋 Copy Key"}
+                      {copiedKey ? "Copied" : "Copy Key"}
                     </button>
                   </div>
                   <div className="mfa-secret-key-display font-mono">
@@ -466,7 +467,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                ======================================================== */
             <div className="mfa-wizard-step">
               <div className="mfa-step-indicator-bar">
-                <span className="mfa-step-dot completed">✓ Scan QR</span>
+                <span className="mfa-step-dot completed">Scan QR</span>
                 <span className="mfa-step-line completed" />
                 <span className="mfa-step-dot active">2. Backup Codes</span>
                 <span className="mfa-step-line" />
@@ -484,20 +485,20 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
               <div className="mfa-recovery-codes-card">
                 <div className="mfa-recovery-codes-toolbar">
                   <span className="small font-mono muted">10 One-Time Backup Codes</span>
-                  <div style={{ display: "flex", gap: "0.4rem" }}>
+                  <div style={{ display: "flex", gap: "0.5rem" }}>
                     <button
                       type="button"
                       className="btn-sm btn-secondary"
                       onClick={handleCopyAllCodes}
                     >
-                      {copiedCodes ? "✅ Copied All!" : "📋 Copy All"}
+                      {copiedCodes ? "Copied all" : "Copy All"}
                     </button>
                     <button
                       type="button"
                       className="btn-sm btn-secondary"
                       onClick={handleDownloadCodes}
                     >
-                      💾 Download (.txt)
+                      Download (.txt)
                     </button>
                   </div>
                 </div>
@@ -548,9 +549,9 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                ======================================================== */
             <form onSubmit={handleConfirmMfa} className="mfa-wizard-step">
               <div className="mfa-step-indicator-bar">
-                <span className="mfa-step-dot completed">✓ Scan QR</span>
+                <span className="mfa-step-dot completed">Scan QR</span>
                 <span className="mfa-step-line completed" />
-                <span className="mfa-step-dot completed">✓ Backup Codes</span>
+                <span className="mfa-step-dot completed">Backup Codes</span>
                 <span className="mfa-step-line completed" />
                 <span className="mfa-step-dot active">3. Verify</span>
               </div>
@@ -578,7 +579,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                   disabled={submitting}
                 />
                 <p className="small muted" style={{ marginTop: "0.5rem" }}>
-                  ⏱️ Authenticator codes refresh automatically every 30 seconds.
+                  <Clock size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Authenticator codes refresh automatically every 30 seconds.
                 </p>
               </div>
 
@@ -597,7 +598,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                   disabled={submitting || verifyCode.trim().length !== 6}
                   style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}
                 >
-                  {submitting ? "Verifying..." : "🔐 Activate Two-Factor Authentication"}
+                  {submitting ? "Verifying..." : "Activate Two-Factor Authentication"}
                 </button>
               </div>
             </form>
@@ -607,9 +608,9 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                ======================================================== */
             <div className="mfa-completed-screen">
               <div className="mfa-completed-icon-box">
-                <span>🎉</span>
+                <span><CircleCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
               </div>
-              <h3 style={{ margin: "0.5rem 0", color: "#10b981", fontSize: "1.4rem" }}>
+              <h3 style={{ margin: "0.5rem 0", color: "var(--positive)", fontSize: "1.4rem" }}>
                 Two-Factor Authentication is Enabled!
               </h3>
               <p style={{ color: "var(--text-muted)", fontSize: "0.92rem", maxWidth: "420px", margin: "0 auto 1.5rem" }}>
@@ -621,7 +622,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                 type="button"
                 className="btn btn-primary"
                 onClick={onClose}
-                style={{ minWidth: "160px", padding: "0.6rem 1.4rem", fontSize: "1rem" }}
+                style={{ minWidth: "160px", padding: "0.5rem 1.5rem", fontSize: "1rem" }}
               >
                 Done
               </button>

@@ -8,6 +8,7 @@ import { useLanguage } from "../context/LanguageContext.jsx";
 import { ReceiptModal } from "../components/ReceiptModal.jsx";
 import { TableActionButton } from "../components/TableActionColumn.jsx";
 import { ConfirmModal } from "../components/ConfirmModal.jsx";
+import { CircleX, MessageCircle, Pencil, Receipt, X } from "lucide-react";
 
 export function RepairsPage({ context }) {
   const { t, isRtl, formatCurrency } = useLanguage();
@@ -86,7 +87,7 @@ export function RepairsPage({ context }) {
     setMessage("");
     try {
       const res = await api.createRepair(createForm);
-      setMessage(`Ticket ${res.ticketNumber} created successfully!`);
+      setMessage(`Ticket ${res.ticketNumber} created successfully.`);
       setShowCreateModal(false);
 
       // Open Repair Intake Claim Slip (80mm Thermal & A4)
@@ -213,10 +214,10 @@ export function RepairsPage({ context }) {
       return;
     }
     const statusText = ticket.status === "repaired" 
-      ? "is repaired and ready for pickup!" 
+      ? "is repaired and ready for pickup." 
       : `is currently in status: ${ticket.status.toUpperCase()}.`;
     const costText = ticket.actual_cost > 0 ? ` Outstanding charges: Rs. ${Number(ticket.actual_cost - ticket.advance_paid).toLocaleString()}.` : "";
-    const msg = `Hello ${ticket.customer_name},\n\nUpdate regarding your repair ticket *${ticket.ticket_number}* from *${shopName}*:\nYour device *${ticket.model_name}* ${statusText}${costText}\n\nThank you!`;
+    const msg = `Hello ${ticket.customer_name},\n\nUpdate regarding your repair ticket *${ticket.ticket_number}* from *${shopName}*:\nYour device *${ticket.model_name}* ${statusText}${costText}\n\nThank you.`;
     window.open(`https://wa.me/${clean}?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
   }
 
@@ -237,22 +238,22 @@ export function RepairsPage({ context }) {
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
-          <h2 style={{ margin: "0 0 4px", fontSize: "1.6rem", fontWeight: "800" }}>🔧 {t("repairs.title", "Device Repairs & Warranty")}</h2>
+          <h2 style={{ margin: "0 0 4px", fontSize: "1.6rem", fontWeight: 600 }}>{t("repairs.title", "Device Repairs & Warranty")}</h2>
           <p style={{ margin: 0, color: "var(--text-muted)" }}>
             {t("repairs.subtitle", "Mobile handset repair ticketing, technician tracking, and warranty claim management.")}
           </p>
         </div>
-        <div style={{ display: "flex", gap: "10px" }}>
+        <div style={{ display: "flex", gap: "8px" }}>
           <button
             className="primary-btn"
             disabled={!canCreate}
             onClick={() => canCreate && setShowCreateModal(true)}
             title={!canCreate ? "Creation restricted" : ""}
           >
-            {canCreate ? t("repairs.new_ticket_btn", "➕ New Repair Ticket") : `🔒 ${t("repairs.new_ticket_btn", "New Ticket (Restricted)")}`}
+            {canCreate ? t("repairs.new_ticket_btn", "New Repair Ticket") : `${t("repairs.new_ticket_btn", "New Ticket (Restricted)")}`}
           </button>
           <button className="ghost-btn" onClick={() => exportToCSV("Repair_Tickets", tickets)}>
-            {t("repairs.export_csv", "📥 Export CSV")}
+            {t("repairs.export_csv", "Export CSV")}
           </button>
         </div>
       </div>
@@ -266,9 +267,9 @@ export function RepairsPage({ context }) {
               type="button"
               className="secondary-btn btn-sm"
               onClick={() => setReceiptTicket(lastSavedTicket)}
-              style={{ background: "#059669", color: "#ffffff", borderColor: "#047857", fontWeight: "700" }}
+              style={{ background: "var(--positive)", color: "var(--primary-contrast)", borderColor: "var(--positive)", fontWeight: 600 }}
             >
-              🧾 Print Intake Slip #{lastSavedTicket.ticket_number}
+              Print Intake Slip #{lastSavedTicket.ticket_number}
             </button>
           )}
         </div>
@@ -319,9 +320,9 @@ export function RepairsPage({ context }) {
                 <th style={{ minWidth: "150px", whiteSpace: "nowrap" }}>{t("repairs.table_device", "Device Model")}</th>
                 <th style={{ minWidth: "140px", whiteSpace: "nowrap" }}>{t("repairs.table_imei", "IMEI / Serial")}</th>
                 <th style={{ minWidth: "160px" }}>{t("repairs.table_issue", "Issue")}</th>
-                <th style={{ minWidth: "125px", textAlign: "right", whiteSpace: "nowrap" }}>{t("repairs.table_cost", "Est / Act Cost")}</th>
+                <th style={{ minWidth: "125px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{t("repairs.table_cost", "Est / Act Cost")}</th>
                 <th style={{ minWidth: "100px", textAlign: "center", whiteSpace: "nowrap" }}>{t("repairs.table_status", "Status")}</th>
-                <th style={{ minWidth: "110px", textAlign: "right", whiteSpace: "nowrap" }}>{t("repairs.table_actions", "Actions")}</th>
+                <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{t("repairs.table_actions", "Actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -339,7 +340,7 @@ export function RepairsPage({ context }) {
                 })
                 .map((t) => (
                   <tr key={t.id}>
-                    <td style={{ fontWeight: "700", fontFamily: "var(--font-mono, monospace)", direction: "ltr", unicodeBidi: "isolate" }}>{t.ticket_number}</td>
+                    <td style={{ fontWeight: 600, fontFamily: "var(--font-mono, monospace)", direction: "ltr", unicodeBidi: "isolate" }}>{t.ticket_number}</td>
                     <td>
                       <div style={{ fontWeight: "600" }}>{t.customer_name}</div>
                       <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", direction: "ltr", unicodeBidi: "isolate" }}>{t.customer_phone || "—"}</div>
@@ -350,7 +351,7 @@ export function RepairsPage({ context }) {
                       {t.issue_description}
                     </td>
                     <td>
-                      <span style={{ fontWeight: "700", color: "#10b981", direction: "ltr", unicodeBidi: "isolate" }}>
+                      <span style={{ fontWeight: 600, color: "var(--positive)", direction: "ltr", unicodeBidi: "isolate" }}>
                         {formatCurrency(Number(t.actual_cost > 0 ? t.actual_cost : t.estimated_cost))}
                       </span>
                     </td>
@@ -367,7 +368,7 @@ export function RepairsPage({ context }) {
                       <div className="table-actions-vertical">
                         <TableActionButton
                           variant="receipt"
-                          icon="🧾"
+                          icon={<Receipt size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                           label="Slip"
                           onClick={() => setReceiptTicket(t)}
                           title="Print 80mm thermal repair intake/delivery slip"
@@ -375,7 +376,7 @@ export function RepairsPage({ context }) {
                         {canEdit && (
                           <TableActionButton
                             variant="edit"
-                            icon="✏️"
+                            icon={<Pencil size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label={t("common.edit", "Update")}
                             onClick={() => openUpdateModal(t)}
                             title="Update repair progress, parts or charges"
@@ -384,7 +385,7 @@ export function RepairsPage({ context }) {
                         {canDelete && t.status !== "cancelled" && (
                           <TableActionButton
                             variant="delete"
-                            icon="❌"
+                            icon={<CircleX size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label={t("common.cancel", "Cancel")}
                             onClick={() => handleCancelTicket(t)}
                             title="Cancel this ticket"
@@ -393,7 +394,7 @@ export function RepairsPage({ context }) {
                         {t.customer_phone && (
                           <TableActionButton
                             variant="whatsapp"
-                            icon="💬"
+                            icon={<MessageCircle size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label="WhatsApp"
                             onClick={() => sendWhatsAppStatus(t)}
                             title="Send WhatsApp update to customer"
@@ -419,11 +420,11 @@ export function RepairsPage({ context }) {
             borderRadius: "14px", width: "90%", maxWidth: "650px", border: "1px solid var(--border)", padding: "24px"
           }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-              <h3 style={{ margin: 0 }}>➕ {t("repairs.new_ticket_title", "New Device Repair Intake")}</h3>
-              <button onClick={() => setShowCreateModal(false)} className="ghost-btn">✕</button>
+              <h3 style={{ margin: 0 }}>{t("repairs.new_ticket_title", "New Device Repair Intake")}</h3>
+              <button onClick={() => setShowCreateModal(false)} className="ghost-btn"><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
             </div>
 
-            <form onSubmit={handleCreateTicket} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            <form onSubmit={handleCreateTicket} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
                   <label className="input-label">{t("repairs.customer_name", "Customer Name *")}</label>
@@ -503,7 +504,7 @@ export function RepairsPage({ context }) {
                 </div>
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "12px" }}>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "12px" }}>
                 <button type="button" onClick={() => setShowCreateModal(false)} className="ghost-btn">{t("common.cancel", "Cancel")}</button>
                 <button type="submit" className="primary-btn" disabled={!canCreate}>{t("repairs.create_ticket_btn", "Create Ticket")}</button>
               </div>
@@ -524,10 +525,10 @@ export function RepairsPage({ context }) {
           }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
               <h3 style={{ margin: 0 }}>{t("repairs.update_ticket_title", { ticket: selectedTicket.ticket_number })}</h3>
-              <button onClick={() => setShowUpdateModal(false)} className="ghost-btn">✕</button>
+              <button onClick={() => setShowUpdateModal(false)} className="ghost-btn"><X size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></button>
             </div>
 
-            <form onSubmit={handleUpdateTicket} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            <form onSubmit={handleUpdateTicket} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
               <div>
                 <label className="input-label">{t("repairs.repair_status", "Repair Status")}</label>
                 <select
@@ -592,7 +593,7 @@ export function RepairsPage({ context }) {
                 />
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "12px" }}>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "12px" }}>
                 <button type="button" onClick={() => setShowUpdateModal(false)} className="ghost-btn">{t("common.cancel", "Cancel")}</button>
                 <button type="submit" className="primary-btn" disabled={!canEdit}>{t("repairs.update_ticket_btn", "Save Changes")}</button>
               </div>
@@ -629,7 +630,7 @@ export function RepairsPage({ context }) {
             value={cancelReason}
             onChange={(e) => setCancelReason(e.target.value)}
             placeholder="Why is this ticket being cancelled?"
-            style={{ display: "block", width: "100%", marginTop: "0.35rem" }}
+            style={{ display: "block", width: "100%", marginTop: "0.25rem" }}
           />
         </label>
       </ConfirmModal>

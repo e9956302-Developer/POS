@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { api } from "../api.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import { PaymentDetailModal } from "./PaymentDetailModal.jsx";
+import { BookOpen, ChevronDown, ChevronUp, Hourglass, Trash2, TriangleAlert, X } from "lucide-react";
 
 export function PartyLedgerModal({
   isOpen,
@@ -109,18 +110,18 @@ export function PartyLedgerModal({
         <div
           className="modal-header"
           style={{
-            padding: "0.85rem 1.25rem",
+            padding: "0.75rem 1.25rem",
             borderBottom: "1px solid var(--border)",
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center"
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-            <span style={{ fontSize: "1.4rem" }}>📖</span>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <span style={{ fontSize: "1.4rem" }}><BookOpen size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700 }}>{party.name}</h3>
+                <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 600 }}>{party.name}</h3>
                 <span
                   className={`status-pill ${
                     party.party_type === "customer"
@@ -149,9 +150,9 @@ export function PartyLedgerModal({
                 className="primary-btn btn-sm"
                 onClick={() => onOpenPaymentModal(party.id, "in")}
                 title="Receive payment from customer against open sales"
-                style={{ fontSize: "0.82rem", padding: "0.35rem 0.75rem", background: "#10b981", borderColor: "#10b981" }}
+                style={{ fontSize: "0.82rem", padding: "0.25rem 0.75rem", background: "var(--positive)", borderColor: "var(--positive)" }}
               >
-                📥 Receive Payment
+                Receive Payment
               </button>
             )}
 
@@ -161,14 +162,14 @@ export function PartyLedgerModal({
                 className="primary-btn btn-sm"
                 onClick={() => onOpenPaymentModal(party.id, "out")}
                 title="Make payment to supplier against open purchases"
-                style={{ fontSize: "0.82rem", padding: "0.35rem 0.75rem", background: "#0284c7", borderColor: "#0284c7" }}
+                style={{ fontSize: "0.82rem", padding: "0.25rem 0.75rem", background: "var(--primary)", borderColor: "var(--primary)" }}
               >
-                📤 Make Payment
+                Make Payment
               </button>
             )}
 
-            <button type="button" className="close-btn" onClick={onClose} title="Close">
-              ✕
+            <button aria-label="Close" type="button" className="close-btn" onClick={onClose} title="Close">
+              <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
             </button>
           </div>
         </div>
@@ -185,8 +186,8 @@ export function PartyLedgerModal({
           }}
         >
           {error && (
-            <div className="alert danger" style={{ margin: 0, padding: "0.6rem 0.85rem", fontSize: "0.85rem" }}>
-              ⚠️ {error}
+            <div className="alert danger" style={{ margin: 0, padding: "0.5rem 0.75rem", fontSize: "0.85rem" }}>
+              <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {error}
             </div>
           )}
 
@@ -209,7 +210,7 @@ export function PartyLedgerModal({
                 }}
               >
                 <span className="muted small" style={{ display: "block" }}>Customer Dues (Receivable)</span>
-                <strong style={{ fontSize: "1.1rem", color: hasReceivableDue ? "#f59e0b" : "#10b981" }}>
+                <strong style={{ fontSize: "1.1rem", color: hasReceivableDue ? "var(--warning)" : "var(--positive)" }}>
                   PKR {Number(summary.currentReceivableDue || 0).toLocaleString()}
                 </strong>
               </div>
@@ -225,7 +226,7 @@ export function PartyLedgerModal({
                 }}
               >
                 <span className="muted small" style={{ display: "block" }}>Supplier Dues (Payable)</span>
-                <strong style={{ fontSize: "1.1rem", color: hasPayableDue ? "#f59e0b" : "#10b981" }}>
+                <strong style={{ fontSize: "1.1rem", color: hasPayableDue ? "var(--warning)" : "var(--positive)" }}>
                   PKR {Number(summary.currentPayableDue || 0).toLocaleString()}
                 </strong>
               </div>
@@ -256,7 +257,7 @@ export function PartyLedgerModal({
               }}
             >
               <span className="muted small" style={{ display: "block" }}>Advance Balance (On-Account)</span>
-              <strong style={{ fontSize: "1.1rem", color: Number(summary.advanceBalance || 0) > 0 ? "#10b981" : "var(--text-muted)" }}>
+              <strong style={{ fontSize: "1.1rem", color: Number(summary.advanceBalance || 0) > 0 ? "var(--positive)" : "var(--text-muted)" }}>
                 PKR {Number(summary.advanceBalance || 0).toLocaleString()}
               </strong>
             </div>
@@ -314,7 +315,7 @@ export function PartyLedgerModal({
           >
             {loading ? (
               <div style={{ padding: "3rem", textAlign: "center", color: "var(--text-muted)" }}>
-                ⏳ Loading ledger transactions...
+                <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Loading ledger transactions...
               </div>
             ) : entries.length === 0 ? (
               <div style={{ padding: "3rem", textAlign: "center", color: "var(--text-muted)" }}>
@@ -327,9 +328,9 @@ export function PartyLedgerModal({
                     <th style={{ width: "12%", textAlign: "center" }}>Date</th>
                     <th style={{ width: "18%", textAlign: "left" }}>Reference</th>
                     <th style={{ width: "24%", textAlign: "left" }}>Description</th>
-                    <th style={{ width: "14%", textAlign: "right" }}>Debit (PKR)</th>
-                    <th style={{ width: "14%", textAlign: "right" }}>Credit (PKR)</th>
-                    <th style={{ width: "14%", textAlign: "right" }}>Balance (PKR)</th>
+                    <th style={{ width: "14%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Debit (PKR)</th>
+                    <th style={{ width: "14%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Credit (PKR)</th>
+                    <th style={{ width: "14%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Balance (PKR)</th>
                     <th style={{ width: "4%", textAlign: "center" }}></th>
                   </tr>
                 </thead>
@@ -348,10 +349,10 @@ export function PartyLedgerModal({
                           style={{
                             background: isPayment
                               ? row.direction === "in"
-                                ? "rgba(16, 185, 129, 0.04)"
-                                : "rgba(2, 132, 199, 0.04)"
+                                ? "var(--positive-bg)"
+                                : "var(--primary-subtle)"
                               : row.type === "opening_balance"
-                              ? "rgba(245, 158, 11, 0.04)"
+                              ? "var(--warning-bg)"
                               : "transparent",
                             borderBottom: isExpanded && hasBreakdown ? "none" : "1px solid var(--border)"
                           }}
@@ -367,7 +368,7 @@ export function PartyLedgerModal({
                                 className="ghost-btn btn-sm"
                                 onClick={() => setDetailPaymentId(row.paymentId)}
                                 title="View payment details & print receipt"
-                                style={{ padding: 0, fontFamily: "var(--font-mono, monospace)", fontWeight: 700, color: "var(--primary)", textDecoration: "underline" }}
+                                style={{ padding: 0, fontFamily: "var(--font-mono, monospace)", fontWeight: 600, color: "var(--primary)", textDecoration: "underline" }}
                               >
                                 {row.referenceNumber}
                               </button>
@@ -398,26 +399,26 @@ export function PartyLedgerModal({
                                 className="ghost-btn btn-sm"
                                 onClick={() => toggleExpand(row.paymentId)}
                                 style={{
-                                  padding: "1px 6px",
+                                  padding: "1px 4px",
                                   fontSize: "0.72rem",
                                   marginTop: "3px",
                                   color: "var(--primary)"
                                 }}
                               >
                                 {isExpanded
-                                  ? "▲ Hide Breakdown"
-                                  : `▼ ${row.allocations.length} Allocation${row.allocations.length === 1 ? "" : "s"}${hasAdvance ? " + Advance" : ""}`}
+                                  ? <><ChevronUp size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Hide breakdown</>
+                                  : <><ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> {row.allocations.length} Allocation{row.allocations.length === 1 ? "" : "s"}{hasAdvance ? " + Advance" : ""}</>}
                               </button>
                             )}
                           </td>
 
                           {/* Debit */}
-                          <td style={{ textAlign: "right", fontWeight: row.debit > 0 ? 600 : 400 }}>
+                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: row.debit > 0 ? 600 : 400 }}>
                             {row.debit > 0 ? Number(row.debit).toLocaleString() : "—"}
                           </td>
 
                           {/* Credit */}
-                          <td style={{ textAlign: "right", fontWeight: row.credit > 0 ? 600 : 400 }}>
+                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: row.credit > 0 ? 600 : 400 }}>
                             {row.credit > 0 ? Number(row.credit).toLocaleString() : "—"}
                           </td>
 
@@ -425,8 +426,8 @@ export function PartyLedgerModal({
                           <td
                             style={{
                               textAlign: "right",
-                              fontWeight: 700,
-                              color: row.runningBalance > 0 ? "#f59e0b" : row.runningBalance < 0 ? "#10b981" : "var(--text)"
+                              fontWeight: 600,
+                              color: row.runningBalance > 0 ? "var(--warning)" : row.runningBalance < 0 ? "var(--positive)" : "var(--text)"
                             }}
                           >
                             {Number(row.runningBalance || 0).toLocaleString()}
@@ -440,9 +441,9 @@ export function PartyLedgerModal({
                                 className="ghost-btn btn-sm"
                                 onClick={() => setDeleteConfirmId(row.paymentId)}
                                 title="Delete payment and reverse allocations atomically"
-                                style={{ color: "var(--danger)", padding: "2px 5px", fontSize: "0.85rem" }}
+                                style={{ color: "var(--danger)", padding: "2px 4px", fontSize: "0.85rem" }}
                               >
-                                🗑️
+                                <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                               </button>
                             )}
                           </td>
@@ -450,9 +451,9 @@ export function PartyLedgerModal({
 
                         {/* Indented Allocation Breakdown for Payments */}
                         {isExpanded && hasBreakdown && (
-                          <tr style={{ background: "var(--surface-sunken, rgba(0,0,0,0.08))", borderBottom: "1px solid var(--border)" }}>
-                            <td colSpan={7} style={{ padding: "0.5rem 1rem 0.65rem 2.5rem" }}>
-                              <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-muted)", marginBottom: "4px" }}>
+                          <tr style={{ background: "var(--surface-sunken)", borderBottom: "1px solid var(--border)" }}>
+                            <td colSpan={7} style={{ padding: "0.5rem 1rem 0.75rem 2.5rem" }}>
+                              <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--text-muted)", marginBottom: "4px" }}>
                                 ↳ Allocation Breakdown for {row.referenceNumber}:
                               </div>
                               <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
@@ -471,9 +472,9 @@ export function PartyLedgerModal({
                                     }}
                                   >
                                     <span>
-                                      {alloc.referenceType === "opening_balance" ? "⭐ Opening Balance" : alloc.referenceNumber}
+                                      {alloc.referenceType === "opening_balance" ? "Opening Balance" : alloc.referenceNumber}
                                     </span>
-                                    <strong style={{ color: "#10b981" }}>
+                                    <strong style={{ color: "var(--positive)" }}>
                                       PKR {Number(alloc.appliedAmount).toLocaleString()}
                                     </strong>
                                   </div>
@@ -486,11 +487,11 @@ export function PartyLedgerModal({
                                       justifyContent: "space-between",
                                       maxWidth: "26rem",
                                       padding: "2px 8px",
-                                      background: "rgba(245, 158, 11, 0.08)",
+                                      background: "var(--warning-bg)",
                                       borderRadius: "4px",
-                                      border: "1px solid rgba(245, 158, 11, 0.3)",
+                                      border: "1px solid var(--warning-border)",
                                       fontSize: "0.78rem",
-                                      color: "#f59e0b"
+                                      color: "var(--warning)"
                                     }}
                                   >
                                     <span>Unapplied Advance (Kept on Account)</span>

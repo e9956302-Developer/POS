@@ -392,7 +392,7 @@ export function PartnerDividendsPanel({
                     <td className="num-cell">{money(payable)}</td>
                     <td>{payable > 0 ? "Payable" : preview.status}</td>
                     <td className="no-print">
-                      <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                      <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                         {payable > 0 && (
                           <button
                             type="button"
@@ -459,7 +459,7 @@ export function PartnerDividendsPanel({
                   <td>{item.period_label || `${dateLabel(item.period_start)} to ${dateLabel(item.period_end)}`}</td>
                   <td>{String(item.status || "").replaceAll("_", " ")}</td>
                   <td className="num-cell">{money(item.total_declared)}</td>
-                  <td style={{ display: "flex", gap: "0.4rem" }}>
+                  <td style={{ display: "flex", gap: "0.5rem" }}>
                     <button type="button" className="ghost-btn btn-sm" onClick={() => openDeclaration(item.id)}>Details</button>
                     {!item.is_reversed && (
                       <button type="button" className="secondary-btn btn-sm" disabled={busy} onClick={() => reverseDeclaration(item)}>
@@ -482,7 +482,7 @@ export function PartnerDividendsPanel({
                   {dateLabel(declarationDetail.declaration?.period_start)} to {dateLabel(declarationDetail.declaration?.period_end)} · Declared {money(declarationDetail.declaration?.total_declared)} · Retained {money(declarationDetail.declaration?.retained_amount)}
                 </p>
               </div>
-              <div className="no-print" style={{ display: "flex", gap: "0.4rem", alignItems: "start" }}>
+              <div className="no-print" style={{ display: "flex", gap: "0.5rem", alignItems: "start" }}>
                 <button type="button" className="secondary-btn btn-sm" onClick={() => window.print()}>Print detail</button>
                 <button
                   type="button"
@@ -538,7 +538,7 @@ export function PartnerDividendsPanel({
             <h3>Dividend history</h3>
             <p className="muted small">History records are append-only and include saved balance snapshots.</p>
           </div>
-          <div className="no-print" style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+          <div className="no-print" style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
             <button type="button" className="secondary-btn btn-sm" onClick={() => window.print()}>Print history</button>
             <button
               type="button"
@@ -659,7 +659,7 @@ export function PartnerDividendsPanel({
           <div className="modal-dialog modal-large" onClick={(event) => event.stopPropagation()}>
             <div className="modal-header">
               <h3>{partnerHistory.partner.name} — Dividend History</h3>
-              <div className="no-print" style={{ display: "flex", gap: "0.4rem" }}>
+              <div className="no-print" style={{ display: "flex", gap: "0.5rem" }}>
                 <button type="button" className="secondary-btn btn-sm" onClick={() => window.print()}>Print history</button>
                 <button
                   type="button"

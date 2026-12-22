@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { SectionCard } from "../components/SectionCard.jsx";
 import { AdaptiveTable } from "../components/AdaptiveTable.jsx";
 import { ToggleSwitch } from "../components/ToggleSwitch.jsx";
+import { Crown, Globe, LockKeyhole, Plus, Search, ShieldCheck, Siren, X } from "lucide-react";
 
 export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initialAdmins = null }) {
   const [admins, setAdmins] = useState(initialAdmins || []);
@@ -92,7 +93,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
         email: createForm.email.trim(),
         password: createForm.password
       });
-      setMessage(res.message || "SaaS Super Admin provisioned successfully!");
+      setMessage(res.message || "SaaS Super Admin provisioned successfully.");
       setShowCreateModal(false);
       setCreateForm({ fullName: "", email: "", password: "" });
       await loadAdmins();
@@ -198,8 +199,8 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
       {/* Top Page Header */}
       <div className="management-header" style={{ marginBottom: "1.5rem" }}>
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-            <span style={{ fontSize: "1.8rem" }}>🛡️</span>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <span style={{ fontSize: "1.8rem" }}><ShieldCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <h1>SaaS Platform Super Administrators</h1>
           </div>
           <p className="muted" style={{ marginTop: "0.25rem", maxWidth: "800px" }}>
@@ -207,25 +208,25 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
           {onOpenMfaSetup && (
             <button
               type="button"
               className="secondary-btn"
               onClick={() => onOpenMfaSetup(loggedInUser)}
-              style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}
               title="Configure Two-Factor Authentication for your account"
             >
-              <span>🔐</span> Setup 2FA / MFA
+              <span><LockKeyhole size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> Setup 2FA / MFA
             </button>
           )}
           <button
             type="button"
             className="primary-btn"
             onClick={() => setShowCreateModal(true)}
-            style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}
           >
-            <span>➕</span> Provision SaaS Super Admin
+            <span><Plus size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> Provision SaaS Super Admin
           </button>
         </div>
       </div>
@@ -234,7 +235,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
       <div className="metrics-grid" style={{ marginBottom: "1.5rem" }}>
         <div className="metric-card">
           <div className="metric-header">
-            <span className="metric-icon">👑</span>
+            <span className="metric-icon"><Crown size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <span className="metric-badge positive">{stats.active} Active</span>
           </div>
           <div className="metric-value">{stats.total}</div>
@@ -243,7 +244,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
 
         <div className="metric-card">
           <div className="metric-header">
-            <span className="metric-icon">🔐</span>
+            <span className="metric-icon"><LockKeyhole size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <span className="metric-badge positive">{stats.mfa} Protected</span>
           </div>
           <div className="metric-value">{stats.mfa}</div>
@@ -252,7 +253,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
 
         <div className="metric-card">
           <div className="metric-header">
-            <span className="metric-icon">🚨</span>
+            <span className="metric-icon"><Siren size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <span className="metric-badge warning">{stats.breakGlass} Vault</span>
           </div>
           <div className="metric-value">{stats.breakGlass}</div>
@@ -261,7 +262,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
 
         <div className="metric-card">
           <div className="metric-header">
-            <span className="metric-icon">🌐</span>
+            <span className="metric-icon"><Globe size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <span className="metric-badge neutral">Global Master</span>
           </div>
           <div className="metric-value">All Stores</div>
@@ -279,7 +280,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
         {/* Filters Toolbar */}
         <div className="table-filter-bar">
           <div className="search-field">
-            <span className="search-icon">🔍</span>
+            <span className="search-icon"><Search size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
             <input
               type="text"
               placeholder="Search administrator by name or email..."
@@ -292,7 +293,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
                 className="clear-search-btn"
                 onClick={() => setSearch("")}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             )}
           </div>
@@ -327,7 +328,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
               className="secondary-btn btn-sm"
               onClick={loadAdmins}
             >
-              🔄 Refresh
+              Refresh
             </button>
           </div>
         </div>
@@ -350,14 +351,14 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
                 render: (_, adm) => {
                   const isSelf = Number(currentUserId) === Number(adm.id);
                   return (
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.55rem" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                       <div
                         style={{
                           width: "32px",
                           height: "32px",
                           borderRadius: "50%",
-                          background: adm.is_break_glass ? "#dc2626" : "var(--primary-color, #2563eb)",
-                          color: "#fff",
+                          background: adm.is_break_glass ? "var(--danger)" : "var(--primary-color)",
+                          color: "var(--primary-contrast)",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
@@ -369,10 +370,10 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
                         {adm.full_name ? adm.full_name.charAt(0).toUpperCase() : "A"}
                       </div>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", flexWrap: "wrap" }}>
-                          <strong style={{ fontSize: "0.85rem", color: "var(--text, #1e293b)" }}>{adm.full_name}</strong>
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.25rem", flexWrap: "wrap" }}>
+                          <strong style={{ fontSize: "0.85rem", color: "var(--text)" }}>{adm.full_name}</strong>
                           {isSelf && (
-                            <span className="badge badge-info" style={{ fontSize: "0.68rem", padding: "0.1rem 0.35rem" }}>
+                            <span className="badge badge-info" style={{ fontSize: "0.68rem", padding: "0.1rem 0.25rem" }}>
                               You
                             </span>
                           )}
@@ -393,7 +394,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
                 render: (_, adm) =>
                   adm.is_break_glass ? (
                     <span className="badge badge-warning" title="Emergency Break-Glass Account" style={{ whiteSpace: "nowrap", fontSize: "0.76rem" }}>
-                      🚨 Break-Glass
+                      Break-Glass
                     </span>
                   ) : (
                     <span className="badge badge-neutral" style={{ whiteSpace: "nowrap", fontSize: "0.76rem" }}>
@@ -426,7 +427,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
                         : adm.mfa_enabled ? "MFA Protected" : "Password Only"
                     }
                   >
-                    {adm.mfa_enabled ? "🔐 MFA Enabled" : "🔓 Password Only"}
+                    {adm.mfa_enabled ? "MFA Enabled" : "Password Only"}
                   </span>
                 )
               },
@@ -437,7 +438,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
                 width: "1%",
                 render: () => (
                   <span className="badge badge-info" style={{ fontWeight: 600, whiteSpace: "nowrap", fontSize: "0.76rem" }}>
-                    🌐 SaaS Root
+                    <Globe size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> SaaS Root
                   </span>
                 )
               },
@@ -591,13 +592,13 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
                   disabled={isSubmitting}
                   onClick={() => setShowCreateModal(false)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
               <div className="modal-body form-grid">
                 <div className="full-span alert info" style={{ margin: "0 0 1rem 0" }}>
-                  <strong>🛡️ High Privilege Account:</strong> SaaS Super Admins have complete access to all store tenants, subscription packages, and system audit logs.
+                  <strong><ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> High Privilege Account:</strong> SaaS Super Admins have complete access to all store tenants, subscription packages, and system audit logs.
                 </div>
 
                 <label className="full-span">
@@ -670,7 +671,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
                   disabled={isSubmitting}
                   onClick={() => setEditingAdmin(null)}
                 >
-                  ✕
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
                 </button>
               </div>
 
@@ -699,10 +700,10 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
                     className="full-span"
                     style={{
                       marginTop: "0.25rem",
-                      padding: "0.75rem 0.9rem",
-                      background: "var(--bg-card-hover, rgba(0,0,0,0.02))",
+                      padding: "0.75rem 1rem",
+                      background: "var(--surface-hover)",
                       borderRadius: "6px",
-                      border: "1px solid var(--border, #e2e8f0)",
+                      border: "1px solid var(--border)",
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "center",
@@ -713,7 +714,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
                     <div>
                       <div style={{ fontWeight: 600, fontSize: "0.88rem" }}>Two-Factor Authentication (2FA / MFA)</div>
                       <div className="small muted">
-                        Status: {editingAdmin.mfa_enabled ? "🔐 Enrolled & Protected" : "🔓 Password Only (Not Enrolled)"}
+                        Status: {editingAdmin.mfa_enabled ? "Enrolled & Protected" : "Password Only (Not Enrolled)"}
                       </div>
                     </div>
                     <button
@@ -725,7 +726,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
                         onOpenMfaSetup(target);
                       }}
                     >
-                      {editingAdmin.mfa_enabled ? "🔐 Manage 2FA" : "⚡ Setup 2FA"}
+                      {editingAdmin.mfa_enabled ? "Manage 2FA" : "Setup 2FA"}
                     </button>
                   </div>
                 )}
@@ -766,7 +767,7 @@ export function TopSaasAdminsPage({ context, onOpenMfaSetup, canActivate, initia
                 disabled={isSubmitting}
                 onClick={() => setDeletingAdmin(null)}
               >
-                ✕
+                <X size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />
               </button>
             </div>
 
