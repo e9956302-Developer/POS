@@ -368,7 +368,56 @@ partiesRouter.get(
       });
     }
 
-    // 4. Payments Recorded (Full Amount ONE entry with allocations)
+    // 4. Returns (F7). A customer return credits the party (reduces what
+    // they owe); a vendor return debits the party (reduces what we owe
+    // them). The refund itself is already a payments row (money out to the
+    // customer / in from the vendor) and stays in the ledger below, so
+    // return + refund net to zero on a fully-paid bill and the final
+    // balance equals the current due. Neither entry alone is correct.
+    const returns = await query(
+      `SELECT r.id, r.return_number, r.return_type, r.reference_type, r.reference_id,
+              r.return_date, r.total_refund_amount, r.payment_method, r.reason, r.created_at,
+              so.invoice_number AS sale_invoice_number,
+              po.invoice_number AS purchase_invoice_number
+       FROM order_returns r
+       LEFT JOIN sale_orders so ON r.reference_type = 'sale_order' AND so.id = r.reference_id
+       LEFT JOIN purchase_orders po ON r.reference_type = 'purchase_order' AND po.id = r.reference_id
+       WHERE r.business_id = :businessId
+         AND (r.party_id = :id OR so.customer_id = :id OR po.vendor_id = :id)
+         AND (r.reference_type != 'sale_order' OR COALESCE(so.is_deleted, 0) = 0)
+         AND (r.reference_type != 'purchase_order' OR COALESCE(po.is_deleted, 0) = 0)
+       ORDER BY r.return_date ASC, r.id ASC`,
+      { id: partyId, businessId }
+    );
+    for (const r of returns) {
+      const rDateStr = dateValue(r.return_date || r.created_at) || "";
+      const refund = Number(r.total_refund_amount || 0);
+      const isCustomerReturn = r.return_type === "customer_return";
+      const against = isCustomerReturn
+        ? r.sale_invoice_number || `#${r.reference_id}`
+        : r.purchase_invoice_number || `#${r.reference_id}`;
+      entries.push({
+        id: `return-${r.id}`,
+        sortRank: 1.5,
+        numId: r.id,
+        returnId: r.id,
+        returnType: r.return_type,
+        referenceType: r.reference_type,
+        referenceId: r.reference_id,
+        date: rDateStr,
+        rawDate: new Date(rDateStr || r.created_at).getTime(),
+        type: isCustomerReturn ? "sale_return" : "purchase_return",
+        referenceNumber: r.return_number || `RET-${r.id}`,
+        description: `${isCustomerReturn ? "Sale Return" : "Purchase Return"} against ${against}${r.reason ? ` — ${r.reason}` : ""}`,
+        debit: isCustomerReturn ? 0 : refund,
+        credit: isCustomerReturn ? refund : 0,
+        totalAmount: refund,
+        amount: refund,
+        paymentMethod: r.payment_method || "cash"
+      });
+    }
+
+    // 5. Payments Recorded (Full Amount ONE entry with allocations)
     const payments = await query(
       `SELECT p.id, p.payment_number, p.reference_type, p.reference_id, p.direction,
               p.amount, p.applied_amount, p.advance_amount,
@@ -508,6 +557,8 @@ partiesRouter.get(
     let totalPayables = 0;
     let totalReceived = 0;
     let totalPaid = 0;
+    let totalSaleReturns = 0;
+    let totalPurchaseReturns = 0;
 
     for (const e of entries) {
       if (e.type === "sale" || (e.type === "opening_balance" && obType === "receivable")) {
@@ -515,6 +566,14 @@ partiesRouter.get(
       }
       if (e.type === "purchase" || (e.type === "opening_balance" && obType === "payable")) {
         totalPayables += e.totalAmount;
+      }
+      if (e.type === "sale_return") {
+        totalSaleReturns += e.totalAmount;
+        totalReceivables -= e.totalAmount;
+      }
+      if (e.type === "purchase_return") {
+        totalPurchaseReturns += e.totalAmount;
+        totalPayables -= e.totalAmount;
       }
       if (e.type === "payment_received") {
         totalReceived += e.amount;
@@ -549,6 +608,8 @@ partiesRouter.get(
         totalPayables,
         totalReceived,
         totalPaid,
+        totalSaleReturns,
+        totalPurchaseReturns,
         currentReceivableDue,
         currentPayableDue,
         advanceBalance: Number(party.advance_balance || 0),

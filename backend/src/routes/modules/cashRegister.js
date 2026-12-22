@@ -26,16 +26,25 @@ async function cashSummary(branchId, date) {
            AND COALESCE(po_void.is_deleted, 0) = 1
        )
        AND COALESCE(voucher_kind, 'payment') != 'advance_application'
-       AND COALESCE(account, payment_method) = 'cash'`,
+       AND LOWER(COALESCE(account, payment_method, 'cash')) = 'cash'`,
     { branchId, date }
   );
 
+  // F6: only expenses actually paid from cash reduce expected cash. Bank /
+  // wallet expenses belong to those accounts (same account normalisation as
+  // getAccountBalance in partnerEquity.js). Legacy rows with no recorded
+  // account/method (e.g. salary expenses) default to cash, as before.
   const [expenses] = await query(
     `SELECT COALESCE(SUM(amount), 0) AS expenses
      FROM expenses
      WHERE branch_id = :branchId
        AND expense_date = :date
-       AND COALESCE(is_deleted, 0) = 0`,
+       AND COALESCE(is_deleted, 0) = 0
+       AND CASE LOWER(COALESCE(account, payment_method, 'cash'))
+         WHEN 'bank' THEN 'bank_transfer'
+         WHEN 'wallet' THEN 'mobile_wallet'
+         WHEN 'online' THEN 'mobile_wallet'
+         ELSE LOWER(COALESCE(account, payment_method, 'cash')) END = 'cash'`,
     { branchId, date }
   );
 
