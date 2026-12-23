@@ -473,8 +473,15 @@ export function LandingPage({ onGoToLogin }) {
           <div className="hero-copy" style={{ textAlign: "left" }}>
             <h1 className="hero-title">Poora Karobar, Ek Markaz</h1>
             <p className="hero-description">
-              Sales, IMEI stock, repairs, khata and partner accounts for mobile
-              shops, recorded at the counter in one system.
+              Run your whole business from one place — billing, stock, customer
+              and supplier ledgers, expenses, staff and profit reports, recorded
+              accurately at the counter and clear for the owner.
+            </p>
+            <p className="hero-description hero-description-secondary">
+              Track every item by barcode, SKU or IMEI, know what sold and what
+              remains, see who owes you and whom you owe, manage repairs and
+              returns, control branches and staff access, and share partner
+              profit from real figures — not registers, not guesswork.
             </p>
             <div className="hero-cta-group" style={{ justifyContent: "flex-start" }}>
               <a href="#pos-demo" className="hero-btn-cta primary">

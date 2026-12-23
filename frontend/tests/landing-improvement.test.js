@@ -29,3 +29,12 @@ test("videos are lazy and labelled", () => {
   assert.match(landing, /loading="lazy"/);
   assert.match(landing, /aria-label=\{activeVideo\.description\}/);
 });
+test("hero copy is the approved broader-business text in two paragraphs", () => {
+  const copy = landing.replace(/\s+/g, " ");
+  assert.match(copy, /<h1 className="hero-title">Poora Karobar, Ek Markaz<\/h1>/);
+  assert.ok(copy.includes("Run your whole business from one place — billing, stock, customer and supplier ledgers, expenses, staff and profit reports, recorded accurately at the counter and clear for the owner."));
+  assert.ok(copy.includes("Track every item by barcode, SKU or IMEI, know what sold and what remains, see who owes you and whom you owe, manage repairs and returns, control branches and staff access, and share partner profit from real figures — not registers, not guesswork."));
+  assert.equal((landing.match(/className="hero-description/g) || []).length, 2);
+  assert.doesNotMatch(copy, /partner accounts for mobile shops, recorded at the counter in one system/);
+  assert.match(css, /\.hero-copy \.hero-description-secondary\{[^}]*font-size:1rem/);
+});

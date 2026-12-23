@@ -13308,3 +13308,8 @@ table th {
 .module-card,.video-grid-card,.faq-item,.onboarding-steps li,.pricing-contact{background:var(--landing-card)}
 .module-icon{background:var(--landing-tint-strong);color:var(--primary-strong)}
 .module-tag{background:var(--landing-tint);color:var(--primary-strong)}
+
+/* Landing hero copy: two readable paragraphs, left-aligned in the split hero */
+.hero-copy .hero-description{margin:0;max-width:36rem}
+.hero-copy .hero-description-secondary{margin-top:var(--space-4);margin-bottom:var(--space-8);font-size:1rem}
+@media (max-width:40rem){.hero-copy .hero-description-secondary{font-size:0.96rem;margin-bottom:var(--space-6)}}
