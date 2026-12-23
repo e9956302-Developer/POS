@@ -44,3 +44,9 @@ scratch_check.js
 scratch/
 media/
 
+
+# Landing product video: decoded at build time from .b64 text chunks
+# (frontend/scripts/decode-landing-video.mjs); binaries never travel in git
+frontend/public/videos/digitalmarkaz360_product_video.webm
+frontend/public/videos/digitalmarkaz360_product_video.mp4
+frontend/public/videos/digitalmarkaz360_product_video_poster.webp
