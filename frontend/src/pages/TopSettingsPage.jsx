@@ -1,6 +1,6 @@
 import { Palette } from "lucide-react";
 
-// One layout direction for every portal. Emerald Light and Dark are switched
+// One layout direction for every portal. Teal Fresh and Dark are switched
 // with the Day/Night toggle in the header; there is no layout picker.
 export function TopSettingsPage() {
   return (
@@ -18,7 +18,7 @@ export function TopSettingsPage() {
       <div className="section-card">
         <h3 style={{ marginTop: 0 }}>Appearance</h3>
         <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>
-          Emerald Light is the Day theme and Dark is the Night theme. Each user
+          Teal Fresh is the Day theme and Dark is the Night theme. Each user
           switches with the Day/Night toggle in the header, and the choice is
           saved for that user. There are no other themes or layouts to apply.
         </p>

@@ -41,49 +41,50 @@ function fakeStorage(initial = {}) {
   };
 }
 
-test("only Emerald Light and Dark exist as themes", () => {
-  assert.deepEqual(THEMES.map((t) => t.key), ["emerald", "dark"]);
-  assert.deepEqual(THEMES.map((t) => t.name), ["Emerald Light", "Dark"]);
+test("only Teal Fresh and Dark exist as themes", () => {
+  assert.deepEqual(THEMES.map((t) => t.key), ["teal", "dark"]);
+  assert.deepEqual(THEMES.map((t) => t.name), ["Teal Fresh", "Dark"]);
 });
 
-test("migration: removed light -> emerald, removed dark -> dark, none -> emerald", () => {
-  for (const removed of ["cobalt", "high-contrast", "day", "light"]) {
-    assert.equal(migrateTheme(removed), "emerald", removed);
+test("migration: removed light incl emerald -> teal, removed dark -> dark, none -> teal", () => {
+  for (const removed of ["cobalt", "high-contrast", "day", "light", "emerald"]) {
+    assert.equal(migrateTheme(removed), "teal", removed);
   }
   for (const removed of ["crimson", "night"]) {
     assert.equal(migrateTheme(removed), "dark", removed);
   }
-  assert.equal(migrateTheme("emerald"), "emerald");
+  assert.equal(migrateTheme("emerald"), "teal");
+  assert.equal(migrateTheme("teal"), "teal");
   assert.equal(migrateTheme("dark"), "dark");
-  assert.equal(migrateTheme(null), "emerald");
-  assert.equal(migrateTheme(undefined), "emerald");
-  assert.equal(migrateTheme(""), "emerald");
-  assert.equal(migrateTheme("not-a-theme"), "emerald");
-  assert.equal(toggleThemeValue("emerald"), "dark");
-  assert.equal(toggleThemeValue("dark"), "emerald");
+  assert.equal(migrateTheme(null), "teal");
+  assert.equal(migrateTheme(undefined), "teal");
+  assert.equal(migrateTheme(""), "teal");
+  assert.equal(migrateTheme("not-a-theme"), "teal");
+  assert.equal(toggleThemeValue("teal"), "dark");
+  assert.equal(toggleThemeValue("dark"), "teal");
   assert.equal(toggleThemeValue("cobalt"), "dark");
 });
 
 test("migration is saved back so removed names do not linger", () => {
   const storage = fakeStorage({ [DEVICE_THEME_KEY]: "cobalt" });
-  assert.equal(readStoredTheme(DEVICE_THEME_KEY, { storage }), "emerald");
-  assert.equal(storage.map.get(DEVICE_THEME_KEY), "emerald");
+  assert.equal(readStoredTheme(DEVICE_THEME_KEY, { storage }), "teal");
+  assert.equal(storage.map.get(DEVICE_THEME_KEY), "teal");
 
   const darkStorage = fakeStorage({ [DEVICE_THEME_KEY]: "crimson" });
   assert.equal(readStoredTheme(DEVICE_THEME_KEY, { storage: darkStorage }), "dark");
   assert.equal(darkStorage.map.get(DEVICE_THEME_KEY), "dark");
 
   const fresh = fakeStorage();
-  assert.equal(readStoredTheme(DEVICE_THEME_KEY, { storage: fresh }), "emerald");
-  assert.equal(fresh.map.get(DEVICE_THEME_KEY), "emerald");
+  assert.equal(readStoredTheme(DEVICE_THEME_KEY, { storage: fresh }), "teal");
+  assert.equal(fresh.map.get(DEVICE_THEME_KEY), "teal");
 });
 
 test("user choice wins over device and company default", () => {
-  assert.equal(resolveTheme({ userChoice: "dark", deviceChoice: "emerald", companyDefault: "emerald" }), "dark");
-  assert.equal(resolveTheme({ userChoice: "cobalt", companyDefault: "dark" }), "emerald");
-  assert.equal(resolveTheme({ deviceChoice: "night", companyDefault: "emerald" }), "dark");
+  assert.equal(resolveTheme({ userChoice: "dark", deviceChoice: "emerald", companyDefault: "teal" }), "dark");
+  assert.equal(resolveTheme({ userChoice: "cobalt", companyDefault: "dark" }), "teal");
+  assert.equal(resolveTheme({ deviceChoice: "night", companyDefault: "teal" }), "dark");
   assert.equal(resolveTheme({ companyDefault: "crimson" }), "dark");
-  assert.equal(resolveTheme({}), "emerald");
+  assert.equal(resolveTheme({}), "teal");
   assert.equal(getThemeStorageKey(null), "mp_theme_guest");
   assert.equal(
     getThemeStorageKey({ id: 7, business_id: 2, branch_id: 3 }),
@@ -94,7 +95,7 @@ test("user choice wins over device and company default", () => {
 test("no removed palette is defined or selectable in owned files", () => {
   const css = read("src/styles.css");
   assert.doesNotMatch(css, /\[data-theme="(cobalt|crimson|high-contrast|day|night)"\]/);
-  assert.match(css, /\[data-theme="emerald"\]/);
+  assert.match(css, /\[data-theme="teal"\]/);
   assert.match(css, /\[data-theme="dark"\]/);
   for (const file of OWNED) {
     const source = read(file);
@@ -184,7 +185,7 @@ test("Day/Night switch: click anywhere, switch semantics, 700ms slide, reduced m
 
 test("print stays light and figures are tabular", () => {
   const css = read("src/styles.css");
-  const print = css.slice(css.lastIndexOf("@media print"));
+  const print = css.slice(css.indexOf("Printing always renders"));
   assert.match(print, /color-scheme: light/);
   assert.match(print, /--bg: #ffffff/);
   assert.match(css, /font-variant-numeric: tabular-nums/);

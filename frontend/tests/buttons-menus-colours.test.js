@@ -26,10 +26,10 @@ test("menu colours use theme tokens, active has indicator, no hardcoded white na
   assert.match(block(".nav-item:hover"), /--sidebar-hover-bg/);
   assert.match(block(".nav-item.active"), /inset 3px 0 0 var\(--sidebar-active-indicator\)/);
   assert.match(block(".sub-nav-item"), /--sidebar-sub-text/);
-  assert.match(css, /--sidebar-bg: #e9f0e8/);
+  assert.match(css, /--sidebar-bg: #d9ede8/);
 });
 
-test("button hierarchy: one emerald primary, status subtle, danger destructive", () => {
+test("button hierarchy: one teal primary, status subtle, danger destructive", () => {
   assert.match(block(".primary-btn"), /background: var\(--primary\)/);
   assert.match(block(".landing-btn-primary"), /background: var\(--primary\)/);
   assert.match(block(".hero-btn-cta.primary"), /background: var\(--primary\)/);
@@ -38,8 +38,8 @@ test("button hierarchy: one emerald primary, status subtle, danger destructive",
   assert.doesNotMatch(css, /background: var\(--surface-strong\);\s*\n\s*color: #fff/);
 });
 
-test("landing Emerald Light is tinted paper, not whitish; dark keeps depth", () => {
-  for (const token of ["--landing-paper: #f5f1e5", "--landing-tint: #e9f0e6", "--landing-tint-strong: #dbe9db", "--landing-hero: #edf2e6", "--landing-paper: #111713", "--landing-tint-strong: #1c2b21"]) {
+test("landing Teal Fresh is tinted, not whitish; deep teal dark keeps depth", () => {
+  for (const token of ["--landing-paper: #e6f4f1", "--landing-tint: #d9ede8", "--landing-tint-strong: #c4e2da", "--landing-hero: #def0eb", "--landing-paper: #0a1f1d", "--landing-tint-strong: #143832", "--accent-bright: #14b8a6", "--accent-bright: #2dd4bf"]) {
     assert.ok(css.includes(token), token);
   }
   assert.match(css, /\.landing-hero\{background:var\(--landing-hero\)/);
@@ -51,12 +51,27 @@ test("landing Emerald Light is tinted paper, not whitish; dark keeps depth", () 
 
 test("contrast: menu and landing text pass 4.5:1 both themes", () => {
   const pairs = [
-    ["#17211b", "#e9f0e8"], ["#354c3f", "#e9f0e8"], ["#115e59", "#cfe5d4"],
-    ["#ffffff", "#0f766e"], ["#526257", "#e9f0e6"],
-    ["#e8ede9", "#0d1510"], ["#c3d2c7", "#0d1510"], ["#6ee7b7", "#1e3a2b"],
-    ["#06231a", "#34d399"], ["#a7b3aa", "#162019"],
+    ["#12332e", "#d9ede8"], ["#2c4f49", "#d9ede8"], ["#0b4f4a", "#bfe3da"],
+    ["#ffffff", "#0f766e"], ["#3f5f59", "#e6f4f1"],
+    ["#e6f4f1", "#0c2622"], ["#bfe0d8", "#0c2622"], ["#5eead4", "#17453d"],
+    ["#04211d", "#2dd4bf"], ["#a9c6bf", "#0f2b27"],
   ];
   for (const [fg, bg] of pairs) assert.ok(contrast(fg, bg) >= 4.5, `${fg} on ${bg} = ${contrast(fg, bg).toFixed(2)}`);
-  assert.ok(contrast("#42564a", "#e9f0e8") >= 3, "light nav icon");
-  assert.ok(contrast("#0f766e", "#cfe5d4") >= 3, "light active indicator");
+  assert.ok(contrast("#3a5a54", "#d9ede8") >= 3, "light nav icon");
+  assert.ok(contrast("#0f766e", "#bfe3da") >= 3, "light active indicator");
+});
+
+test("Teal Fresh animated layer: floating shapes, reveal, portal accents, reduced motion", () => {
+  assert.match(css, /@keyframes teal-float/);
+  assert.match(css, /\.landing-compact \.landing-hero::before/);
+  assert.match(css, /animation-timeline:view\(\)/);
+  assert.match(css, /@keyframes teal-reveal/);
+  assert.match(css, /\.top-navbar::after/);
+  assert.match(css, /@keyframes teal-accent-sweep/);
+  assert.match(css, /\.stat-card:hover/);
+  assert.match(css, /\.login-shell::before/);
+  const reduced = css.slice(css.indexOf("Teal Fresh animated layer"), css.indexOf("Jelly menu containment"));
+  assert.match(reduced, /animation:none!important/);
+  assert.match(reduced, /transform:none/);
+  assert.doesNotMatch(css.slice(css.indexOf("Teal Fresh animated layer")), /gradient|transition:\s*all/);
 });

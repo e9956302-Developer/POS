@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
       // Apply the saved theme before first paint: no flash, no slide.
-      // Emerald Light is the default; removed palettes migrate by lightness
-      // (removed light -> emerald, removed dark -> dark) and save back.
+      // Teal Fresh is the default; removed palettes migrate by lightness
+      // (removed light incl. emerald -> teal, removed dark -> dark) and save back.
       (function() {
-        var theme = 'emerald';
+        var theme = 'teal';
         try {
           var saved = localStorage.getItem('dm360-theme-mode');
-          if (saved === 'emerald' || saved === 'cobalt' || saved === 'high-contrast' || saved === 'day' || saved === 'light') {
-            theme = 'emerald';
+          if (saved === 'teal' || saved === 'emerald' || saved === 'cobalt' || saved === 'high-contrast' || saved === 'day' || saved === 'light') {
+            theme = 'teal';
           } else if (saved === 'dark' || saved === 'crimson' || saved === 'night') {
             theme = 'dark';
           }

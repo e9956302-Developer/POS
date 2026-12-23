@@ -2295,11 +2295,11 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
         </SectionCard>
       ) : null}
 
-      {/* Appearance: Emerald Light (Day) and Dark (Night) only */}
+      {/* Appearance: Teal Fresh (Day) and Dark (Night) only */}
       {(isTopAdmin || currentSubPage === "themes") && (
         <SectionCard
           title="Appearance"
-          subtitle="Emerald Light is the Day theme and Dark is the Night theme. Your choice is saved for your account."
+          subtitle="Teal Fresh is the Day theme and Dark is the Night theme. Your choice is saved for your account."
         >
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "1rem" }}>
             {THEMES.map((t) => (
