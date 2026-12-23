@@ -53,7 +53,7 @@ reportsRouter.get(
     const rows = await query(
       `SELECT b.name AS branch_name, mm.company, mm.model_name, 'handset' AS item_type,
               COUNT(*) AS quantity, COALESCE(SUM(mu.cost_price), 0) AS stock_value,
-              COALESCE(AVG(mu.cost_price), 0) AS avg_cost, NULL AS avg_price,
+              COALESCE(AVG(mu.cost_price), 0) AS avg_cost, NULL AS last_purchase_rate, NULL AS avg_price,
               NULL AS retail_value
        FROM mobile_units mu
        JOIN branches b ON b.id = mu.branch_id AND b.business_id = mu.business_id
@@ -70,8 +70,11 @@ reportsRouter.get(
               ) AS company,
               p.name AS model_name, p.item_type,
               SUM(ps.quantity) AS quantity,
-              COALESCE(SUM(ps.quantity * p.cost_price), 0) AS stock_value,
-              COALESCE(p.cost_price, 0) AS avg_cost,
+              COALESCE(SUM(ps.quantity * COALESCE(ps.avg_cost, p.cost_price, 0)), 0) AS stock_value,
+              CASE WHEN SUM(ps.quantity) > 0
+                   THEN SUM(ps.quantity * COALESCE(ps.avg_cost, p.cost_price, 0)) / SUM(ps.quantity)
+                   ELSE 0 END AS avg_cost,
+              MAX(ps.last_purchase_rate) AS last_purchase_rate,
               COALESCE(p.sale_price, 0) AS avg_price,
               COALESCE(SUM(ps.quantity * p.sale_price), 0) AS retail_value
        FROM product_stocks ps

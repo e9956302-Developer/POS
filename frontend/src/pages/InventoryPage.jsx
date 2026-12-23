@@ -1737,9 +1737,25 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         render: (val) => <span className="status-pill">{val}</span>
                       },
                       {
-                        key: "cost_price",
-                        label: "Cost Price",
+                        key: "avg_cost",
+                        label: "Avg Cost",
                         priority: 2,
+                        align: "right",
+                        render: (val, p) => (
+                          <div>
+                            <span>PKR {Number(val ?? p.cost_price ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+                            {p.last_purchase_rate != null ? (
+                              <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>
+                                Last buy PKR {Number(p.last_purchase_rate).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                              </div>
+                            ) : null}
+                          </div>
+                        )
+                      },
+                      {
+                        key: "stock_value",
+                        label: "Stock Value",
+                        priority: 3,
                         align: "right",
                         render: (val) => `PKR ${Number(val || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
                       },

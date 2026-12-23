@@ -370,8 +370,8 @@ export async function computeBranchProfitBreakdown(businessId, branchId, startDa
 
   const [cogsRow] = await exec(
     `SELECT COALESCE(SUM(CASE
-         WHEN soi.mobile_unit_id IS NOT NULL THEN COALESCE(mu.cost_price, 0)
-         WHEN soi.product_id IS NOT NULL THEN COALESCE(p.cost_price, 0) * COALESCE(soi.quantity, 1)
+         WHEN soi.mobile_unit_id IS NOT NULL THEN COALESCE(soi.unit_cost, mu.cost_price, 0)
+         WHEN soi.product_id IS NOT NULL THEN COALESCE(soi.unit_cost, p.cost_price, 0) * COALESCE(soi.quantity, 1)
          ELSE 0 END), 0) AS total_cogs
      FROM sale_order_items soi
      JOIN sale_orders so ON so.id = soi.sale_order_id
@@ -396,8 +396,8 @@ export async function computeBranchProfitBreakdown(businessId, branchId, startDa
 
   const [returnsCogsRow] = await exec(
     `SELECT COALESCE(SUM(CASE
-         WHEN ori.mobile_unit_id IS NOT NULL THEN COALESCE(mu.cost_price, 0)
-         WHEN ori.product_id IS NOT NULL THEN COALESCE(p.cost_price, 0) * COALESCE(ori.quantity, 1)
+         WHEN ori.mobile_unit_id IS NOT NULL THEN COALESCE(ori.unit_cost, mu.cost_price, 0)
+         WHEN ori.product_id IS NOT NULL THEN COALESCE(ori.unit_cost, p.cost_price, 0) * COALESCE(ori.quantity, 1)
          ELSE 0 END), 0) AS returns_cogs
      FROM order_return_items ori
      JOIN order_returns r ON r.id = ori.return_id
