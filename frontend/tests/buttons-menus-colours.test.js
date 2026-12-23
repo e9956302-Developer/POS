@@ -70,7 +70,7 @@ test("Teal Fresh animated layer: floating shapes, reveal, portal accents, reduce
   assert.match(css, /@keyframes teal-accent-sweep/);
   assert.match(css, /\.stat-card:hover/);
   assert.match(css, /\.login-shell::before/);
-  const reduced = css.slice(css.lastIndexOf("@media (prefers-reduced-motion:reduce)"));
+  const reduced = css.slice(css.indexOf("Teal Fresh animated layer"), css.indexOf("Jelly menu containment"));
   assert.match(reduced, /animation:none!important/);
   assert.match(reduced, /transform:none/);
   assert.doesNotMatch(css.slice(css.indexOf("Teal Fresh animated layer")), /gradient|transition:\s*all/);

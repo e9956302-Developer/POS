@@ -139,3 +139,32 @@ test("hero copy is the approved broader-business text in two paragraphs", () => 
   assert.doesNotMatch(copy, /partner accounts for mobile shops, recorded at the counter in one system/);
   assert.match(css, /\.hero-copy \.hero-description-secondary\{[^}]*font-size:1rem/);
 });
+
+test("modules: names only normally, wide feature popup on hover focus tap, one open", () => {
+  // Normal state renders name buttons only; description/features live in popup.
+  assert.match(landing, /className="module-name-btn"/);
+  assert.match(landing, /aria-expanded=\{isOpen\}/);
+  assert.match(landing, /aria-controls=\{popupId\}/);
+  assert.doesNotMatch(landing, /<small>\{mod\.desc\}<\/small>/);
+  // Hover, keyboard focus and tap all open; leave, blur and Esc close.
+  assert.match(landing, /onMouseEnter=\{\(\) => setOpenModule\(mod\.title\)\}/);
+  assert.match(landing, /onMouseLeave=\{\(\) => setOpenModule/);
+  assert.match(landing, /onFocus=\{\(\) => setOpenModule\(mod\.title\)\}/);
+  assert.match(landing, /event\.key === "Escape"/);
+  assert.match(landing, /matchMedia\("\(hover: none\)"\)/);
+  // One open at a time: single openModule state.
+  assert.match(landing, /const \[openModule, setOpenModule\] = useState\(null\)/);
+  assert.match(landing, /const isOpen = openModule === mod\.title/);
+  // Popup shows description plus full feature list, wide overlay, no jump.
+  assert.match(landing, /className="module-popup"/);
+  assert.match(landing, /mod\.features\.map/);
+  assert.match(css, /\.module-popup\{position:absolute/);
+  assert.match(css, /width:min\(22rem,calc\(100vw - 3rem\)\)/);
+  assert.match(css, /nth-child\(4\) \.module-popup\{left:auto;right:0\}/);
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.landing-compact \.module-popup\{animation:none!important\}/);
+  // All four groups complete with features on every module.
+  for (const label of ["Counter (5)", "Stock (4)", "Money (4)", "Owner control (5)"]) {
+    assert.ok(landing.includes(label), label);
+  }
+  assert.equal((landing.match(/features: \[/g) || []).length, 18);
+});

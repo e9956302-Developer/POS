@@ -49,11 +49,11 @@ const MODULE_GROUPS = [
     label: "Counter (5)",
     line: "Sale, return, repair, quote and label work at the counter.",
     modules: [
-      { category: "counter", Icon: ShoppingCart, title: "Sales counter", desc: "Barcode, SKU and IMEI scanning, part payments and split payment modes." },
-      { category: "counter", Icon: RotateCcw, title: "Sale returns and refunds", desc: "Returns restore stock and adjust the customer ledger or refund." },
-      { category: "counter", Icon: Wrench, title: "Repair workshop", desc: "Intake tickets, technician, spare parts, labour and claim slips." },
-      { category: "counter", Icon: FileText, title: "Quotations", desc: "Estimates that convert into a counter sale when accepted." },
-      { category: "counter", Icon: Printer, title: "Barcode and QR labels", desc: "Product and IMEI labels on thermal label printers." },
+      { category: "counter", Icon: ShoppingCart, title: "Sales counter", desc: "Barcode, SKU and IMEI scanning, part payments and split payment modes.", features: ["Barcode, SKU and IMEI scanning", "Part payments and split payment modes", "Customer ledger updated with every bill", "Receipt and A4 invoice printing"] },
+      { category: "counter", Icon: RotateCcw, title: "Sale returns and refunds", desc: "Returns restore stock and adjust the customer ledger or refund.", features: ["Stock restored on return", "Customer ledger adjusted or refund paid", "Return linked to the original bill", "Reason recorded for every return"] },
+      { category: "counter", Icon: Wrench, title: "Repair workshop", desc: "Intake tickets, technician, spare parts, labour and claim slips.", features: ["Intake ticket with customer and device", "Technician assignment and status", "Spare parts and labour charges", "Claim slip and delivery record"] },
+      { category: "counter", Icon: FileText, title: "Quotations", desc: "Estimates that convert into a counter sale when accepted.", features: ["Estimates for items and repairs", "Convert quote into a counter sale", "Customer details carried forward", "No stock deducted until sale"] },
+      { category: "counter", Icon: Printer, title: "Barcode and QR labels", desc: "Product and IMEI labels on thermal label printers.", features: ["Product labels by barcode or SKU", "IMEI labels for handsets", "Thermal label printer support", "Reprint labels any time"] },
     ],
   },
   {
@@ -61,10 +61,10 @@ const MODULE_GROUPS = [
     label: "Stock (4)",
     line: "Items by barcode or SKU, handsets by IMEI, purchases and transfers.",
     modules: [
-      { category: "stock", Icon: ScanBarcode, title: "Item and handset stock", desc: "Quantity stock by SKU, handsets one by one by 15-digit IMEI." },
-      { category: "stock", Icon: Package, title: "Accessories and general stock", desc: "Minimum levels, barcode generation and opening stock value." },
-      { category: "stock", Icon: Truck, title: "Purchases and goods intake", desc: "Vendor deliveries, bulk intake and supplier balances updated." },
-      { category: "stock", Icon: ArrowLeftRight, title: "Inter-branch transfers", desc: "Dispatch, in-transit and receiving records between branches." },
+      { category: "stock", Icon: ScanBarcode, title: "Item and handset stock", desc: "Quantity stock by SKU, handsets one by one by 15-digit IMEI.", features: ["Quantity stock by SKU", "Handsets tracked one by one by IMEI", "Branch-wise stock position", "Stock value at average cost"] },
+      { category: "stock", Icon: Package, title: "Accessories and general stock", desc: "Minimum levels, barcode generation and opening stock value.", features: ["Minimum stock levels", "Barcode generation for new items", "Opening stock with value", "Low-stock visibility"] },
+      { category: "stock", Icon: Truck, title: "Purchases and goods intake", desc: "Vendor deliveries, bulk intake and supplier balances updated.", features: ["Vendor deliveries recorded", "Bulk intake for many items", "Supplier balance updated", "Purchase cost feeds average cost"] },
+      { category: "stock", Icon: ArrowLeftRight, title: "Inter-branch transfers", desc: "Dispatch, in-transit and receiving records between branches.", features: ["Dispatch record from sending branch", "In-transit stock visible", "Receiving confirms arrival", "Branch stock stays accurate"] },
     ],
   },
   {
@@ -72,10 +72,10 @@ const MODULE_GROUPS = [
     label: "Money (4)",
     line: "Ledgers, cash register, expenses and partner accounts in rupees.",
     modules: [
-      { category: "money", Icon: BookOpen, title: "Customer and supplier ledgers", desc: "Khata with credit limits, ageing balances and payment history." },
-      { category: "money", Icon: Wallet, title: "Cash register and shift closing", desc: "Opening cash, cash in and out, denomination closing count." },
-      { category: "money", Icon: Receipt, title: "Expenses and petty cash", desc: "Daily expenses by category, counted in profit reports." },
-      { category: "money", Icon: PieChart, title: "Partners and dividends", desc: "Capital, drawings and profit sharing from recorded shares." },
+      { category: "money", Icon: BookOpen, title: "Customer and supplier ledgers", desc: "Khata with credit limits, ageing balances and payment history.", features: ["Khata for every party", "Credit limits and ageing balances", "Payment history per party", "Advance payments tracked"] },
+      { category: "money", Icon: Wallet, title: "Cash register and shift closing", desc: "Opening cash, cash in and out, denomination closing count.", features: ["Opening cash per shift", "Cash in and cash out entries", "Denomination closing count", "Difference shown at closing"] },
+      { category: "money", Icon: Receipt, title: "Expenses and petty cash", desc: "Daily expenses by category, counted in profit reports.", features: ["Daily expenses by category", "Paid-from account recorded", "Counted in profit reports", "Branch-wise expense view"] },
+      { category: "money", Icon: PieChart, title: "Partners and dividends", desc: "Capital, drawings and profit sharing from recorded shares.", features: ["Partner capital recorded", "Drawings tracked per partner", "Profit sharing by recorded shares", "Dividend payable balances saved"] },
     ],
   },
   {
@@ -83,11 +83,11 @@ const MODULE_GROUPS = [
     label: "Owner control (5)",
     line: "Reports, branches, staff, permissions and customer messages.",
     modules: [
-      { category: "owner", Icon: BarChart3, title: "Profit reports and audit trail", desc: "Sales, margin, expenses, slow stock and a change audit log." },
-      { category: "owner", Icon: Store, title: "Branches", desc: "Each branch keeps its own stock and counter, owner sees all." },
-      { category: "owner", Icon: Users, title: "Salaries, attendance and advances", desc: "Attendance, advances and salary payments per employee." },
-      { category: "owner", Icon: ShieldCheck, title: "Roles and permissions", desc: "Staff see only the modules and figures their role allows." },
-      { category: "owner", Icon: MessageSquare, title: "WhatsApp and SMS messages", desc: "Receipts, repair updates and payment reminders to customers." },
+      { category: "owner", Icon: BarChart3, title: "Profit reports and audit trail", desc: "Sales, margin, expenses, slow stock and a change audit log.", features: ["Sales, margin and expense reports", "Slow-moving stock visibility", "Change audit log", "Branch and period filters"] },
+      { category: "owner", Icon: Store, title: "Branches", desc: "Each branch keeps its own stock and counter, owner sees all.", features: ["Each branch its own stock and counter", "Owner sees all branches together", "Branch-wise reports", "Stock transfers between branches"] },
+      { category: "owner", Icon: Users, title: "Salaries, attendance and advances", desc: "Attendance, advances and salary payments per employee.", features: ["Attendance per employee", "Salary advances recorded", "Monthly salary payments", "Employee-wise history"] },
+      { category: "owner", Icon: ShieldCheck, title: "Roles and permissions", desc: "Staff see only the modules and figures their role allows.", features: ["Staff see only allowed modules", "Figures hidden by role", "Manager and cashier access levels", "Owner control stays separate"] },
+      { category: "owner", Icon: MessageSquare, title: "WhatsApp and SMS messages", desc: "Receipts, repair updates and payment reminders to customers.", features: ["Receipts sent to customers", "Repair status updates", "Payment reminders", "Customer contact from ledger"] },
     ],
   },
 ];
@@ -285,6 +285,7 @@ export function LandingPage({ onGoToLogin }) {
   }, []);
 
   const [openFaq, setOpenFaq] = useState(0);
+  const [openModule, setOpenModule] = useState(null);
   const [cartItems, setCartItems] = useState([
     { ...SAMPLE_PRODUCTS[0], qty: 1 },
     { ...SAMPLE_PRODUCTS[2], qty: 1 },
@@ -732,17 +733,54 @@ export function LandingPage({ onGoToLogin }) {
               {MODULE_GROUPS.map((group) => (
                 <article key={group.key} className="compact-module-group">
                   <h3>{group.label}</h3>
-                  <p>{group.line}</p>
                   <ul>
                     {group.modules.map((mod) => {
                       const Icon = mod.Icon;
+                      const isOpen = openModule === mod.title;
+                      const popupId = `module-popup-${mod.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
                       return (
-                        <li key={mod.title} data-category={mod.category}>
-                          <span className="module-icon"><Icon size={17} /></span>
-                          <span>
+                        <li
+                          key={mod.title}
+                          data-category={mod.category}
+                          className={isOpen ? "module-item is-open" : "module-item"}
+                          onMouseEnter={() => setOpenModule(mod.title)}
+                          onMouseLeave={() => setOpenModule((prev) => (prev === mod.title ? null : prev))}
+                          onFocus={() => setOpenModule(mod.title)}
+                          onBlur={(event) => {
+                            if (!event.currentTarget.contains(event.relatedTarget)) {
+                              setOpenModule((prev) => (prev === mod.title ? null : prev));
+                            }
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === "Escape") setOpenModule(null);
+                          }}
+                        >
+                          <button
+                            type="button"
+                            className="module-name-btn"
+                            aria-expanded={isOpen}
+                            aria-controls={popupId}
+                            onClick={() => {
+                              const coarse = typeof window !== "undefined"
+                                && typeof window.matchMedia === "function"
+                                && window.matchMedia("(hover: none)").matches;
+                              setOpenModule((prev) => (coarse && prev === mod.title ? null : mod.title));
+                            }}
+                          >
+                            <span className="module-icon"><Icon size={17} /></span>
                             <strong>{mod.title}</strong>
-                            <small>{mod.desc}</small>
-                          </span>
+                          </button>
+                          {isOpen && (
+                            <div className="module-popup" id={popupId} role="region" aria-label={`${mod.title} features`}>
+                              <strong>{mod.title}</strong>
+                              <p>{mod.desc}</p>
+                              <ul>
+                                {mod.features.map((feature) => (
+                                  <li key={feature}><Check size={14} /> {feature}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
                         </li>
                       );
                     })}
