@@ -776,7 +776,7 @@ export function LandingPage({ onGoToLogin }) {
                     <button
                       type="button"
                       className="landing-btn-ghost"
-                      style={{ marginTop: "1rem", background: "rgba(0,0,0,0.25)", color: "#fff", border: "1px solid #fff" }}
+                      style={{ marginTop: "1rem" }}
                       onClick={() => setPosReceiptPrinted(false)}
                     >
                       Close
