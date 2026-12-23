@@ -12770,13 +12770,12 @@ html.theme-preload *::after {
   animation: none !important;
 }
 
-/* Day/Night switch: one button, click anywhere. Track radius is half its
-   height; knob radius is track radius minus the inset. Labels drop before
-   the switch does on narrow screens. */
+/* Day/Night switch: one icon-only button, click anywhere, no visible
+   Day/Night words. Track radius is half its height; knob radius is track
+   radius minus the inset. */
 .day-night-switch {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
   min-height: 2.25rem;
   padding: var(--space-1);
   border: 1px solid transparent;
@@ -12784,8 +12783,6 @@ html.theme-preload *::after {
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 500;
   cursor: pointer;
   flex-shrink: 0;
   -webkit-tap-highlight-color: transparent;
@@ -12803,13 +12800,6 @@ html.theme-preload *::after {
 }
 .day-night-switch.is-night:active .theme-switch-knob {
   transform: translateX(1.75rem) scale(0.97);
-}
-.day-night-label {
-  line-height: 1;
-}
-.day-night-switch.is-day .day-night-label-day,
-.day-night-switch.is-night .day-night-label-night {
-  color: var(--primary-strong);
 }
 .theme-switch-track {
   position: relative;
@@ -12866,11 +12856,6 @@ html.theme-preload *::after {
 html.theme-preload .day-night-switch,
 html.theme-preload .day-night-switch * {
   transition: none !important;
-}
-@media (max-width: 48rem) {
-  .day-night-label {
-    display: none;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .day-night-switch,
