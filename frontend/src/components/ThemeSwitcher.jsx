@@ -4,7 +4,7 @@ import { THEMES, migrateTheme, toggleThemeValue } from "../utils/theme.js";
 export { THEMES };
 
 /**
- * Former theme picker, now the Day/Night switch. Emerald Light and Dark are
+ * Former theme picker, now the Day/Night switch. Teal Fresh and Dark are
  * the only themes, so there is no list to pick from; clicking switches.
  * Kept under this name for existing imports.
  */

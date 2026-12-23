@@ -1356,7 +1356,7 @@ export const SYSTEM_MODULES_LIST = [
   { key: "sale_returns", label: "Customer Sale Returns", category: "Advanced Operations", description: "Return processing, restock IMEIs, and handle refund cash", icon: "↩️" },
   { key: "purchase_returns", label: "Vendor Purchase Returns", category: "Advanced Operations", description: "Defective stock returns, vendor credit adjustments, and restock reconciliation", icon: "🔄" },
   { key: "partner_shares", label: "Partner Equity & Dividends", category: "Advanced Operations", description: "Branch equity shares, profit margins, and distribution", icon: "🤝" },
-  { key: "theme_selection", label: "Theme Customization & Colors", category: "Appearance & Branding", description: "Allow users to customize UI color themes (Dark, Emerald, Cobalt, Crimson, High Contrast)", icon: "🎨" },
+  { key: "theme_selection", label: "Theme Customization & Colors", category: "Appearance & Branding", description: "Teal Fresh and Dark, switched with the Day/Night toggle", icon: "🎨" },
   { key: "dual_language", label: "Dual Language Support (Urdu / English)", category: "Appearance & Branding", description: "Enable Urdu & English dual language interface and switching across the application", icon: "🌐" }
 ];
 

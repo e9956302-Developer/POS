@@ -23,7 +23,7 @@ export const SYSTEM_MODULES = [
   { key: "reports_payables", label: "Payables & Supplier Outflow", category: "Reports & Audits", icon: "", description: "Vendor liabilities, purchase order payables" },
   { key: "stock_transfers", label: "Inter-Branch Stock Transfers", category: "Advanced Operations", icon: "", description: "Dispatch, transfer, and receive inventory across stores" },
   { key: "partner_shares", label: "Partner Equity & Dividends", category: "Advanced Operations", icon: "", description: "Branch equity shares, profit margins, distribution" },
-  { key: "theme_selection", label: "Appearance (Day/Night)", category: "Appearance & Branding", icon: "", description: "Emerald Light and Dark, switched with the Day/Night toggle" },
+  { key: "theme_selection", label: "Appearance (Day/Night)", category: "Appearance & Branding", icon: "", description: "Teal Fresh and Dark, switched with the Day/Night toggle" },
   { key: "dual_language", label: "Dual Language Support (Urdu / English)", category: "Appearance & Branding", icon: "", description: "Allow users and company staff to switch between English and Urdu language interface" }
 ];
 
@@ -687,7 +687,7 @@ export const CATEGORIES = [
 
 export const RIGHT_DEFINITIONS = [
   { key: "view", label: "View", icon: "", color: "#38bdf8", description: "Read & inspect records" },
-  { key: "create", label: "Create", icon: "", color: "#34d399", description: "Add new entries" },
+  { key: "create", label: "Create", icon: "", color: "#2dd4bf", description: "Add new entries" },
   { key: "edit", label: "Edit", icon: "", color: "#fbbf24", description: "Modify existing records" },
   { key: "delete", label: "Delete", icon: "", color: "#f87171", description: "Void or delete records" },
   { key: "export", label: "Export", icon: "", color: "#a855f7", description: "Download CSV / Excel files" },

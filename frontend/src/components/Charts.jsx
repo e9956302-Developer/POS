@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-// Charts carry the colour while chrome stays quiet: one emerald accent for
+// Charts carry the colour while chrome stays quiet: one teal accent for
 // the series that matters, neutral steps for the rest, and semantic colours
 // only where a series means positive / warning / danger. Callers may pass a
 // semantic `color`/`tone` per datum; arbitrary hues are not honoured.

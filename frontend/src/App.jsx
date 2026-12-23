@@ -599,7 +599,7 @@ export function canUse(user, pageKey, actionKey = "view") {
 }
 
 export function canUseTheme() {
-  // Emerald Light / Dark with the Day/Night switch is available in every
+  // Teal Fresh / Dark with the Day/Night switch is available in every
   // portal; it is not gated by subscription package.
   return true;
 }
@@ -917,7 +917,7 @@ function AppContent() {
 
   // Load the user's scoped theme whenever the session changes. The user's
   // own saved choice wins, then the device choice from the login screen,
-  // then any company default, then Emerald Light. Removed palettes migrate
+  // then any company default, then Teal Fresh. Removed palettes migrate
   // by lightness and the migrated value is saved back to both layers.
   useEffect(() => {
     if (!session) {

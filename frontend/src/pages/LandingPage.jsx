@@ -143,7 +143,7 @@ export function LandingPage({ onGoToLogin }) {
   const shownNavRef = useRef(shownNav);
   shownNavRef.current = shownNav;
 
-  // Jelly pill menu (owner final choice): one emerald pill travels slower
+  // Jelly pill menu (owner final choice): one teal pill travels slower
   // than the mouse at constant speed either direction, stretching with the
   // leading edge first and the trailing edge catching up later, then
   // squashes and wobbles like jelly on arrival. Rapid hover cancels and

@@ -22,8 +22,8 @@ function initialDeviceTheme() {
 
 /**
  * Shared Day/Night state for guest screens (landing and login). The saved
- * device choice is migrated to Emerald Light / Dark and saved back; with no
- * saved choice the theme is Emerald Light. There is no automatic mode: the
+ * device choice is migrated to Teal Fresh / Dark and saved back; with no
+ * saved choice the theme is Teal Fresh. There is no automatic mode: the
  * user's choice always wins.
  */
 export function useDayNightTheme({ enabled = true } = {}) {
@@ -72,7 +72,7 @@ export function useDayNightTheme({ enabled = true } = {}) {
   }, []);
 
   // Kept for callers written against the old auto mode: resetting now means
-  // returning to the Emerald Light default and saving that choice.
+  // returning to the Teal Fresh default and saving that choice.
   const handleResetToAuto = useCallback(() => {
     const next = migrateTheme(null);
     saveStoredTheme(DEVICE_THEME_KEY, next);

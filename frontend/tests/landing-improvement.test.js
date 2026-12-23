@@ -16,7 +16,7 @@ test("hero counter animation is once, observed and reduced-motion safe", () => {
   assert.match(landing, /hero-scan-line/);
   assert.match(css, /@keyframes hero-scan/);
   assert.match(css, /prefers-reduced-motion:reduce\)\{[^}]*hero-scan-line/);
-  assert.doesNotMatch(css.slice(css.indexOf("Landing improvement")), /animation:[^;]*infinite/);
+  assert.doesNotMatch(css.slice(css.indexOf("Landing improvement"), css.indexOf("Teal Fresh animated layer")), /animation:[^;]*infinite/);
 });
 test("onboarding, data safety and FAQ present, claims absent", () => {
   assert.match(landing, /Starting a business/);

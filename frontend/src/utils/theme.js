@@ -1,12 +1,14 @@
-// Emerald Light / Dark are the only themes. Every older stored value is
+// Teal Fresh / Dark are the only themes. Every older stored value is
 // migrated by the lightness of the palette it named, then saved back so the
 // removed name does not linger in storage.
-export const THEME_EMERALD = "emerald";
+export const THEME_TEAL = "teal";
+// Back-compat alias for older imports; stored "emerald" migrates to teal.
+export const THEME_EMERALD = THEME_TEAL;
 export const THEME_DARK = "dark";
-export const DEFAULT_THEME = THEME_EMERALD;
+export const DEFAULT_THEME = THEME_TEAL;
 
 export const THEMES = [
-  { key: THEME_EMERALD, label: "Day", name: "Emerald Light" },
+  { key: THEME_TEAL, label: "Day", name: "Teal Fresh" },
   { key: THEME_DARK, label: "Night", name: "Dark" }
 ];
 
@@ -20,7 +22,8 @@ const REMOVED_LIGHT_THEMES = new Set([
   "contrast",
   "day",
   "light",
-  "guest-day"
+  "guest-day",
+  "emerald"
 ]);
 const REMOVED_DARK_THEMES = new Set([
   "crimson",
@@ -30,18 +33,18 @@ const REMOVED_DARK_THEMES = new Set([
 ]);
 
 export function isTheme(value) {
-  return value === THEME_EMERALD || value === THEME_DARK;
+  return value === THEME_TEAL || value === THEME_DARK;
 }
 
 /**
  * Map any stored value to one of the two live themes.
- * Removed light -> Emerald Light, removed dark -> Dark, no/unknown choice
- * -> Emerald Light (or the migrated fallback when one is supplied).
+ * Removed light (incl. former emerald) -> Teal Fresh, removed dark -> Dark,
+ * no/unknown choice -> Teal Fresh (or the migrated fallback when one is supplied).
  */
 export function migrateTheme(value, fallback) {
   const key = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (isTheme(key)) return key;
-  if (REMOVED_LIGHT_THEMES.has(key)) return THEME_EMERALD;
+  if (REMOVED_LIGHT_THEMES.has(key)) return THEME_TEAL;
   if (REMOVED_DARK_THEMES.has(key)) return THEME_DARK;
   if (fallback !== undefined && fallback !== null && fallback !== "") {
     return migrateTheme(fallback);
@@ -50,13 +53,13 @@ export function migrateTheme(value, fallback) {
 }
 
 export function toggleThemeValue(theme) {
-  return migrateTheme(theme) === THEME_DARK ? THEME_EMERALD : THEME_DARK;
+  return migrateTheme(theme) === THEME_DARK ? THEME_TEAL : THEME_DARK;
 }
 
 /**
  * Resolve the layers in priority order: the user's own saved choice wins,
  * then the last choice saved on this device (login screen), then a company
- * default, then Emerald Light. A removed value at the winning layer is
+ * default, then Teal Fresh. A removed value at the winning layer is
  * migrated, not skipped in favour of a lower layer.
  */
 export function resolveTheme({ userChoice, deviceChoice, companyDefault } = {}) {
