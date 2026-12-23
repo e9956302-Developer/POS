@@ -91,9 +91,10 @@ export function useDayNightTheme({ enabled = true } = {}) {
 
 /**
  * The one Day/Night switch used in every portal header and on guest screens.
- * The whole button is the toggle: track, knob, icon and either label all
- * switch. Controlled when `theme`/`onToggle` are passed (portals, where the
- * choice is saved per user); otherwise it manages the device choice itself.
+ * Icon only, no visible Day/Night words: the whole button is the toggle and
+ * the sun/moon knob slides. Controlled when `theme`/`onToggle` are passed
+ * (portals, where the choice is saved per user); otherwise it manages the
+ * device choice itself.
  */
 export function DayNightSwitch({ theme: themeProp, canAnimate: canAnimateProp, onToggle }) {
   const controlled = themeProp !== undefined && typeof onToggle === "function";
@@ -116,19 +117,17 @@ export function DayNightSwitch({ theme: themeProp, canAnimate: canAnimateProp, o
       type="button"
       role="switch"
       aria-checked={isNight}
-      aria-label={isNight ? "Switch to Day theme" : "Switch to Night theme"}
-      title={isNight ? "Night theme" : "Day theme"}
+      aria-label={isNight ? "Switch to light theme" : "Switch to dark theme"}
+      title={isNight ? "Switch to light theme" : "Switch to dark theme"}
       className={`day-night-switch theme-toggle-switch ${isNight ? "is-night" : "is-day"} ${canAnimate ? "can-animate" : "no-animate"}`}
       onClick={controlled ? onToggle : internal.handleToggleTheme}
     >
-      <span className="day-night-label day-night-label-day" aria-hidden="true">Day</span>
       <span className="theme-switch-track" aria-hidden="true">
         <span className="theme-switch-knob">
           <Sun className="theme-icon theme-icon-sun" size={16} strokeWidth={1.5} aria-hidden="true" />
           <Moon className="theme-icon theme-icon-moon" size={16} strokeWidth={1.5} aria-hidden="true" />
         </span>
       </span>
-      <span className="day-night-label day-night-label-night" aria-hidden="true">Night</span>
     </button>
   );
 }

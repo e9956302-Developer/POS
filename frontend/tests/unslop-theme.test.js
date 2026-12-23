@@ -167,10 +167,11 @@ test("Day/Night switch: click anywhere, switch semantics, 700ms slide, reduced m
   const component = read("src/components/DayNightSwitch.jsx");
   assert.match(component, /role="switch"/);
   assert.match(component, /aria-checked=\{isNight\}/);
-  assert.match(component, /Switch to Night theme/);
-  assert.match(component, /Switch to Day theme/);
-  assert.match(component, />Day</);
-  assert.match(component, />Night</);
+  assert.match(component, /Switch to dark theme/);
+  assert.match(component, /Switch to light theme/);
+  assert.doesNotMatch(component, />Day</);
+  assert.doesNotMatch(component, />Night</);
+  assert.doesNotMatch(component, /day-night-label/);
   assert.match(component, /THEME_TRANSITION_MS = 700/);
   const css = read("src/styles.css");
   assert.match(css, /--theme-transition: 700ms ease-in-out/);

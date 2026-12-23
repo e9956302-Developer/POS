@@ -13,7 +13,10 @@ test("Day/Night switch: one button, switch semantics, slow slide, reduced motion
   const src = read("../src/components/DayNightSwitch.jsx");
   assert.match(src, /role="switch"/);
   assert.match(src, /aria-checked/);
-  assert.match(src, /Switch to (Night|Day) theme|Switch to \$\{/);
+  assert.match(src, /Switch to dark theme/);
+  assert.match(src, /Switch to light theme/);
+  assert.doesNotMatch(src, />Day</);
+  assert.doesNotMatch(src, />Night</);
   assert.doesNotMatch(src, />AUTO</);
   const css = read("../src/styles.css");
   assert.match(css, /--theme-transition:\s*700ms/);
