@@ -5,6 +5,7 @@ import { badRequest } from "../../utils/http.js";
 import { assertBranchAccess, isBusinessAdmin, requirePermission } from "../../middleware/auth.js";
 import { buildInvoiceNumber } from "../../utils/invoice.js";
 import { broadcastNotification } from "./notifications.js";
+import { stockInAtRate, stockOutAtAverage } from "../../services/avgCost.js";
 
 export const transfersRouter = Router();
 
@@ -18,7 +19,8 @@ transfersRouter.get(
              tb.name AS to_branch_name,
              u.full_name AS created_by_name,
              ru.full_name AS received_by_name,
-             COUNT(ti.id) AS total_items
+             COUNT(ti.id) AS total_items,
+             COALESCE(SUM(ti.quantity * COALESCE(ti.unit_cost, 0)), 0) AS transfer_value
       FROM stock_transfers t
       JOIN branches fb ON fb.id = t.from_branch_id
       JOIN branches tb ON tb.id = t.to_branch_id
@@ -176,26 +178,15 @@ transfersRouter.post(
             throw badRequest("Product quantity must be greater than 0");
           }
 
-          const [stockRows] = await connection.execute(
-            "SELECT id, quantity FROM product_stocks WHERE branch_id = ? AND product_id = ? FOR UPDATE",
-            [fromBranchId, item.productId]
-          );
-
-          const currentStock = stockRows[0]?.quantity || 0;
-          if (currentStock < qty) {
-            throw badRequest(`Insufficient stock at source branch for product ID ${item.productId} (available: ${currentStock}, requested: ${qty})`);
-          }
-
-          await connection.execute(
-            "UPDATE product_stocks SET quantity = quantity - ? WHERE id = ?",
-            [qty, stockRows[0].id]
-          );
-
+          const out = await stockOutAtAverage(connection, {
+            businessId: req.user.business_id, branchId: fromBranchId,
+            productId: Number(item.productId), quantity: qty
+          });
           await connection.execute(
             `INSERT INTO stock_transfer_items
-             (transfer_id, product_id, quantity, item_status)
-             VALUES (?, ?, ?, 'in_transit')`,
-            [newTransferId, item.productId, qty]
+             (transfer_id, product_id, quantity, unit_cost, item_status)
+             VALUES (?, ?, ?, ?, 'in_transit')`,
+            [newTransferId, item.productId, qty, out.snapshotRate]
           );
         } else {
           throw badRequest("Each item must have an imei or productId");
@@ -277,24 +268,21 @@ transfersRouter.post(
             [req.user.business_id, transfer.to_branch_id, item.mobile_unit_id, item.model_id, transfer.id, req.user.id]
           );
         } else if (item.product_id) {
-          // Non-serialized accessory stock incremented at destination
-          const [destStock] = await connection.execute(
-            "SELECT id, quantity FROM product_stocks WHERE branch_id = ? AND product_id = ? FOR UPDATE",
-            [transfer.to_branch_id, item.product_id]
-          );
-
-          if (destStock.length) {
-            await connection.execute(
-              "UPDATE product_stocks SET quantity = quantity + ? WHERE id = ?",
-              [item.quantity, destStock[0].id]
+          let rate = item.unit_cost != null ? Number(item.unit_cost) : null;
+          if (rate == null) {
+            const [src] = await connection.execute(
+              `SELECT COALESCE(ps.avg_cost, p.cost_price, 0) AS rate
+               FROM products p
+               LEFT JOIN product_stocks ps ON ps.product_id = p.id AND ps.branch_id = ?
+               WHERE p.id = ?`,
+              [transfer.from_branch_id, item.product_id]
             );
-          } else {
-            await connection.execute(
-              `INSERT INTO product_stocks (business_id, branch_id, product_id, quantity)
-               VALUES (?, ?, ?, ?)`,
-              [req.user.business_id, transfer.to_branch_id, item.product_id, item.quantity]
-            );
+            rate = Number(src[0]?.rate || 0);
           }
+          await stockInAtRate(connection, {
+            businessId: req.user.business_id, branchId: transfer.to_branch_id,
+            productId: item.product_id, quantity: Number(item.quantity), rate
+          });
         }
 
         await connection.execute(
@@ -355,13 +343,21 @@ transfersRouter.post(
             [item.mobile_unit_id]
           );
         } else if (item.product_id) {
-          // Revert product quantity to source branch
-          await connection.execute(
-            `UPDATE product_stocks
-             SET quantity = quantity + ?
-             WHERE branch_id = ? AND product_id = ?`,
-            [item.quantity, transfer.from_branch_id, item.product_id]
-          );
+          let rate = item.unit_cost != null ? Number(item.unit_cost) : null;
+          if (rate == null) {
+            const [src] = await connection.execute(
+              `SELECT COALESCE(ps.avg_cost, p.cost_price, 0) AS rate
+               FROM products p
+               LEFT JOIN product_stocks ps ON ps.product_id = p.id AND ps.branch_id = ?
+               WHERE p.id = ?`,
+              [transfer.from_branch_id, item.product_id]
+            );
+            rate = Number(src[0]?.rate || 0);
+          }
+          await stockInAtRate(connection, {
+            businessId: req.user.business_id, branchId: transfer.from_branch_id,
+            productId: item.product_id, quantity: Number(item.quantity), rate
+          });
         }
       }
 

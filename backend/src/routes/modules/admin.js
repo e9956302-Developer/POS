@@ -5,6 +5,7 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest, isValidEmail } from "../../utils/http.js";
 import { createAuditLog } from "../../services/audit.js";
 import { restoreInitialBillPayment } from "../../services/voidEffects.js";
+import { landedUnitRate, stockInAtRate, stockRemoveAtRate, refreshLastPurchaseRate, aggregateByProduct } from "../../services/avgCost.js";
 import { getLoginLogs, getLoginLogsSummary } from "../../services/loginLogger.js";
 import { DEFAULT_ROLE_PERMISSIONS, isPackagePageAllowed, resolveUserPermissions, fetchUserSubscription, isBusinessAdmin } from "../../middleware/auth.js";
 import { notifyCompanyAdminsOfPackageChange } from "../../services/subscriptionNotifier.js";
@@ -4215,7 +4216,7 @@ adminRouter.post(
 
         // Accessory stock must be available before re-deducting
         const [prodItems] = await connection.execute(
-          `SELECT soi.product_id, soi.quantity, p.name AS product_name
+          `SELECT soi.product_id, soi.quantity, soi.unit_cost, p.name AS product_name, p.business_id
            FROM sale_order_items soi
            LEFT JOIN products p ON p.id = soi.product_id
            WHERE soi.sale_order_id = ? AND soi.product_id IS NOT NULL`,
@@ -4257,10 +4258,17 @@ adminRouter.post(
         }
 
         for (const pItem of prodItems) {
-          await connection.execute(
-            `UPDATE product_stocks SET quantity = quantity - ? WHERE branch_id = ? AND product_id = ?`,
-            [pItem.quantity, sale.branch_id, pItem.product_id]
-          );
+          if (pItem.unit_cost != null) {
+            await stockRemoveAtRate(connection, {
+              businessId: pItem.business_id, branchId: sale.branch_id,
+              productId: pItem.product_id, quantity: Number(pItem.quantity), rate: Number(pItem.unit_cost)
+            });
+          } else {
+            await connection.execute(
+              `UPDATE product_stocks SET quantity = quantity - ? WHERE branch_id = ? AND product_id = ?`,
+              [pItem.quantity, sale.branch_id, pItem.product_id]
+            );
+          }
         }
 
         // Recreate receivable for any outstanding balance
@@ -4335,29 +4343,28 @@ adminRouter.post(
           );
         }
 
-        // Re-add accessory quantity removed by the void
+        // Re-add accessory stock removed by the void, re-averaging at
+        // the purchase landed rate.
         const [prodItems] = await connection.execute(
-          `SELECT product_id, quantity FROM purchase_order_items
-           WHERE purchase_order_id = ? AND product_id IS NOT NULL`,
+          `SELECT poi.product_id, poi.quantity, poi.unit_cost, poi.landed_unit_cost, p.business_id
+           FROM purchase_order_items poi
+           JOIN products p ON p.id = poi.product_id
+           WHERE poi.purchase_order_id = ? AND poi.product_id IS NOT NULL`,
           [purchase.id]
         );
-        for (const pItem of prodItems) {
-          const [stockRows] = await connection.execute(
-            `SELECT id FROM product_stocks WHERE branch_id = ? AND product_id = ? FOR UPDATE`,
-            [purchase.branch_id, pItem.product_id]
-          );
-          if (stockRows.length) {
-            await connection.execute(
-              `UPDATE product_stocks SET quantity = quantity + ? WHERE id = ?`,
-              [pItem.quantity, stockRows[0].id]
-            );
-          } else {
-            await connection.execute(
-              `INSERT INTO product_stocks (business_id, branch_id, product_id, quantity)
-               SELECT business_id, ?, ?, ? FROM branches WHERE id = ?`,
-              [purchase.branch_id, pItem.product_id, pItem.quantity, purchase.branch_id]
-            );
-          }
+        const restoreAgg = aggregateByProduct(prodItems.map((i) => ({
+          productId: i.product_id,
+          quantity: Number(i.quantity || 1),
+          rate: i.landed_unit_cost != null
+            ? Number(i.landed_unit_cost)
+            : landedUnitRate(i.unit_cost, purchase.subtotal, purchase.discount_amount, purchase.tax_amount)
+        })));
+        const businessByProduct = new Map(prodItems.map((i) => [Number(i.product_id), i.business_id]));
+        for (const entry of restoreAgg) {
+          await stockInAtRate(connection, {
+            businessId: businessByProduct.get(entry.productId), branchId: purchase.branch_id,
+            productId: entry.productId, quantity: entry.quantity, rate: entry.rate
+          });
         }
 
         // Recreate payable for any outstanding balance
@@ -4382,6 +4389,9 @@ adminRouter.post(
           [purchase.id]
         );
 
+        for (const entry of restoreAgg) {
+          await refreshLastPurchaseRate(connection, { branchId: purchase.branch_id, productId: entry.productId });
+        }
         await createAuditLog(connection, {
           userId: req.user.id,
           actionType: "restore",

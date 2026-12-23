@@ -7,6 +7,7 @@ import { buildInvoiceNumber } from "../../utils/invoice.js";
 import { createAuditLog } from "../../services/audit.js";
 import { requireVoidReason, assertNoAllocatedVoucherPayments, assertNoReturns, reverseInitialBillPayment } from "../../services/voidEffects.js";
 import { resolvePeriod } from "../../utils/period.js";
+import { stockInAtRate, stockOutAtAverage, aggregateByProduct, round4 } from "../../services/avgCost.js";
 
 export const salesRouter = Router();
 
@@ -265,7 +266,7 @@ salesRouter.post(
 
           const [prodRows] = await connection.execute(
             `SELECT p.id, p.name, p.sku, p.item_type, p.is_active, p.sale_price, p.cost_price,
-                    COALESCE(ps.quantity, 0) AS available_quantity, ps.id AS stock_id
+                    ps.avg_cost, COALESCE(ps.quantity, 0) AS available_quantity, ps.id AS stock_id
              FROM products p
              LEFT JOIN product_stocks ps ON ps.product_id = p.id AND ps.branch_id = ?
              WHERE p.id = ? AND p.business_id = ?
@@ -309,7 +310,8 @@ salesRouter.post(
 
             verifiedProductsMap.set(Number(pItem.productId), {
               ...prod,
-              cost_price: Number(prod.cost_price || 0),
+              cost_price: Number(prod.avg_cost ?? prod.cost_price ?? 0),
+              avg_cost: prod.avg_cost != null ? Number(prod.avg_cost) : null,
               productName: pName,
               requestedQty: qty,
               unitPrice: pItem.unitPrice
@@ -505,14 +507,15 @@ salesRouter.post(
           const rawImei = String(item.imei).trim();
           const mobileUnit = verifiedUnitsMap.get(rawImei);
           await connection.execute(
-            `INSERT INTO sale_order_items (sale_order_id, mobile_unit_id, imei, model_id, unit_price, original_price, discount_type, discount_value, discount_amount, quantity)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+            `INSERT INTO sale_order_items (sale_order_id, mobile_unit_id, imei, model_id, unit_price, unit_cost, original_price, discount_type, discount_value, discount_amount, quantity)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
             [
               saleResult.insertId,
               mobileUnit.id,
               rawImei,
               mobileUnit.model_id,
               item.unitPrice,
+              Number(mobileUnit.cost_price || 0),
               item.originalPrice,
               item.discountType,
               item.discountValue,
@@ -548,13 +551,22 @@ salesRouter.post(
           const prod = verifiedProductsMap.get(Number(item.productId));
           const qty = Number(item.quantity || 1);
 
+          let snapshotRate = prod ? Number(prod.avg_cost ?? prod.cost_price ?? 0) : 0;
+          if (prod && prod.item_type !== "service") {
+            const out = await stockOutAtAverage(connection, {
+              businessId: req.user.business_id, branchId,
+              productId: Number(item.productId), quantity: qty
+            });
+            snapshotRate = out.snapshotRate;
+          }
           await connection.execute(
-            `INSERT INTO sale_order_items (sale_order_id, product_id, unit_price, original_price, discount_type, discount_value, discount_amount, quantity)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO sale_order_items (sale_order_id, product_id, unit_price, unit_cost, original_price, discount_type, discount_value, discount_amount, quantity)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               saleResult.insertId,
               item.productId,
               item.unitPrice,
+              snapshotRate,
               item.originalPrice,
               item.discountType,
               item.discountValue,
@@ -562,13 +574,6 @@ salesRouter.post(
               qty
             ]
           );
-
-          if (prod && prod.item_type !== "service" && prod.stock_id) {
-            await connection.execute(
-              "UPDATE product_stocks SET quantity = quantity - ? WHERE id = ?",
-              [qty, prod.stock_id]
-            );
-          }
         }
       }
 
@@ -746,7 +751,7 @@ salesRouter.put(
       let newlyLockedUnits = [];
       if (addedImeis.length) {
         const [lockedUnits] = await connection.query(
-          `SELECT id, imei, model_id, current_status
+          `SELECT id, imei, model_id, current_status, cost_price
            FROM mobile_units
            WHERE business_id = ? AND branch_id = ? AND imei IN (?)
            FOR UPDATE`,
@@ -769,7 +774,7 @@ salesRouter.put(
       let keptUnits = [];
       if (keptImeis.length) {
         const [units] = await connection.query(
-          `SELECT id, imei, model_id, current_status
+          `SELECT id, imei, model_id, current_status, cost_price
            FROM mobile_units
            WHERE business_id = ? AND imei IN (?)`,
           [req.user.business_id, keptImeis]
@@ -779,14 +784,18 @@ salesRouter.put(
 
       const allActiveUnits = [...newlyLockedUnits, ...keptUnits];
 
-      // 4. Non-serialized product stock reconciliation
-      const oldProdMap = new Map();
-      for (const item of oldItems) {
-        if (item.product_id) {
-          oldProdMap.set(Number(item.product_id), (oldProdMap.get(Number(item.product_id)) || 0) + Number(item.quantity || 1));
-        }
-      }
-
+      // 4. Non-serialized product stock reconciliation with cost
+      // snapshots: kept quantity keeps its original snapshot rate,
+      // extra quantity leaves at current average, returned quantity
+      // re-enters at the original snapshot rate.
+      const oldAgg = aggregateByProduct(
+        oldItems.filter((i) => i.product_id).map((i) => ({
+          productId: i.product_id,
+          quantity: Number(i.quantity || 1),
+          rate: i.unit_cost != null ? Number(i.unit_cost) : 0
+        }))
+      );
+      const oldByProduct = new Map(oldAgg.map((e) => [e.productId, e]));
       const newProdMap = new Map();
       for (const item of productItems) {
         const pid = Number(item.productId);
@@ -794,43 +803,40 @@ salesRouter.put(
         if (qty <= 0) throw badRequest("Quantity must be greater than zero");
         newProdMap.set(pid, (newProdMap.get(pid) || 0) + qty);
       }
-
-      const allProductIds = new Set([...oldProdMap.keys(), ...newProdMap.keys()]);
+      const snapshotRateByProduct = new Map();
+      const allProductIds = new Set([...oldByProduct.keys(), ...newProdMap.keys()]);
       for (const pid of allProductIds) {
         const [prodRows] = await connection.execute(
-          "SELECT id, item_type FROM products WHERE id = ? AND business_id = ?",
+          "SELECT id, item_type, cost_price FROM products WHERE id = ? AND business_id = ?",
           [pid, req.user.business_id]
         );
-        if (!prodRows.length) {
-          throw badRequest(`Product ID ${pid} not found`);
+        if (!prodRows.length) throw badRequest(`Product ID ${pid} not found`);
+        const oldEntry = oldByProduct.get(pid);
+        const oldQty = oldEntry?.quantity || 0;
+        const oldRate = oldEntry && oldItems.some((i) => Number(i.product_id) === pid && i.unit_cost != null)
+          ? oldEntry.rate
+          : null;
+        const newQty = newProdMap.get(pid) || 0;
+        const diff = newQty - oldQty;
+        if (prodRows[0].item_type === "service") {
+          snapshotRateByProduct.set(pid, oldRate ?? Number(prodRows[0].cost_price || 0));
+          continue;
         }
-
-        if (prodRows[0].item_type !== "service") {
-          const oldQty = oldProdMap.get(pid) || 0;
-          const newQty = newProdMap.get(pid) || 0;
-          const diff = newQty - oldQty; // diff > 0 means more sold, need to deduct; diff < 0 means fewer sold, need to restore
-
-          if (diff > 0) {
-            const [stockRows] = await connection.execute(
-              "SELECT id, quantity FROM product_stocks WHERE branch_id = ? AND product_id = ? FOR UPDATE",
-              [branchId, pid]
-            );
-            const currentQty = stockRows[0]?.quantity || 0;
-            if (currentQty < diff) {
-              throw badRequest(`Insufficient stock for product ID ${pid} (available: ${currentQty}, needed: ${diff})`);
-            }
-            await connection.execute(
-              "UPDATE product_stocks SET quantity = quantity - ? WHERE id = ?",
-              [diff, stockRows[0].id]
-            );
-          } else if (diff < 0) {
-            await connection.execute(
-              `INSERT INTO product_stocks (business_id, branch_id, product_id, quantity)
-               VALUES (?, ?, ?, ?)
-               ON DUPLICATE KEY UPDATE quantity = quantity + ?`,
-              [req.user.business_id, branchId, pid, Math.abs(diff), Math.abs(diff)]
-            );
-          }
+        if (diff > 0) {
+          const out = await stockOutAtAverage(connection, {
+            businessId: req.user.business_id, branchId, productId: pid, quantity: diff
+          });
+          const keptRate = oldRate ?? out.snapshotRate;
+          snapshotRateByProduct.set(pid, round4((oldQty * keptRate + diff * out.snapshotRate) / newQty));
+        } else if (diff < 0) {
+          const inRate = oldRate ?? Number(prodRows[0].cost_price || 0);
+          await stockInAtRate(connection, {
+            businessId: req.user.business_id, branchId, productId: pid,
+            quantity: Math.abs(diff), rate: inRate
+          });
+          snapshotRateByProduct.set(pid, inRate);
+        } else {
+          snapshotRateByProduct.set(pid, oldRate ?? Number(prodRows[0].cost_price || 0));
         }
       }
 
@@ -912,14 +918,15 @@ salesRouter.put(
             throw badRequest(`Mobile unit not found for IMEI ${cleanImei}`);
           }
           await connection.execute(
-            `INSERT INTO sale_order_items (sale_order_id, mobile_unit_id, imei, model_id, unit_price, original_price, discount_type, discount_value, discount_amount, quantity)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+            `INSERT INTO sale_order_items (sale_order_id, mobile_unit_id, imei, model_id, unit_price, unit_cost, original_price, discount_type, discount_value, discount_amount, quantity)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
             [
               saleId,
               unit.id,
               cleanImei,
               unit.model_id,
               item.unitPrice,
+              Number(unit.cost_price || 0),
               item.originalPrice,
               item.discountType,
               item.discountValue,
@@ -934,12 +941,13 @@ salesRouter.put(
           );
         } else {
           await connection.execute(
-            `INSERT INTO sale_order_items (sale_order_id, product_id, unit_price, original_price, discount_type, discount_value, discount_amount, quantity)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO sale_order_items (sale_order_id, product_id, unit_price, unit_cost, original_price, discount_type, discount_value, discount_amount, quantity)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               saleId,
               Number(item.productId),
               item.unitPrice,
+              snapshotRateByProduct.get(Number(item.productId)) ?? null,
               item.originalPrice,
               item.discountType,
               item.discountValue,
@@ -1047,9 +1055,6 @@ salesRouter.put(
         );
       }
 
-      // Remove any pending receivables for this voided sale
-      await connection.execute(`DELETE FROM receivables WHERE sale_order_id = ?`, [sale.id]);
-
       await createAuditLog(connection, {
         userId: req.user.id,
         actionType: "edit",
@@ -1142,14 +1147,19 @@ salesRouter.delete(
 
       // Revert product stock for non-serialized products
       const [prodItems] = await connection.execute(
-        `SELECT product_id, quantity FROM sale_order_items WHERE sale_order_id = ? AND product_id IS NOT NULL`,
+        `SELECT soi.product_id, soi.quantity, soi.unit_cost, p.item_type, p.cost_price
+         FROM sale_order_items soi
+         LEFT JOIN products p ON p.id = soi.product_id
+         WHERE soi.sale_order_id = ? AND soi.product_id IS NOT NULL`,
         [sale.id]
       );
       for (const pItem of prodItems) {
-        await connection.execute(
-          `UPDATE product_stocks SET quantity = quantity + ? WHERE branch_id = ? AND product_id = ?`,
-          [pItem.quantity, sale.branch_id, pItem.product_id]
-        );
+        if (pItem.item_type === "service") continue;
+        await stockInAtRate(connection, {
+          businessId: sale.business_id, branchId: sale.branch_id,
+          productId: pItem.product_id, quantity: Number(pItem.quantity),
+          rate: pItem.unit_cost != null ? Number(pItem.unit_cost) : Number(pItem.cost_price || 0)
+        });
       }
 
       // Remove any pending receivables for this voided sale

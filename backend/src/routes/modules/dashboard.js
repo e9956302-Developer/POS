@@ -96,7 +96,20 @@ dashboardRouter.get(
       ),
       query(
         `SELECT COUNT(*) AS inHandCount,
-                COALESCE(SUM(cost_price), 0) AS stockValue
+                COALESCE(SUM(mu.cost_price), 0)
+                + COALESCE((SELECT SUM(ps.quantity * COALESCE(ps.avg_cost, p.cost_price, 0))
+                            FROM product_stocks ps
+                            JOIN products p ON p.id = ps.product_id
+                            JOIN branches sb ON sb.id = ps.branch_id
+                            WHERE ps.quantity > 0
+                              AND ${businessScopeCondition(req.user, "sb")}${branchId ? " AND sb.id = :branchId" : ""}), 0)
+                + COALESCE((SELECT SUM(ti.quantity * COALESCE(ti.unit_cost, 0))
+                            FROM stock_transfer_items ti
+                            JOIN stock_transfers t ON t.id = ti.transfer_id AND t.status = 'in_transit'
+                            JOIN branches tb ON tb.id = t.to_branch_id
+                            WHERE ti.product_id IS NOT NULL
+                              AND ${businessScopeCondition(req.user, "tb")}${branchId ? " AND tb.id = :branchId" : ""}), 0)
+                AS stockValue
          FROM mobile_units mu
          JOIN branches b ON b.id = mu.branch_id
          WHERE mu.current_status = 'in_stock'

@@ -4,6 +4,7 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest } from "../../utils/http.js";
 import { assertBranchAccess, isBusinessAdmin, requirePermission, hasPermission } from "../../middleware/auth.js";
 import { buildInvoiceNumber } from "../../utils/invoice.js";
+import { landedUnitRate, stockInAtRate, stockRemoveAtRate, refreshLastPurchaseRate } from "../../services/avgCost.js";
 
 export const returnsRouter = Router();
 
@@ -120,6 +121,7 @@ returnsRouter.post(
 
     const returnId = await withTransaction(async (connection) => {
       let resolvedPartyId = partyId || null;
+      let referenceOrder = null;
 
       if (returnType === "customer_return") {
         const [saleOrders] = await connection.execute(
@@ -136,6 +138,7 @@ returnsRouter.post(
         if (saleOrders[0].is_deleted) {
           throw badRequest(`Cannot create a return against voided sale ${saleOrders[0].invoice_number || `#${saleOrders[0].id}`}. The sale was voided; stock and money were already reversed.`);
         }
+        referenceOrder = saleOrders[0];
         resolvedPartyId = resolvedPartyId || saleOrders[0].customer_id;
       } else if (returnType === "vendor_return") {
         const [purchaseOrders] = await connection.execute(
@@ -152,6 +155,7 @@ returnsRouter.post(
         if (purchaseOrders[0].is_deleted) {
           throw badRequest(`Cannot create a return against voided purchase ${purchaseOrders[0].invoice_number || `#${purchaseOrders[0].id}`}. The purchase was voided; stock and money were already reversed.`);
         }
+        referenceOrder = purchaseOrders[0];
         resolvedPartyId = resolvedPartyId || purchaseOrders[0].vendor_id;
       } else {
         throw badRequest("Invalid returnType");
@@ -197,7 +201,7 @@ returnsRouter.post(
         if (item.imei) {
           const cleanImei = String(item.imei).trim();
           const [units] = await connection.execute(
-            `SELECT id, imei, model_id, current_status
+            `SELECT id, imei, model_id, current_status, cost_price
              FROM mobile_units
              WHERE business_id = ? AND imei = ? FOR UPDATE`,
             [req.user.business_id, cleanImei]
@@ -244,9 +248,9 @@ returnsRouter.post(
 
           await connection.execute(
             `INSERT INTO order_return_items
-             (return_id, mobile_unit_id, imei, refund_rate, quantity, item_condition)
-             VALUES (?, ?, ?, ?, 1, ?)`,
-            [newReturnId, unit.id, cleanImei, refundRate, condition]
+             (return_id, mobile_unit_id, imei, refund_rate, unit_cost, quantity, item_condition)
+             VALUES (?, ?, ?, ?, ?, 1, ?)`,
+            [newReturnId, unit.id, cleanImei, refundRate, Number(unit.cost_price || 0), condition]
           );
         } else if (item.productId) {
           const qty = Number(item.quantity || 1);
@@ -254,42 +258,62 @@ returnsRouter.post(
             throw badRequest("Product return quantity must be greater than 0");
           }
 
-          const [stockRows] = await connection.execute(
-            "SELECT id, quantity FROM product_stocks WHERE branch_id = ? AND product_id = ? FOR UPDATE",
-            [branchId, item.productId]
-          );
+          // Original cost rate: sale snapshot for customer returns,
+          // landed purchase rate for vendor returns.
+          let originalRate = null;
+          if (returnType === "customer_return") {
+            const [orig] = await connection.execute(
+              `SELECT SUM(quantity * COALESCE(unit_cost, 0)) / NULLIF(SUM(quantity), 0) AS rate,
+                      SUM(unit_cost IS NOT NULL) AS priced
+               FROM sale_order_items WHERE sale_order_id = ? AND product_id = ?`,
+              [referenceId, item.productId]
+            );
+            if (orig[0] && Number(orig[0].priced) > 0) originalRate = Number(orig[0].rate);
+          } else {
+            const [orig] = await connection.execute(
+              `SELECT SUM(quantity * COALESCE(landed_unit_cost, unit_cost, 0)) / NULLIF(SUM(quantity), 0) AS rate
+               FROM purchase_order_items WHERE purchase_order_id = ? AND product_id = ?`,
+              [referenceId, item.productId]
+            );
+            if (orig[0] && orig[0].rate != null) {
+              originalRate = Number(orig[0].rate);
+              // Historical lines without landed rate: allocate header
+              // discount/tax proportionally.
+              const [landedCheck] = await connection.execute(
+                `SELECT SUM(landed_unit_cost IS NOT NULL) AS priced FROM purchase_order_items
+                 WHERE purchase_order_id = ? AND product_id = ?`,
+                [referenceId, item.productId]
+              );
+              if (!Number(landedCheck[0]?.priced || 0) && referenceOrder) {
+                originalRate = landedUnitRate(originalRate, referenceOrder.subtotal, referenceOrder.discount_amount, referenceOrder.tax_amount);
+              }
+            }
+          }
+          if (originalRate == null) {
+            const [prod] = await connection.execute(
+              "SELECT cost_price FROM products WHERE id = ? AND business_id = ?",
+              [item.productId, req.user.business_id]
+            );
+            originalRate = Number(prod[0]?.cost_price || 0);
+          }
 
           if (returnType === "customer_return") {
-            // Return goods into stock
-            if (stockRows.length) {
-              await connection.execute(
-                "UPDATE product_stocks SET quantity = quantity + ? WHERE id = ?",
-                [qty, stockRows[0].id]
-              );
-            } else {
-              await connection.execute(
-                `INSERT INTO product_stocks (business_id, branch_id, product_id, quantity)
-                 VALUES (?, ?, ?, ?)`,
-                [req.user.business_id, branchId, item.productId, qty]
-              );
-            }
+            await stockInAtRate(connection, {
+              businessId: req.user.business_id, branchId,
+              productId: Number(item.productId), quantity: qty, rate: originalRate
+            });
           } else {
-            // Vendor return takes goods out of stock
-            const curStock = stockRows[0]?.quantity || 0;
-            if (curStock < qty) {
-              throw badRequest(`Insufficient stock to return product ID ${item.productId} (available: ${curStock}, requested: ${qty})`);
-            }
-            await connection.execute(
-              "UPDATE product_stocks SET quantity = quantity - ? WHERE id = ?",
-              [qty, stockRows[0].id]
-            );
+            await stockRemoveAtRate(connection, {
+              businessId: req.user.business_id, branchId,
+              productId: Number(item.productId), quantity: qty, rate: originalRate
+            });
           }
 
           await connection.execute(
             `INSERT INTO order_return_items
-             (return_id, product_id, refund_rate, quantity, item_condition)
-             VALUES (?, ?, ?, ?, ?)`,
-            [newReturnId, item.productId, refundRate, qty, condition]
+             (return_id, product_id, refund_rate, unit_cost, quantity, item_condition)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [newReturnId, item.productId, refundRate, originalRate, qty, condition]
           );
         }
       }

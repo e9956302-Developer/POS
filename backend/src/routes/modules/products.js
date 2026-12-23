@@ -3,6 +3,7 @@ import { query, withTransaction } from "../../db/pool.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest } from "../../utils/http.js";
 import { assertBranchAccess, requirePermission } from "../../middleware/auth.js";
+import { stockInAtRate, stockRemoveAtRate } from "../../services/avgCost.js";
 
 export const productsRouter = Router();
 
@@ -161,7 +162,10 @@ productsRouter.get(
              p.sale_price AS retail_price,
              c.name AS category_name,
              b.name AS branch_name,
-             COALESCE(ps.quantity, 0) AS stock_quantity
+             COALESCE(ps.quantity, 0) AS stock_quantity,
+             COALESCE(ps.avg_cost, p.cost_price, 0) AS avg_cost,
+             ps.last_purchase_rate,
+             COALESCE(ps.quantity, 0) * COALESCE(ps.avg_cost, p.cost_price, 0) AS stock_value
       FROM products p
       LEFT JOIN categories c ON c.id = p.category_id
       LEFT JOIN branches b ON b.id = p.branch_id
@@ -271,12 +275,10 @@ productsRouter.post(
       const productId = result.insertId;
 
       if (!hasImei && openingQty > 0) {
-        await connection.execute(
-          `INSERT INTO product_stocks (business_id, branch_id, product_id, quantity)
-           VALUES (?, ?, ?, ?)
-           ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity)`,
-          [req.user.business_id, targetBranchId, productId, openingQty]
-        );
+        await stockInAtRate(connection, {
+          businessId: req.user.business_id, branchId: targetBranchId,
+          productId, quantity: openingQty, rate: openingCost
+        });
       }
 
       return productId;
@@ -300,7 +302,7 @@ productsRouter.put(
   requirePermission("inventory", "edit"),
   asyncHandler(async (req, res) => {
     const [existing] = await query(
-      "SELECT id, branch_id, has_imei, opening_stock_quantity FROM products WHERE id = ? AND business_id = ?",
+      "SELECT id, branch_id, has_imei, opening_stock_quantity, opening_cost_price, cost_price FROM products WHERE id = ? AND business_id = ?",
       [req.params.id, req.user.business_id]
     );
     if (!existing) {
@@ -383,22 +385,27 @@ productsRouter.put(
         );
       }
 
-      if (nextOpeningQty !== null && !existing.has_imei) {
+      const openingTouched =
+        (req.body.openingStockQuantity !== undefined || req.body.openingCostPrice !== undefined) && !existing.has_imei;
+      if (openingTouched) {
         const oldOpeningQty = Number(existing.opening_stock_quantity || 0);
-        const delta = nextOpeningQty - oldOpeningQty;
-        if (delta !== 0) {
-          const [stockRows] = await connection.execute(
-            "SELECT id, quantity FROM product_stocks WHERE branch_id = ? AND product_id = ? FOR UPDATE",
-            [existing.branch_id, req.params.id]
-          );
-          if (stockRows.length) {
-            const nextQty = Math.max(0, Number(stockRows[0].quantity || 0) + delta);
-            await connection.execute("UPDATE product_stocks SET quantity = ? WHERE id = ?", [nextQty, stockRows[0].id]);
-          } else if (delta > 0) {
-            await connection.execute(
-              "INSERT INTO product_stocks (business_id, branch_id, product_id, quantity) VALUES (?, ?, ?, ?)",
-              [req.user.business_id, existing.branch_id, req.params.id, delta]
-            );
+        const oldOpeningCost = Number(existing.opening_cost_price || existing.cost_price || 0);
+        const newOpeningQty = nextOpeningQty !== null ? nextOpeningQty : oldOpeningQty;
+        const newOpeningCost = req.body.openingCostPrice !== undefined
+          ? Number(req.body.openingCostPrice || 0)
+          : oldOpeningCost;
+        if (newOpeningQty !== oldOpeningQty || newOpeningCost !== oldOpeningCost) {
+          if (oldOpeningQty > 0) {
+            await stockRemoveAtRate(connection, {
+              businessId: req.user.business_id, branchId: existing.branch_id,
+              productId: Number(req.params.id), quantity: oldOpeningQty, rate: oldOpeningCost
+            });
+          }
+          if (newOpeningQty > 0) {
+            await stockInAtRate(connection, {
+              businessId: req.user.business_id, branchId: existing.branch_id,
+              productId: Number(req.params.id), quantity: newOpeningQty, rate: newOpeningCost
+            });
           }
         }
       }
@@ -486,8 +493,8 @@ productsRouter.post(
           throw badRequest("Initial stock cannot be negative");
         }
         await connection.execute(
-          "INSERT INTO product_stocks (business_id, branch_id, product_id, quantity) VALUES (?, ?, ?, ?)",
-          [req.user.business_id, branchId, productId, nextQty]
+          "INSERT INTO product_stocks (business_id, branch_id, product_id, quantity, avg_cost) VALUES (?, ?, ?, ?, ?)",
+          [req.user.business_id, branchId, productId, nextQty, Number(product.opening_cost_price || product.cost_price || 0)]
         );
       }
     });
@@ -509,7 +516,7 @@ productsRouter.get(
     }
     await assertBranchAccess(req.user, branchId);
     const rows = await query(
-      `SELECT ps.*, p.name AS product_name, p.sku, p.item_type, p.cost_price, p.sale_price, p.sale_price AS retail_price
+      `SELECT ps.*, ps.quantity * ps.avg_cost AS stock_value, p.name AS product_name, p.sku, p.item_type, p.cost_price, p.sale_price, p.sale_price AS retail_price
        FROM product_stocks ps
        JOIN products p ON p.id = ps.product_id
        WHERE ps.branch_id = :branchId AND ps.business_id = :businessId AND p.branch_id = :branchId`,

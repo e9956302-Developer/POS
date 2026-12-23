@@ -6,6 +6,7 @@ import { assertBranchAccess, businessScopeCondition, businessScopeParams, requir
 import { buildInvoiceNumber } from "../../utils/invoice.js";
 import { createAuditLog } from "../../services/audit.js";
 import { requireVoidReason, assertNoAllocatedVoucherPayments, assertNoReturns, reverseInitialBillPayment } from "../../services/voidEffects.js";
+import { landedUnitRate, stockInAtRate, stockRemoveAtRate, refreshLastPurchaseRate, aggregateByProduct } from "../../services/avgCost.js";
 
 export const purchasesRouter = Router();
 
@@ -303,9 +304,9 @@ purchasesRouter.post(
 
           await connection.execute(
             `INSERT INTO purchase_order_items
-            (purchase_order_id, model_id, mobile_unit_id, imei, unit_cost, quantity)
-            VALUES (?, ?, ?, ?, ?, 1)`,
-            [orderResult.insertId, item.modelId, unitResult.insertId, item.imei, item.unitCost]
+            (purchase_order_id, model_id, mobile_unit_id, imei, unit_cost, landed_unit_cost, quantity)
+            VALUES (?, ?, ?, ?, ?, ?, 1)`,
+            [orderResult.insertId, item.modelId, unitResult.insertId, item.imei, item.unitCost, landedUnitRate(item.unitCost, subtotal, discount, tax)]
           );
 
           await connection.execute(
@@ -324,28 +325,18 @@ purchasesRouter.post(
           );
         } else {
           const qty = Number(item.quantity || 1);
+          const landed = landedUnitRate(item.unitCost, subtotal, discount, tax);
           await connection.execute(
             `INSERT INTO purchase_order_items
-            (purchase_order_id, product_id, unit_cost, quantity)
-            VALUES (?, ?, ?, ?)`,
-            [orderResult.insertId, item.productId, item.unitCost, qty]
+            (purchase_order_id, product_id, unit_cost, landed_unit_cost, quantity)
+            VALUES (?, ?, ?, ?, ?)`,
+            [orderResult.insertId, item.productId, item.unitCost, landed, qty]
           );
-
-          const [stockRows] = await connection.execute(
-            "SELECT id FROM product_stocks WHERE branch_id = ? AND product_id = ?",
-            [branchId, item.productId]
-          );
-          if (stockRows.length) {
-            await connection.execute(
-              "UPDATE product_stocks SET quantity = quantity + ? WHERE id = ?",
-              [qty, stockRows[0].id]
-            );
-          } else {
-            await connection.execute(
-              "INSERT INTO product_stocks (business_id, branch_id, product_id, quantity) VALUES (?, ?, ?, ?)",
-              [req.user.business_id, branchId, item.productId, qty]
-            );
-          }
+          await stockInAtRate(connection, {
+            businessId: req.user.business_id, branchId,
+            productId: Number(item.productId), quantity: qty, rate: landed
+          });
+          await refreshLastPurchaseRate(connection, { branchId, productId: Number(item.productId) });
         }
       }
 
@@ -573,57 +564,45 @@ purchasesRouter.put(
         }
       }
 
-      // Product stocks reconciliation
-      const oldProdMap = new Map();
-      for (const item of oldItems) {
-        if (item.product_id) {
-          oldProdMap.set(Number(item.product_id), (oldProdMap.get(Number(item.product_id)) || 0) + Number(item.quantity || 1));
-        }
-      }
-
-      const newProdMap = new Map();
+      // Product stocks reconciliation with weighted average cost:
+      // reverse the old purchase value out, then apply the new value,
+      // even when quantity is unchanged but rate/discount/tax changed.
+      const newSubtotalForCost = items.reduce(
+        (sum, item) => sum + Number(item.unitCost || 0) * (item.productId && !item.imei ? Number(item.quantity || 1) : 1),
+        0
+      );
+      const newDiscountForCost = Number(discountAmount ?? req.body.discount_amount ?? 0);
+      const newTaxForCost = Number(taxAmount || 0);
       for (const item of productItems) {
-        const pid = Number(item.productId);
-        const qty = Number(item.quantity || 1);
-        if (qty <= 0) throw badRequest("Product quantity must be greater than zero");
-        newProdMap.set(pid, (newProdMap.get(pid) || 0) + qty);
+        if (Number(item.quantity || 1) <= 0) throw badRequest("Product quantity must be greater than zero");
       }
-
-      const allProductIds = new Set([...oldProdMap.keys(), ...newProdMap.keys()]);
-      for (const pid of allProductIds) {
-        const [prodRows] = await connection.execute(
-          "SELECT id FROM products WHERE id = ? AND business_id = ?",
-          [pid, req.user.business_id]
-        );
-        if (!prodRows.length) {
-          throw badRequest(`Product ID ${pid} not found`);
-        }
-
-        const oldQty = oldProdMap.get(pid) || 0;
-        const newQty = newProdMap.get(pid) || 0;
-        const diff = newQty - oldQty;
-
-        if (diff > 0) {
-          await connection.execute(
-            `INSERT INTO product_stocks (business_id, branch_id, product_id, quantity)
-             VALUES (?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE quantity = quantity + ?`,
-            [req.user.business_id, branchId, pid, diff, diff]
-          );
-        } else if (diff < 0) {
-          const [stockRows] = await connection.execute(
-            "SELECT id, quantity FROM product_stocks WHERE branch_id = ? AND product_id = ? FOR UPDATE",
-            [branchId, pid]
-          );
-          const currentQty = stockRows[0]?.quantity || 0;
-          if (currentQty < Math.abs(diff)) {
-            throw badRequest(`Insufficient stock in branch to reduce purchase quantity of product ID ${pid} (current: ${currentQty}, reduction: ${Math.abs(diff)})`);
-          }
-          await connection.execute(
-            "UPDATE product_stocks SET quantity = quantity - ? WHERE id = ?",
-            [Math.abs(diff), stockRows[0].id]
-          );
-        }
+      const oldAgg = aggregateByProduct(
+        oldItems.filter((i) => i.product_id).map((i) => ({
+          productId: i.product_id,
+          quantity: Number(i.quantity || 1),
+          rate: i.landed_unit_cost != null
+            ? Number(i.landed_unit_cost)
+            : landedUnitRate(i.unit_cost, existingPurchase.subtotal, existingPurchase.discount_amount, existingPurchase.tax_amount)
+        }))
+      );
+      const newAgg = aggregateByProduct(
+        productItems.map((item) => ({
+          productId: item.productId,
+          quantity: Number(item.quantity || 1),
+          rate: landedUnitRate(item.unitCost, newSubtotalForCost, newDiscountForCost, newTaxForCost)
+        }))
+      );
+      for (const entry of oldAgg) {
+        await stockRemoveAtRate(connection, {
+          businessId: req.user.business_id, branchId,
+          productId: entry.productId, quantity: entry.quantity, rate: entry.rate
+        });
+      }
+      for (const entry of newAgg) {
+        await stockInAtRate(connection, {
+          businessId: req.user.business_id, branchId,
+          productId: entry.productId, quantity: entry.quantity, rate: entry.rate
+        });
       }
 
       // Delete old purchase_order_items and insert new ones
@@ -635,16 +614,16 @@ purchasesRouter.put(
           const unitId = unitMap.get(cleanImei);
           await connection.execute(
             `INSERT INTO purchase_order_items
-            (purchase_order_id, model_id, mobile_unit_id, imei, unit_cost, quantity)
-            VALUES (?, ?, ?, ?, ?, 1)`,
-            [purchaseId, Number(item.modelId), unitId, cleanImei, Number(item.unitCost)]
+            (purchase_order_id, model_id, mobile_unit_id, imei, unit_cost, landed_unit_cost, quantity)
+            VALUES (?, ?, ?, ?, ?, ?, 1)`,
+            [purchaseId, Number(item.modelId), unitId, cleanImei, Number(item.unitCost), landedUnitRate(item.unitCost, newSubtotalForCost, newDiscountForCost, newTaxForCost)]
           );
         } else {
           await connection.execute(
             `INSERT INTO purchase_order_items
-            (purchase_order_id, product_id, unit_cost, quantity)
-            VALUES (?, ?, ?, ?)`,
-            [purchaseId, Number(item.productId), Number(item.unitCost), Number(item.quantity || 1)]
+            (purchase_order_id, product_id, unit_cost, landed_unit_cost, quantity)
+            VALUES (?, ?, ?, ?, ?)`,
+            [purchaseId, Number(item.productId), Number(item.unitCost), landedUnitRate(item.unitCost, newSubtotalForCost, newDiscountForCost, newTaxForCost), Number(item.quantity || 1)]
           );
         }
       }
@@ -791,6 +770,9 @@ purchasesRouter.put(
         );
       }
 
+      for (const pid of new Set([...oldAgg, ...newAgg].map((e) => e.productId))) {
+        await refreshLastPurchaseRate(connection, { branchId, productId: pid });
+      }
       await createAuditLog(connection, {
         userId: req.user.id,
         actionType: "edit",
@@ -894,14 +876,22 @@ purchasesRouter.delete(
 
       // Revert product stock for non-serialized items
       const [prodItems] = await connection.execute(
-        `SELECT product_id, quantity FROM purchase_order_items WHERE purchase_order_id = ? AND product_id IS NOT NULL`,
+        `SELECT product_id, quantity, unit_cost, landed_unit_cost FROM purchase_order_items WHERE purchase_order_id = ? AND product_id IS NOT NULL`,
         [purchase.id]
       );
-      for (const pItem of prodItems) {
-        await connection.execute(
-          `UPDATE product_stocks SET quantity = GREATEST(0, quantity - ?) WHERE branch_id = ? AND product_id = ?`,
-          [pItem.quantity, purchase.branch_id, pItem.product_id]
-        );
+      const voidAgg = aggregateByProduct(prodItems.map((i) => ({
+        productId: i.product_id,
+        quantity: Number(i.quantity || 1),
+        rate: i.landed_unit_cost != null
+          ? Number(i.landed_unit_cost)
+          : landedUnitRate(i.unit_cost, purchase.subtotal, purchase.discount_amount, purchase.tax_amount)
+      })));
+      for (const entry of voidAgg) {
+        await stockRemoveAtRate(connection, {
+          businessId: purchase.business_id, branchId: purchase.branch_id,
+          productId: entry.productId, quantity: entry.quantity, rate: entry.rate
+        });
+        await refreshLastPurchaseRate(connection, { branchId: purchase.branch_id, productId: entry.productId });
       }
 
       await createAuditLog(connection, {

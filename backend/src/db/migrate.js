@@ -114,6 +114,13 @@ export async function runMigrations() {
     console.warn("Party payments migration notice:", err.message);
   }
   try {
+    const { migrateAvgCost } = await import("./migrateAvgCost.js");
+    await migrateAvgCost();
+  } catch (err) {
+    console.error("Weighted average cost migration failed:", err);
+    throw err;
+  }
+  try {
     const { migratePartnersEquity } = await import("./migratePartnersEquity.js");
     await migratePartnersEquity();
   } catch (err) {
