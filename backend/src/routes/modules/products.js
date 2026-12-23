@@ -165,6 +165,7 @@ productsRouter.get(
              COALESCE(ps.quantity, 0) AS stock_quantity,
              COALESCE(ps.avg_cost, p.cost_price, 0) AS avg_cost,
              ps.last_purchase_rate,
+             COALESCE(ps.last_purchase_rate, ps.avg_cost, p.cost_price, 0) AS purchase_rate,
              COALESCE(ps.quantity, 0) * COALESCE(ps.avg_cost, p.cost_price, 0) AS stock_value
       FROM products p
       LEFT JOIN categories c ON c.id = p.category_id

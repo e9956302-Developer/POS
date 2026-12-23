@@ -321,8 +321,8 @@ transfersRouter.post(
       throw error;
     }
 
-    if (transfer.status === "completed") {
-      throw badRequest("Completed transfers cannot be cancelled");
+    if (transfer.status !== "in_transit") {
+      throw badRequest(`Cannot cancel transfer with status '${transfer.status}'`);
     }
 
     await assertBranchAccess(req.user, transfer.from_branch_id);
