@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { exportToCSV } from "../utils/export.js";
+import { formatReportDateTime } from "../utils/date.js";
 import { PartnerDividendPayoutModal } from "./PartnerDividendPayoutModal.jsx";
 import { PartnerVoucherModal } from "./PartnerVoucherModal.jsx";
 
@@ -9,7 +10,7 @@ function money(value) {
 }
 
 function dateLabel(value) {
-  return value ? String(value).slice(0, 10) : "—";
+  return formatReportDateTime(value);
 }
 
 export function PartnerDividendsPanel({
@@ -527,7 +528,7 @@ export function PartnerDividendsPanel({
               </table>
             </div>
             <h4>Timeline</h4>
-            <ul>{(declarationDetail.timeline || []).map((event) => <li key={event.id}>{event.created_at} — {event.event_title}: {money(event.amount)} {event.voucher_number ? `(${event.voucher_number})` : ""}</li>)}</ul>
+            <ul>{(declarationDetail.timeline || []).map((event) => <li key={event.id}>{formatReportDateTime(event.created_at)} — {event.event_title}: {money(event.amount)} {event.voucher_number ? `(${event.voucher_number})` : ""}</li>)}</ul>
           </div>
         )}
       </section>
@@ -546,7 +547,7 @@ export function PartnerDividendsPanel({
               onClick={() => exportRows(
                 "Dividend_History",
                 history.map((event) => ({
-                  Date: event.created_at,
+                  Date: formatReportDateTime(event.created_at),
                   Branch: event.branch_name,
                   Declaration: event.declaration_number,
                   Partner: event.partner_name,
@@ -646,7 +647,7 @@ export function PartnerDividendsPanel({
               <button type="button" className="close-btn" onClick={() => setEventDetail(null)}>×</button>
             </div>
             <div className="modal-body table-responsive">
-              <p>{eventDetail.event?.created_at} · {eventDetail.event?.branch_name} · {eventDetail.event?.voucher_number || "No voucher"}</p>
+              <p>{formatReportDateTime(eventDetail.event?.created_at)} · {eventDetail.event?.branch_name} · {eventDetail.event?.voucher_number || "No voucher"}</p>
               <table className="accounting-data-table" style={{ width: "100%" }}>
                 <thead><tr><th>Partner</th><th>Share</th><th>Declared</th><th>Paid before</th><th>Paid in event</th><th>Paid after</th><th>Remaining before</th><th>Remaining after</th><th>Status</th></tr></thead>
                 <tbody>{(eventDetail.snapshots || []).map((snapshot) => (
@@ -676,7 +677,7 @@ export function PartnerDividendsPanel({
                   onClick={() => exportRows(
                     `Partner_${partnerHistory.partner.name}_Dividend_History`,
                     (partnerHistory.events || []).map((event) => ({
-                      Date: event.created_at,
+                      Date: formatReportDateTime(event.created_at),
                       Event: event.event_title,
                       Declaration: event.declaration_number,
                       Voucher: event.voucher_number,
@@ -708,7 +709,7 @@ export function PartnerDividendsPanel({
               </div>
               <h4>Chronological events</h4>
               <ul>{(partnerHistory.events || []).map((event) => (
-                <li key={event.id}>{event.created_at} — {event.event_title} — {event.voucher_number || "No voucher"} — {money(event.amount)}</li>
+                <li key={event.id}>{formatReportDateTime(event.created_at)} — {event.event_title} — {event.voucher_number || "No voucher"} — {money(event.amount)}</li>
               ))}</ul>
             </div>
           </div>
