@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { DayNightSwitch, useDayNightTheme } from "../components/DayNightSwitch.jsx";
 import {
   PlayCircle,
@@ -56,6 +56,15 @@ export function LandingPage({ onGoToLogin }) {
   // Day/Night theme (last-used choice, handled by the shared hook)
   // ---------------------------------------------------------------------------
   const { theme, canAnimate, handleToggleTheme } = useDayNightTheme();
+  const heroCounterRef = useRef(null);
+  const [heroInView, setHeroInView] = useState(false);
+  useEffect(() => {
+    const el = heroCounterRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") { setHeroInView(true); return undefined; }
+    const observer = new IntersectionObserver(([entry]) => setHeroInView(entry.isIntersecting), { threshold: 0.35 });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // ---------------------------------------------------------------------------
   // Product videos
@@ -169,16 +178,22 @@ export function LandingPage({ onGoToLogin }) {
   // ---------------------------------------------------------------------------
   const moduleCategories = [
     { key: "all", label: "All modules (18)" },
-    { key: "pos", label: "POS and sales (4)" },
-    { key: "inventory", label: "Inventory and IMEI (4)" },
-    { key: "finance", label: "Khata and accounts (5)" },
-    { key: "operations", label: "Branches and staff (5)" }
+    { key: "counter", label: "Counter (5)" },
+    { key: "stock", label: "Stock (4)" },
+    { key: "money", label: "Money (4)" },
+    { key: "owner", label: "Owner control (5)" }
   ];
+  const moduleGroups = {
+    counter: "Sale, return, repair, quote and label work at the counter.",
+    stock: "Handsets by IMEI, accessories by quantity, purchases and branch transfers.",
+    money: "Khata, cash register, expenses and partner accounts in rupees.",
+    owner: "Reports, branches, staff, permissions and customer messages."
+  };
 
   const allModules = [
     // POS and sales
     {
-      category: "pos",
+      category: "counter",
       IconComponent: ShoppingCart,
       title: "Sales counter",
       tag: "POS",
@@ -186,7 +201,7 @@ export function LandingPage({ onGoToLogin }) {
       highlights: ["IMEI check at sale", "Thermal 80mm and 58mm receipts", "Barcode scanner support"]
     },
     {
-      category: "pos",
+      category: "counter",
       IconComponent: RotateCcw,
       title: "Sale returns and refunds",
       tag: "Returns",
@@ -194,7 +209,7 @@ export function LandingPage({ onGoToLogin }) {
       highlights: ["IMEI stock restored", "Customer ledger adjustment", "Voided sale trace"]
     },
     {
-      category: "pos",
+      category: "counter",
       IconComponent: Wrench,
       title: "Repair workshop",
       tag: "Repairs",
@@ -202,7 +217,7 @@ export function LandingPage({ onGoToLogin }) {
       highlights: ["Claim slip with barcode", "Technician commission", "Spare parts deducted from stock"]
     },
     {
-      category: "pos",
+      category: "counter",
       IconComponent: FileText,
       title: "Quotations",
       tag: "Quotes",
@@ -212,7 +227,7 @@ export function LandingPage({ onGoToLogin }) {
 
     // Inventory and IMEI
     {
-      category: "inventory",
+      category: "stock",
       IconComponent: Smartphone,
       title: "IMEI handset stock",
       tag: "Handsets",
@@ -220,7 +235,7 @@ export function LandingPage({ onGoToLogin }) {
       highlights: ["Duplicate IMEI blocked", "Colour and storage variants", "Handset margin"]
     },
     {
-      category: "inventory",
+      category: "stock",
       IconComponent: Package,
       title: "Accessories stock",
       tag: "Accessories",
@@ -228,7 +243,7 @@ export function LandingPage({ onGoToLogin }) {
       highlights: ["Low stock levels", "Barcode generation", "Opening stock value"]
     },
     {
-      category: "inventory",
+      category: "stock",
       IconComponent: Truck,
       title: "Purchases and goods intake",
       tag: "Purchases",
@@ -236,7 +251,7 @@ export function LandingPage({ onGoToLogin }) {
       highlights: ["Bulk IMEI intake", "Supplier invoice matching", "Average unit cost"]
     },
     {
-      category: "inventory",
+      category: "counter",
       IconComponent: Printer,
       title: "Barcode and QR labels",
       tag: "Labels",
@@ -246,7 +261,7 @@ export function LandingPage({ onGoToLogin }) {
 
     // Khata and accounts
     {
-      category: "finance",
+      category: "money",
       IconComponent: Wallet,
       title: "Cash register and shift closing",
       tag: "Cash register",
@@ -254,7 +269,7 @@ export function LandingPage({ onGoToLogin }) {
       highlights: ["Closing count check", "Denomination breakdown", "Cash drop and petty cash log"]
     },
     {
-      category: "finance",
+      category: "money",
       IconComponent: BookOpen,
       title: "Customer and vendor khata",
       tag: "Khata",
@@ -262,7 +277,7 @@ export function LandingPage({ onGoToLogin }) {
       highlights: ["WhatsApp khata statements", "Credit limits", "Instalment receipts"]
     },
     {
-      category: "finance",
+      category: "money",
       IconComponent: PieChart,
       title: "Partners and branch dividends",
       tag: "Partners",
@@ -270,7 +285,7 @@ export function LandingPage({ onGoToLogin }) {
       highlights: ["Partner shares on record", "Dividend payments", "Capital and drawing ledger"]
     },
     {
-      category: "finance",
+      category: "money",
       IconComponent: Receipt,
       title: "Expenses and petty cash",
       tag: "Expenses",
@@ -278,7 +293,7 @@ export function LandingPage({ onGoToLogin }) {
       highlights: ["Expense categories", "Petty cash vouchers", "Expenses in profit reports"]
     },
     {
-      category: "finance",
+      category: "owner",
       IconComponent: BarChart3,
       title: "Profit reports and audit trail",
       tag: "Reports",
@@ -288,7 +303,7 @@ export function LandingPage({ onGoToLogin }) {
 
     // Branches and staff
     {
-      category: "operations",
+      category: "owner",
       IconComponent: Store,
       title: "Branches",
       tag: "Branches",
@@ -296,7 +311,7 @@ export function LandingPage({ onGoToLogin }) {
       highlights: ["Branch-wise figures", "Per-branch subscription", "Branch switching"]
     },
     {
-      category: "operations",
+      category: "stock",
       IconComponent: ArrowLeftRight,
       title: "Inter-branch stock transfers",
       tag: "Transfers",
@@ -304,7 +319,7 @@ export function LandingPage({ onGoToLogin }) {
       highlights: ["Dispatch and receiving steps", "In-transit IMEI record", "Transfer history"]
     },
     {
-      category: "operations",
+      category: "owner",
       IconComponent: Users,
       title: "Salaries, attendance and advances",
       tag: "Staff",
@@ -312,7 +327,7 @@ export function LandingPage({ onGoToLogin }) {
       highlights: ["Attendance calendar", "Advance deductions", "Batch salary payments"]
     },
     {
-      category: "operations",
+      category: "owner",
       IconComponent: ShieldCheck,
       title: "Roles and permissions",
       tag: "Access",
@@ -320,7 +335,7 @@ export function LandingPage({ onGoToLogin }) {
       highlights: ["Module permissions", "Action audit log", "Sessions and two-factor sign-in"]
     },
     {
-      category: "operations",
+      category: "owner",
       IconComponent: MessageSquare,
       title: "WhatsApp and SMS messages",
       tag: "Messages",
@@ -354,7 +369,19 @@ export function LandingPage({ onGoToLogin }) {
     },
     {
       q: "Is my shop data isolated and safe from other shops?",
-      a: "Each company\u2019s branches, products, customers and accounts are kept separate from other companies on the platform, and access is limited by role."
+      a: "Each company\u2019s branches, products, customers and accounts are kept separate from other companies on the platform, and access is limited by role. Changes are recorded in the audit log."
+    },
+    {
+      q: "How does a new shop start?",
+      a: "Create the company and branch, add staff with their roles, then enter opening stock and opening khata balances. Counter work starts from those opening figures."
+    },
+    {
+      q: "Can one owner run more than one branch?",
+      a: "Yes. Each branch keeps its own stock, counter and cash register, stock moves between branches with dispatch and receiving records, and the owner sees branch-wise figures together."
+    },
+    {
+      q: "What happens to our old khata and stock records?",
+      a: "Opening stock and opening customer and vendor balances are entered as the starting figures, so old udhar and shelf stock carry into the new system without rewriting past bills."
     }
   ];
 
@@ -379,6 +406,7 @@ export function LandingPage({ onGoToLogin }) {
             <a href="#pos-demo">Counter demo</a>
             <a href="#imei-workshop">IMEI and repairs</a>
             <a href="#modules">Modules</a>
+            <a href="#start">Starting</a>
             <a href="#pricing">Pricing</a>
             <a href="#faq">Questions</a>
           </nav>
@@ -424,6 +452,7 @@ export function LandingPage({ onGoToLogin }) {
             <a href="#pos-demo" onClick={() => setMobileMenuOpen(false)}>Counter demo</a>
             <a href="#imei-workshop" onClick={() => setMobileMenuOpen(false)}>IMEI and repairs</a>
             <a href="#modules" onClick={() => setMobileMenuOpen(false)}>Modules</a>
+            <a href="#start" onClick={() => setMobileMenuOpen(false)}>Starting</a>
             <a href="#pricing" onClick={() => setMobileMenuOpen(false)}>Pricing</a>
             <a href="#faq" onClick={() => setMobileMenuOpen(false)}>Questions</a>
             <div className="mobile-actions">
@@ -462,7 +491,7 @@ export function LandingPage({ onGoToLogin }) {
             </ul>
           </div>
 
-          <div className="pos-counter-card hero-counter" aria-label="Sales counter demo preview">
+          <div ref={heroCounterRef} className={`pos-counter-card hero-counter ${heroInView ? "hero-counter-play" : ""}`} aria-label="Sales counter demo preview">
             <div className="pos-counter-header">
               <div>
                 <h2 className="hero-counter-title">Sales counter</h2>
@@ -470,9 +499,10 @@ export function LandingPage({ onGoToLogin }) {
               </div>
               <span className="demo-data-note">Demo data</span>
             </div>
+            <div className="hero-scan-line" aria-hidden="true" />
             <div className="hero-counter-rows">
               {cartItems.map((item, idx) => (
-                <div key={idx} className="hero-counter-row">
+                <div key={idx} className="hero-counter-row" style={{ animationDelay: `${0.9 + idx * 0.55}s` }}>
                   <div>
                     <strong>{item.name}</strong>
                     {item.imei ? <div className="cart-row-imei">IMEI: <code>{item.imei}</code></div> : null}
@@ -497,6 +527,7 @@ export function LandingPage({ onGoToLogin }) {
                 <strong>PKR {posTotal.toLocaleString()}</strong>
               </div>
             </div>
+            <div className="hero-receipt-strip" aria-hidden="true"><span>Receipt</span><span>Demo INV-0894</span></div>
             <a href="#pos-demo" className="hero-counter-link">Open the full counter demo</a>
           </div>
         </div>
@@ -800,6 +831,8 @@ export function LandingPage({ onGoToLogin }) {
                 poster={activeVideo.poster}
                 controls
                 playsInline
+                preload="none"
+                aria-label={activeVideo.description}
                 title={activeVideo.title}
               >
                 Your browser does not support HTML5 video preview.
@@ -852,7 +885,7 @@ export function LandingPage({ onGoToLogin }) {
                   }}
                 >
                   <div className={`video-card-preview-thumb ${vid.aspectRatio === "9:16" ? "portrait-thumb" : ""}`}>
-                    <img src={vid.poster} alt={vid.title} className="video-thumb-img" />
+                    <img src={vid.poster} alt={vid.title} className="video-thumb-img" loading="lazy" decoding="async" />
                     <div className="video-card-play-icon"><Play size={18} /></div>
                     <span
                       style={{
@@ -970,7 +1003,7 @@ export function LandingPage({ onGoToLogin }) {
             <div className="showcase-media">
               <div className="media-card-frame">
                 <img
-                  src="/landing_repair_imei.jpg"
+                  src="/landing_repair_imei.jpg" loading="lazy" decoding="async"
                   alt="Repair workshop and IMEI checking"
                   className="showcase-img"
                 />
@@ -988,7 +1021,7 @@ export function LandingPage({ onGoToLogin }) {
           <div className="section-header text-center">
             <h2 className="section-title">Modules</h2>
             <p className="section-subtitle">
-              Eighteen modules covering the counter, stock, khata, branches and staff.
+              Eighteen modules in four groups: counter, stock, money and owner control.
             </p>
 
             {/* Filter Tabs */}
@@ -1006,6 +1039,7 @@ export function LandingPage({ onGoToLogin }) {
             </div>
           </div>
 
+          {selectedCategory !== "all" && <p className="module-group-line">{moduleGroups[selectedCategory]}</p>}
           <div className="modules-grid">
             {filteredModules.map((mod, idx) => {
               const ModIcon = mod.IconComponent;
@@ -1029,6 +1063,22 @@ export function LandingPage({ onGoToLogin }) {
               );
             })}
           </div>
+        </div>
+      </section>
+
+      <section className="landing-section onboarding-section" id="start">
+        <div className="section-container">
+          <div className="section-header text-center">
+            <h2 className="section-title">Starting a shop</h2>
+            <p className="section-subtitle">Opening figures first, then daily counter work.</p>
+          </div>
+          <ol className="onboarding-steps">
+            <li><strong>Company and branch</strong><span>Shop details, branch and subscription modules.</span></li>
+            <li><strong>Staff and roles</strong><span>Cashier, manager and technician access by role.</span></li>
+            <li><strong>Opening stock and khata</strong><span>Handsets by IMEI, accessories by quantity, customer and vendor balances.</span></li>
+            <li><strong>Counter work</strong><span>Sales, repairs, udhar, cash register and shift closing from day one.</span></li>
+          </ol>
+          <p className="data-safety-line">Each company stays separate from other companies. Staff see only what their role allows, and changes are recorded in the audit log.</p>
         </div>
       </section>
 
