@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
-import { badRequest } from "../../utils/http.js";
+import { badRequest, todayString } from "../../utils/http.js";
 import { query, withTransaction } from "../../db/pool.js";
 import {
   assertBranchAccess,
@@ -511,7 +511,7 @@ employeesRouter.get(
 employeesRouter.get(
   "/batch-salary-preview",
   asyncHandler(async (req, res) => {
-    const { month = new Date().toISOString().slice(0, 7), branchId } = req.query;
+    const { month = todayString().slice(0, 7), branchId } = req.query;
 
     let branchClause = "";
     const params = { businessId: req.user.business_id };
@@ -624,7 +624,7 @@ employeesRouter.get(
   "/:id/salary-preview",
   asyncHandler(async (req, res) => {
     const { id } = req.params;
-    const { month = new Date().toISOString().slice(0, 7) } = req.query;
+    const { month = todayString().slice(0, 7) } = req.query;
 
     const [employee] = await query(
       `SELECT e.*, COALESCE(b.name, 'Main Branch') AS branch_name
@@ -1077,7 +1077,7 @@ employeesRouter.post(
 employeesRouter.get(
   "/attendance/monthly",
   asyncHandler(async (req, res) => {
-    const { branchId, month = new Date().toISOString().slice(0, 7) } = req.query;
+    const { branchId, month = todayString().slice(0, 7) } = req.query;
 
     let targetBranchId = branchId;
     if (!targetBranchId && !isBusinessAdmin(req.user) && req.user.branch_id) {

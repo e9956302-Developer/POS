@@ -42,7 +42,7 @@ dashboardRouter.get(
         `SELECT COALESCE(SUM(total_amount), 0) AS totalSales,
                 COALESCE(SUM(paid_amount), 0) AS collected,
                 COALESCE(SUM(subtotal), 0) AS subtotal,
-                COALESCE(SUM(discount_amount), 0) AS totalDiscounts,
+                COALESCE(SUM(COALESCE(so.discount_amount,0) + COALESCE((SELECT SUM(COALESCE(si.discount_amount,0)*COALESCE(si.quantity,1)) FROM sale_order_items si WHERE si.sale_order_id=so.id),0)), 0) AS totalDiscounts,
                 COALESCE(SUM(tax_amount), 0) AS totalTax,
                 COUNT(DISTINCT so.id) AS orderCount
          FROM sale_orders so
@@ -96,20 +96,27 @@ dashboardRouter.get(
       ),
       query(
         `SELECT COUNT(*) AS inHandCount,
-                COALESCE(SUM(mu.cost_price), 0)
-                + COALESCE((SELECT SUM(ps.quantity * COALESCE(ps.avg_cost, p.cost_price, 0))
+                COALESCE(SUM(mu.cost_price), 0) AS handsetStockValue,
+                COALESCE((SELECT SUM(ps.quantity) FROM product_stocks ps
+                            JOIN branches sb ON sb.id = ps.branch_id
+                            WHERE ps.quantity > 0
+                              AND ${businessScopeCondition(req.user, "sb")}${branchId ? " AND sb.id = :branchId" : ""}), 0) AS accessoryUnits,
+                COALESCE((SELECT SUM(ps.quantity * COALESCE(ps.avg_cost, p.cost_price, 0))
                             FROM product_stocks ps
                             JOIN products p ON p.id = ps.product_id
                             JOIN branches sb ON sb.id = ps.branch_id
                             WHERE ps.quantity > 0
-                              AND ${businessScopeCondition(req.user, "sb")}${branchId ? " AND sb.id = :branchId" : ""}), 0)
-                + COALESCE((SELECT SUM(ti.quantity * COALESCE(ti.unit_cost, 0))
+                              AND ${businessScopeCondition(req.user, "sb")}${branchId ? " AND sb.id = :branchId" : ""}), 0) AS accessoryStockValue,
+                COALESCE((SELECT SUM(ti.quantity) FROM stock_transfer_items ti
+                            JOIN stock_transfers t ON t.id = ti.transfer_id AND t.status = 'in_transit'
+                            JOIN branches tb ON tb.id = t.to_branch_id
+                            WHERE ${businessScopeCondition(req.user, "tb")}${branchId ? " AND tb.id = :branchId" : ""}), 0) AS inTransitUnits,
+                COALESCE((SELECT SUM(ti.quantity * COALESCE(ti.unit_cost, 0))
                             FROM stock_transfer_items ti
                             JOIN stock_transfers t ON t.id = ti.transfer_id AND t.status = 'in_transit'
                             JOIN branches tb ON tb.id = t.to_branch_id
                             WHERE ti.product_id IS NOT NULL
-                              AND ${businessScopeCondition(req.user, "tb")}${branchId ? " AND tb.id = :branchId" : ""}), 0)
-                AS stockValue
+                              AND ${businessScopeCondition(req.user, "tb")}${branchId ? " AND tb.id = :branchId" : ""}), 0) AS inTransitStockValue
          FROM mobile_units mu
          JOIN branches b ON b.id = mu.branch_id
          WHERE mu.current_status = 'in_stock'
@@ -189,6 +196,10 @@ dashboardRouter.get(
     payables.pendingPayables = round2(
       Number(payables.pendingPayables || 0) + Number(openingPayables?.pendingPayables || 0)
     );
+    // F10 exact names; dueToday/overdue kept as compatibility aliases.
+    receivables.dueInSelectedPeriod = receivables.dueToday;
+    receivables.overdueBeforeSelectedPeriod = receivables.overdue;
+    stock.stockValue = round2(Number(stock.handsetStockValue || 0) + Number(stock.accessoryStockValue || 0) + Number(stock.inTransitStockValue || 0));
 
     // F2: profit from the one shared calculation (same as P&L, Profit
     // Report and partner dividends); the old duplicate formula overstated it.
@@ -228,6 +239,8 @@ dashboardRouter.get(
         isProfitable: breakdown.netProfit > 0,
         mtd: {
           monthStart,
+          monthToDate: dateTo,
+          label: `Month to ${dateTo}`,
           sales: mtdBreakdown.grossSales,
           totalDiscounts: mtdBreakdown.totalDiscounts,
           netSales: mtdBreakdown.netSales,

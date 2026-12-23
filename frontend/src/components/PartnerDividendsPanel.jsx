@@ -239,7 +239,7 @@ export function PartnerDividendsPanel({
         <div className="section-card-header">
           <div>
             <h3>Profit preview and period</h3>
-            <p className="muted small">Review the branch figures, then declare profit or allocate a loss for this exact date range.</p>
+            <p className="muted small">{data?.branch?.name || branchName} · {dateLabel(data?.period?.startDate)} to {dateLabel(data?.period?.endDate)} · Distributable preview {money(data?.dividends?.totalDistributablePreview ?? data?.dividends?.totalDistributable)} (not payable until declared) · Existing payable {money(data?.dividends?.totalExistingDividendPayable ?? data?.dividends?.totalDividendPayable)} · Disbursed {money(data?.dividends?.totalDividendDisbursed)} · Retained after full declaration {money(data?.dividends?.retainedAfterFullDeclaration ?? data?.dividends?.retainedEarnings)}</p>
           </div>
           <div className="no-print" style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
             <button type="button" className="secondary-btn btn-sm" onClick={() => window.print()}>Print</button>

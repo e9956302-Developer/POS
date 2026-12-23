@@ -355,13 +355,17 @@ export async function computeBranchProfitBreakdown(businessId, branchId, startDa
 
   const [salesRow] = await exec(
     `SELECT
-       COALESCE(SUM(so.subtotal + COALESCE(so.discount_amount, 0)), 0) AS gross_sales,
-       COALESCE(SUM(so.discount_amount), 0) AS total_discounts,
-       COALESCE(SUM(so.subtotal), 0) AS net_sales_before_returns,
+       COALESCE(SUM(so.subtotal + COALESCE(line_disc.amount, 0)), 0) AS gross_sales,
+       COALESCE(SUM(COALESCE(so.discount_amount, 0) + COALESCE(line_disc.amount, 0)), 0) AS total_discounts,
+       COALESCE(SUM(so.subtotal - COALESCE(so.discount_amount, 0)), 0) AS net_sales_before_returns,
        COALESCE(SUM(so.tax_amount), 0) AS total_tax,
        COUNT(DISTINCT so.id) AS total_orders
      FROM sale_orders so
      JOIN branches b ON b.id = so.branch_id
+     LEFT JOIN (
+       SELECT sale_order_id, SUM(COALESCE(discount_amount, 0) * COALESCE(quantity, 1)) AS amount
+       FROM sale_order_items GROUP BY sale_order_id
+     ) line_disc ON line_disc.sale_order_id = so.id
      WHERE b.business_id = :businessId ${branchCond("so")}
        AND so.sale_date >= :startDate AND so.sale_date <= :endDate
        AND COALESCE(so.is_deleted, 0) = 0`,

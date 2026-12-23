@@ -44,6 +44,9 @@ export function BarChart({ data = [], title, height = 220 }) {
   }
 
   const maxValue = Math.max(...data.map((d) => Number(d.value) || 0), 1);
+  const minValue = Math.min(...data.map((d) => Number(d.value) || 0), 0);
+  const range = maxValue - minValue || 1;
+  const zeroY = 15 + (maxValue / range) * (height - 50);
   const chartHeight = height - 50;
   const barWidth = Math.max(16, Math.min(48, Math.floor(600 / (data.length * 1.5))));
   const highlightIdx = data.reduce(
@@ -66,6 +69,7 @@ export function BarChart({ data = [], title, height = 220 }) {
       >
         {[0, 0.25, 0.5, 0.75, 1].map((pct, idx) => {
           const y = chartHeight * (1 - pct) + 15;
+          const gridValue = minValue + range * pct;
           return (
             <g key={idx}>
               <line
@@ -84,7 +88,7 @@ export function BarChart({ data = [], title, height = 220 }) {
                 fill="var(--text-muted)"
                 style={{ fontVariantNumeric: "tabular-nums" }}
               >
-                {Math.round(maxValue * pct).toLocaleString()}
+                {Math.round(gridValue).toLocaleString()}
               </text>
             </g>
           );
@@ -92,9 +96,9 @@ export function BarChart({ data = [], title, height = 220 }) {
 
         {data.map((d, idx) => {
           const val = Number(d.value) || 0;
-          const barH = (val / maxValue) * chartHeight;
+          const barH = Math.max(2, (Math.abs(val) / range) * chartHeight);
           const x = 55 + idx * 55;
-          const y = chartHeight - barH + 15;
+          const y = val >= 0 ? zeroY - barH : zeroY;
           const isHovered = hoveredIdx === idx;
           const tone = d.tone || d.semantic;
           const fill = tone && SEMANTIC[tone]
@@ -108,11 +112,11 @@ export function BarChart({ data = [], title, height = 220 }) {
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx(null)}
             >
-              <rect x={x} y={y} width={barWidth} height={Math.max(2, barH)} rx="2" fill={fill} />
-              {isHovered && (
+              <rect x={x} y={y} width={barWidth} height={barH} rx="2" fill={val < 0 ? SEMANTIC.danger : fill} />
+              {(isHovered || val < 0) && (
                 <text
                   x={x + barWidth / 2}
-                  y={y - 6}
+                  y={val >= 0 ? y - 6 : y + barH + 14}
                   textAnchor="middle"
                   fontSize="11"
                   fontWeight="500"

@@ -6,46 +6,50 @@ export function reportBalanceAmount(row) {
 }
 
 function formatReportDate(d) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+export function karachiParts(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const get = (type) => Number(parts.find((part) => part.type === type)?.value);
+  return { year: get("year"), month: get("month") - 1, day: get("day") };
 }
 
 // Mirror of the backend resolvePeriod() in reports.js so the Sales tab
 // (which reads /sales, not a /reports endpoint) filters the same range
 // the period pills select on the other tabs.
 export function resolveReportPeriodRange(period = "this_month", customStart = "", customEnd = "", now = new Date()) {
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const monthLabel = (d) => d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const { year, month, day } = karachiParts(now);
+  const monthLabel = (d) => d.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 
   switch (period) {
     case "custom": {
-      const startDate = customStart || formatReportDate(new Date(year, month, 1));
-      const endDate = customEnd || formatReportDate(now);
+      const startDate = customStart || formatReportDate(new Date(Date.UTC(year, month, 1)));
+      const endDate = customEnd || formatReportDate(new Date(Date.UTC(year, month, day)));
       return { key: "custom", label: `Custom Period (${startDate} to ${endDate})`, startDate, endDate };
     }
     case "last_month": {
-      const start = new Date(year, month - 1, 1);
-      return { key: "last_month", label: monthLabel(start), startDate: formatReportDate(start), endDate: formatReportDate(new Date(year, month, 0)) };
+      const start = new Date(Date.UTC(year, month - 1, 1));
+      return { key: "last_month", label: monthLabel(start), startDate: formatReportDate(start), endDate: formatReportDate(new Date(Date.UTC(year, month, 0))) };
     }
     case "this_quarter":
     case "last_quarter": {
       let qIndex = Math.floor(month / 3) - (period === "last_quarter" ? 1 : 0);
       let qYear = year;
       if (qIndex < 0) { qIndex = 3; qYear -= 1; }
-      const start = new Date(qYear, qIndex * 3, 1);
-      const end = new Date(qYear, qIndex * 3 + 3, 0);
-      const label = `Q${qIndex + 1} ${qYear} (${start.toLocaleDateString("en-US", { month: "short" })} - ${end.toLocaleDateString("en-US", { month: "short" })})`;
+      const start = new Date(Date.UTC(qYear, qIndex * 3, 1));
+      const end = new Date(Date.UTC(qYear, qIndex * 3 + 3, 0));
+      const label = `Q${qIndex + 1} ${qYear} (${start.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })} - ${end.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })})`;
       return { key: period, label, startDate: formatReportDate(start), endDate: formatReportDate(end) };
     }
     case "this_year":
-      return { key: "this_year", label: `Full Year ${year}`, startDate: formatReportDate(new Date(year, 0, 1)), endDate: formatReportDate(new Date(year, 11, 31)) };
+      return { key: "this_year", label: `Full Year ${year}`, startDate: formatReportDate(new Date(Date.UTC(year, 0, 1))), endDate: formatReportDate(new Date(Date.UTC(year, 11, 31))) };
     case "this_month":
     default: {
-      const start = new Date(year, month, 1);
-      return { key: "this_month", label: monthLabel(start), startDate: formatReportDate(start), endDate: formatReportDate(new Date(year, month + 1, 0)) };
+      const start = new Date(Date.UTC(year, month, 1));
+      return { key: "this_month", label: monthLabel(start), startDate: formatReportDate(start), endDate: formatReportDate(new Date(Date.UTC(year, month + 1, 0))) };
     }
   }
 }
