@@ -53,15 +53,39 @@ test("hero copy is the approved broader-business text in two paragraphs", () => 
   assert.doesNotMatch(copy, /partner accounts for mobile shops, recorded at the counter in one system/);
   assert.match(css, /\.hero-copy \.hero-description-secondary\{[^}]*font-size:1rem/);
 });
-test("header menu is a slider: pill moves on hover, focus and active section", () => {
+test("header menu is a slow jelly pill: constant speed, stretch, wobble arrival", () => {
   assert.match(landing, /landing-nav-slider-menu/);
   assert.match(landing, /landing-nav-slider/);
   assert.match(landing, /onMouseEnter=\{\(\) => setHighlightedNav\(href\)\}/);
   assert.match(landing, /onFocus=\{\(\) => setHighlightedNav\(href\)\}/);
+  assert.match(landing, /onMouseLeave=\{\(\) => setHighlightedNav\(null\)\}/);
   assert.match(landing, /aria-current=\{activeNav === href/);
   assert.match(landing, /rootMargin: "-30% 0px -55% 0px"/);
-  assert.match(css, /\.landing-nav-slider\{[^}]*transition:transform \.32s/);
+  // WAAPI jelly: constant travel slower than the mouse, 700ms wobble tail.
+  assert.match(landing, /slider\.animate\(/);
+  assert.match(landing, /const travelMs = Math\.max\(1200, distance \* 6\);/);
+  assert.match(landing, /const totalMs = travelMs \+ 700;/);
+  assert.match(landing, /const stretchOffset = \(travelMs \* 0\.55\) \/ totalMs;/);
+  assert.match(landing, /const arrivalOffset = travelMs \/ totalMs;/);
+  // Leading edge first: stretched body spans from origin to target.
+  assert.match(landing, /const stretchLeft = direction > 0 \? from\.left : target\.left;/);
+  assert.match(landing, /const stretchWidth = distance \+ Math\.max\(target\.width, from\.width\);/);
+  assert.match(landing, /easing: "linear"/);
+  // Squash and jelly wobble keyframes on arrival, settling exact.
+  assert.match(landing, /scale\(1, 0\.9\) skewX\(\$\{-direction \* 3\}deg\)/);
+  assert.match(landing, /scale\(0\.97, 1\.1\) skewX\(\$\{direction \* 2\}deg\)/);
+  assert.match(landing, /scale\(1\.04, 0\.95\)/);
+  assert.match(landing, /scale\(0\.99, 1\.04\)/);
+  assert.match(landing, /fill: "forwards"/);
+  // Rapid hover retargets from the current computed position.
+  assert.match(landing, /window\.getComputedStyle\(slider\)/);
+  assert.match(landing, /navAnimationRef\.current\.cancel\(\)/);
+  // Reduced motion places instantly; no plain 320ms CSS slider remains.
+  assert.match(landing, /matchMedia\("\(prefers-reduced-motion: reduce\)"\)\.matches/);
+  assert.doesNotMatch(css, /\.landing-nav-slider\{[^}]*transition:transform \.32s/);
+  assert.match(css, /\.landing-nav-slider\{[^}]*will-change:left,width,transform/);
   assert.match(css, /prefers-reduced-motion:reduce\)\{\.landing-compact \.landing-nav-slider\{transition:none!important\}\}/);
+  // Mobile keeps a simple active row, no slider; focus stays visible.
   assert.match(css, /\.landing-mobile-dropdown a\.active\{/);
   assert.match(css, /\.landing-nav-slider-menu a:focus-visible\{outline:2px solid/);
 });

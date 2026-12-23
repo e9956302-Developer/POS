@@ -132,27 +132,102 @@ export function LandingPage({ onGoToLogin }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeNav, setActiveNav] = useState(NAV_LINKS[0][0]);
   const [highlightedNav, setHighlightedNav] = useState(null);
-  const [navSlider, setNavSlider] = useState({ left: 0, width: 0, ready: false });
+  const [litNav, setLitNav] = useState(NAV_LINKS[0][0]);
   const navRef = useRef(null);
   const navLinkRefs = useRef({});
+  const navSliderRef = useRef(null);
+  const navAnimationRef = useRef(null);
+  const navLitTimerRef = useRef(null);
+  const navPlacedRef = useRef(false);
   const shownNav = highlightedNav || activeNav;
+  const shownNavRef = useRef(shownNav);
+  shownNavRef.current = shownNav;
 
-  // Slider menu: one pill slides between header links on hover, keyboard
-  // focus and active section. Position is measured from the real link, so
-  // it stays exact at any width/zoom; reduced motion makes it instant (CSS).
+  // Jelly pill menu (owner final choice): one emerald pill travels slower
+  // than the mouse at constant speed either direction, stretching with the
+  // leading edge first and the trailing edge catching up later, then
+  // squashes and wobbles like jelly on arrival. Rapid hover cancels and
+  // retargets from the pill's current computed position. Reduced motion
+  // (or no WAAPI) places it instantly.
   useEffect(() => {
-    const measure = () => {
-      const link = navLinkRefs.current[shownNav];
-      if (!link) return;
-      setNavSlider({ left: link.offsetLeft, width: link.offsetWidth, ready: true });
+    const slider = navSliderRef.current;
+    const link = navLinkRefs.current[shownNav];
+    if (!slider || !link) return undefined;
+    const target = { left: link.offsetLeft, width: link.offsetWidth };
+    const placeInstantly = () => {
+      if (navAnimationRef.current) navAnimationRef.current.cancel();
+      navAnimationRef.current = null;
+      slider.style.left = `${target.left}px`;
+      slider.style.width = `${target.width}px`;
+      slider.style.transform = "scale(1, 1) skewX(0deg)";
+      slider.style.opacity = "1";
+      navPlacedRef.current = true;
+      setLitNav(shownNav);
     };
-    const frame = requestAnimationFrame(measure);
-    window.addEventListener("resize", measure);
+    const reducedMotion = typeof window !== "undefined"
+      && typeof window.matchMedia === "function"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!navPlacedRef.current || reducedMotion || typeof slider.animate !== "function") {
+      placeInstantly();
+      return undefined;
+    }
+    // Retarget from where the pill actually is now, not where it was headed.
+    const computed = window.getComputedStyle(slider);
+    const from = {
+      left: parseFloat(computed.left) || target.left,
+      width: parseFloat(computed.width) || target.width,
+    };
+    if (navAnimationRef.current) navAnimationRef.current.cancel();
+    if (Math.abs(from.left - target.left) < 1 && Math.abs(from.width - target.width) < 1) {
+      placeInstantly();
+      return undefined;
+    }
+    const distance = Math.abs(target.left - from.left);
+    const direction = target.left > from.left ? 1 : -1;
+    // Constant travel speed, deliberately slower than the mouse.
+    const travelMs = Math.max(1200, distance * 6);
+    const totalMs = travelMs + 700;
+    const stretchOffset = (travelMs * 0.55) / totalMs;
+    const arrivalOffset = travelMs / totalMs;
+    const stretchLeft = direction > 0 ? from.left : target.left;
+    const stretchWidth = distance + Math.max(target.width, from.width);
+    const animation = slider.animate(
+      [
+        { left: `${from.left}px`, width: `${from.width}px`, transform: "scale(1, 1) skewX(0deg)", offset: 0, easing: "linear" },
+        { left: `${stretchLeft}px`, width: `${stretchWidth}px`, transform: `scale(1, 0.9) skewX(${-direction * 3}deg)`, offset: stretchOffset, easing: "linear" },
+        { left: `${target.left}px`, width: `${target.width}px`, transform: `scale(0.97, 1.1) skewX(${direction * 2}deg)`, offset: arrivalOffset, easing: "ease-out" },
+        { left: `${target.left - direction * 4}px`, width: `${target.width + 4}px`, transform: `scale(1.04, 0.95) skewX(${-direction * 1.5}deg)`, offset: arrivalOffset + (1 - arrivalOffset) * 0.4, easing: "ease-in-out" },
+        { left: `${target.left + direction * 2}px`, width: `${target.width - 2}px`, transform: `scale(0.99, 1.04) skewX(${direction * 0.7}deg)`, offset: arrivalOffset + (1 - arrivalOffset) * 0.7, easing: "ease-in-out" },
+        { left: `${target.left}px`, width: `${target.width}px`, transform: "scale(1, 1) skewX(0deg)", offset: 1, easing: "ease-out" },
+      ],
+      { duration: totalMs, fill: "forwards" },
+    );
+    navAnimationRef.current = animation;
+    slider.style.opacity = "1";
+    // Link text turns light only when the pill actually arrives under it.
+    if (navLitTimerRef.current) clearTimeout(navLitTimerRef.current);
+    navLitTimerRef.current = setTimeout(() => setLitNav(shownNav), travelMs);
     return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", measure);
+      if (navLitTimerRef.current) clearTimeout(navLitTimerRef.current);
     };
   }, [shownNav]);
+
+  // Resize/zoom: re-place instantly under the shown link, no jelly replay.
+  useEffect(() => {
+    const onResize = () => {
+      const slider = navSliderRef.current;
+      const link = navLinkRefs.current[shownNavRef.current];
+      if (!slider || !link || !navPlacedRef.current) return;
+      if (navAnimationRef.current) navAnimationRef.current.cancel();
+      navAnimationRef.current = null;
+      slider.style.left = `${link.offsetLeft}px`;
+      slider.style.width = `${link.offsetWidth}px`;
+      slider.style.transform = "scale(1, 1) skewX(0deg)";
+      setLitNav(shownNavRef.current);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return undefined;
@@ -260,22 +335,18 @@ export function LandingPage({ onGoToLogin }) {
             <span
               className="landing-nav-slider"
               aria-hidden="true"
-              style={{
-                width: `${navSlider.width}px`,
-                transform: `translateX(${navSlider.left}px)`,
-                opacity: navSlider.ready ? 1 : 0,
-              }}
+              ref={navSliderRef}
             />
             {NAV_LINKS.map(([href, label]) => (
               <a
                 key={href}
                 href={href}
                 ref={(el) => { navLinkRefs.current[href] = el; }}
-                className={shownNav === href ? "is-highlighted" : ""}
+                className={litNav === href ? "is-highlighted" : ""}
                 aria-current={activeNav === href ? "true" : undefined}
                 onMouseEnter={() => setHighlightedNav(href)}
                 onFocus={() => setHighlightedNav(href)}
-                onClick={() => setActiveNav(href)}
+                onClick={() => { setActiveNav(href); setHighlightedNav(href); }}
               >
                 {label}
               </a>
