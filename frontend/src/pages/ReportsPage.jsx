@@ -1,9 +1,9 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { api } from "../api.js";
 import { SectionCard } from "../components/SectionCard.jsx";
 import { BarChart, DonutChart } from "../components/Charts.jsx";
 import { exportToCSV } from "../utils/export.js";
-import { formatDatePK, formatReportDateTime } from "../utils/date.js";
+import { formatDatePK, formatReportDateTime, getTodayDateStringPK } from "../utils/date.js";
 import { summarizeInventory } from "../utils/inventorySummary.js";
 import {
   reportBalanceAmount,
@@ -94,7 +94,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
 
   // Salaries & Payroll Report States
   const [salaryReport, setSalaryReport] = useState([]);
-  const [salaryMonthFilter, setSalaryMonthFilter] = useState(new Date().toISOString().slice(0, 7));
+  const [salaryMonthFilter, setSalaryMonthFilter] = useState(getTodayDateStringPK().slice(0, 7));
   const [salaryTimeScope, setSalaryTimeScope] = useState("month"); // "month" | "all"
   const [salarySearch, setSalarySearch] = useState("");
   const [viewingSalaryVoucher, setViewingSalaryVoucher] = useState(null);
@@ -121,7 +121,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     if (activeTab === "pnl") return pnlData?.period?.label || (reportPeriod === "this_month" ? "This Month" : reportPeriod);
     if (activeTab === "dividends") return dividendData?.period?.label || "Current Period";
     if (activeTab === "salaries") return salaryTimeScope === "month" ? `Month: ${salaryMonthFilter}` : "All Historical Months";
-    if (activeTab === "expenses") return pnlData?.period?.label || (reportPeriod === "this_month" ? "This Month" : reportPeriod);
+    if (activeTab === "expenses") return resolveReportPeriodRange(reportPeriod, customStart, customEnd).label;
     if (activeTab === "sales") return resolveReportPeriodRange(reportPeriod, customStart, customEnd).label;
     return `As of ${formatDatePK(new Date())}`;
   }, [activeTab, pnlData, dividendData, salaryTimeScope, salaryMonthFilter, reportPeriod, customStart, customEnd]);
@@ -152,7 +152,9 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     loadActiveReport();
   }, [activeTab, reportBranchId, reportPeriod, salaryMonthFilter, salaryTimeScope]);
 
+  const loadSeqRef = useRef(0);
   async function loadActiveReport(rangeOverride = null) {
+    const loadSeq = ++loadSeqRef.current;
     setLoading(true);
     setError("");
     try {
@@ -168,25 +170,32 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
 
       if (activeTab === "pnl") {
         const data = await api.reportPnL(`?${q.toString()}`);
+        if (loadSeq !== loadSeqRef.current) return;
         setPnlData(data);
       } else if (activeTab === "dividends") {
         const data = await api.reportDividends(`?${q.toString()}`);
+        if (loadSeq !== loadSeqRef.current) return;
         setDividendData(data);
       } else if (activeTab === "expenses") {
         const expQuery = new URLSearchParams();
         if (reportBranchId && reportBranchId !== "all") expQuery.append("branchId", String(reportBranchId));
-        if (pnlData?.period?.startDate) expQuery.append("from", pnlData.period.startDate);
-        if (pnlData?.period?.endDate) expQuery.append("to", pnlData.period.endDate);
+        const range = resolveReportPeriodRange(resolvedPeriod, startDate, endDate);
+        expQuery.append("from", range.startDate);
+        expQuery.append("to", range.endDate);
         const data = await api.expenses(`?${expQuery.toString()}`);
+        if (loadSeq !== loadSeqRef.current) return;
         setExpenseList(Array.isArray(data) ? data : []);
       } else if (activeTab === "inventory") {
         const data = await api.reportInventory(reportBranchId);
+        if (loadSeq !== loadSeqRef.current) return;
         setInventoryReport(Array.isArray(data) ? data : (data.rows || []));
       } else if (activeTab === "receivables") {
         const data = await api.reportReceivables(reportBranchId);
+        if (loadSeq !== loadSeqRef.current) return;
         setReceivablesReport(Array.isArray(data) ? data : (data.rows || []));
       } else if (activeTab === "payables") {
         const data = await api.reportPayables(reportBranchId);
+        if (loadSeq !== loadSeqRef.current) return;
         setPayablesReport(Array.isArray(data) ? data : (data.rows || []));
       } else if (activeTab === "sales") {
         const data = await api.sales(
@@ -197,18 +206,20 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             customEnd: endDate
           })
         );
+        if (loadSeq !== loadSeqRef.current) return;
         setSalesReport(data.data || (Array.isArray(data) ? data : []));
       } else if (activeTab === "salaries") {
         const salParams = new URLSearchParams();
         if (reportBranchId && reportBranchId !== "all") salParams.append("branchId", String(reportBranchId));
         if (salaryTimeScope === "month" && salaryMonthFilter) salParams.append("month", salaryMonthFilter);
         const salData = await api.salaries(salParams.toString() ? `?${salParams.toString()}` : "");
+        if (loadSeq !== loadSeqRef.current) return;
         setSalaryReport(Array.isArray(salData) ? salData : []);
       }
     } catch (err) {
-      setError(err.message || "Failed to load report data.");
+      if (loadSeq === loadSeqRef.current) setError(err.message || "Failed to load report data.");
     } finally {
-      setLoading(false);
+      if (loadSeq === loadSeqRef.current) setLoading(false);
     }
   }
 

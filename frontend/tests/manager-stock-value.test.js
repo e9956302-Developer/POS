@@ -31,6 +31,6 @@ test("Manager portal hides the Stock Value card; other portals keep it", () => {
   assert.equal(occurrences.length, 1, "Dashboard must contain exactly one Stock Value card");
 
   // Neighbouring cards remain, so the grid closes the gap with no placeholder.
-  assert.match(source, /label="Inventory In Hand"/, "Inventory In Hand card must remain");
+  assert.match(source, /label="Handsets In Hand"/, "Handsets In Hand card must remain");
   assert.match(source, /label="Pending Receivables"/, "Pending Receivables card must remain");
 });

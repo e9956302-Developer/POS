@@ -204,8 +204,8 @@ export function DashboardPage({ context, onNavigate }) {
     ...(summary.profit
       ? [
           { label: "COGS", value: Number(summary.profit.totalCogs || 0) },
-          { label: "Gross Profit", value: Math.max(0, Number(summary.profit.grossProfit || 0)) },
-          { label: "Net Profit", value: Math.max(0, Number(summary.profit.netProfit || 0)) }
+          { label: "Gross Profit", value: Number(summary.profit.grossProfit || 0), tone: Number(summary.profit.grossProfit || 0) < 0 ? "danger" : "positive" },
+          { label: "Net Profit", value: Number(summary.profit.netProfit || 0), tone: Number(summary.profit.netProfit || 0) < 0 ? "danger" : "positive" }
         ]
       : []),
     { label: "Purchases", value: Number(summary.purchases?.totalPurchases || 0) },
@@ -213,7 +213,7 @@ export function DashboardPage({ context, onNavigate }) {
   ];
 
   const financialFlowDonut = [
-    { label: "Cash Collected", value: Number(summary.sales?.collected || 0), color: "var(--positive)" },
+    { label: "Collections received (all methods)", value: Number(summary.sales?.collected || 0), color: "var(--positive)" },
     { label: "Receivables Pending", value: Number(summary.receivables?.pendingReceivables || 0), color: "var(--info)" },
     { label: "Purchases Paid", value: Number(summary.purchases?.paidOut || 0), color: "var(--warning)" },
     { label: "Expenses", value: Number(summary.expenses?.totalExpenses || 0), color: "var(--danger)" }
@@ -317,7 +317,7 @@ export function DashboardPage({ context, onNavigate }) {
                   value={`PKR ${Number(summary.profit.netProfit).toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
                   tone={summary.profit.isProfitable ? "positive" : "danger"}
                   badge={summary.profit.isProfitable ? "PROFIT" : "LOSS"}
-                  subtitle={`Net Margin: ${summary.profit.netMarginPct}% • MTD: PKR ${Number(summary.profit.mtd?.netProfit || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
+                  subtitle={`Net Margin: ${summary.profit.netMarginPct}% • Month to ${summary.profit.mtd?.monthToDate || displayPeriodStr}: PKR ${Number(summary.profit.mtd?.netProfit || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
                 />
                 <StatCard
                   label="Gross Trading Profit"
@@ -329,23 +329,23 @@ export function DashboardPage({ context, onNavigate }) {
                   label="Cost of Goods Sold (COGS)"
                   value={`PKR ${Number(summary.profit.totalCogs).toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
                   tone="warning"
-                  subtitle="Cost of items sold today"
+                  subtitle={`Cost of items sold in selected period (${displayPeriodStr})`}
                 />
               </>
             )}
             <StatCard label="Total Sales" value={`PKR ${Number(summary.sales.totalSales).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} tone="positive" />
             <StatCard label="Total Purchases" value={`PKR ${Number(summary.purchases.totalPurchases).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} />
-            <StatCard label="Collections Received" value={`PKR ${Number(summary.sales.collected).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} tone="positive" />
+            <StatCard label="Collections Received" value={`PKR ${Number(summary.sales.collected).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} tone="positive" subtitle="All payment methods, selected period" />
             <StatCard label="Payments Made" value={`PKR ${Number(summary.purchases.paidOut).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} />
             <StatCard label="Total Expenses" value={`PKR ${Number(summary.expenses.totalExpenses).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} tone="warning" />
-            <StatCard label="Inventory In Hand" value={`${summary.stock.inHandCount} units`} />
+            <StatCard label="Handsets In Hand" value={`${summary.stock.inHandCount} units`} subtitle={`Accessories: ${Number(summary.stock.accessoryUnits || 0)} units • In transit: ${Number(summary.stock.inTransitUnits || 0)} units`} />
             {showStockValue && (
-              <StatCard label="Stock Value" value={`PKR ${Number(summary.stock.stockValue).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} />
+              <StatCard label="Stock Value" value={`PKR ${Number(summary.stock.stockValue).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} subtitle={`Handsets PKR ${Number(summary.stock.handsetStockValue || 0).toLocaleString()} • Accessories PKR ${Number(summary.stock.accessoryStockValue || 0).toLocaleString()} • In transit PKR ${Number(summary.stock.inTransitStockValue || 0).toLocaleString()}`} />
             )}
             <StatCard label="Pending Receivables" value={`PKR ${Number(summary.receivables.pendingReceivables).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} tone="positive" />
             <StatCard label="Pending Payables" value={`PKR ${Number(summary.payables.pendingPayables).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} tone="warning" />
-            <StatCard label="Due Today" value={`PKR ${Number(summary.receivables.dueToday).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} tone="warning" />
-            <StatCard label="Overdue" value={`PKR ${Number(summary.receivables.overdue).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} tone="danger" />
+            <StatCard label="Due In Selected Period" value={`PKR ${Number(summary.receivables.dueInSelectedPeriod ?? summary.receivables.dueToday).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} tone="warning" subtitle={displayPeriodStr} />
+            <StatCard label="Overdue Before Selected Period" value={`PKR ${Number(summary.receivables.overdueBeforeSelectedPeriod ?? summary.receivables.overdue).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} tone="danger" />
           </div>
         )}
       </SectionCard>

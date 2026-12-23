@@ -336,10 +336,14 @@ reportsRouter.get(
       dividends: {
         partnerDistributions,
         totalConfiguredShare: Number(totalConfiguredShare.toFixed(2)),
+        // F12: preview distributable is not payable until declared.
         totalDistributable: Math.round(totalDistributable),
-        totalDividendPayable: Math.round(totalDistributable),
-        totalDividendDisbursed: 0,
-        retainedEarnings: 0
+        totalDistributablePreview: Math.round(totalDistributable),
+        totalExistingDividendPayable: round2(partnerDistributions.reduce((s, r) => s + Number(r.existingDividendPayable || 0), 0)),
+        totalDividendPayable: round2(partnerDistributions.reduce((s, r) => s + Number(r.existingDividendPayable || 0), 0)),
+        totalDividendDisbursed: round2(equityList.reduce((s, r) => s + Number(r.totalDividendsPaid || 0), 0)),
+        retainedAfterFullDeclaration: round2(partnerDistributions.reduce((s, r) => s + Number(r.currentProfitAccountAfter || 0), 0) - totalDistributable),
+        retainedEarnings: round2(partnerDistributions.reduce((s, r) => s + Number(r.currentProfitAccountAfter || 0), 0) - totalDistributable)
       }
     });
   })
