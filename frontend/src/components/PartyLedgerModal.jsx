@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { api } from "../api.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import { PaymentDetailModal } from "./PaymentDetailModal.jsx";
+import { formatReportDateTime } from "../utils/date.js";
 import { BookOpen, ChevronDown, ChevronUp, Hourglass, Trash2, TriangleAlert, X } from "lucide-react";
 
 export function PartyLedgerModal({
@@ -358,7 +359,7 @@ export function PartyLedgerModal({
                           }}
                         >
                           {/* Date */}
-                          <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>{row.date}</td>
+                          <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>{formatReportDateTime(row.date)}</td>
 
                           {/* Reference */}
                           <td>
