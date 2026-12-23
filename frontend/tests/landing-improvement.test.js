@@ -53,3 +53,15 @@ test("hero copy is the approved broader-business text in two paragraphs", () => 
   assert.doesNotMatch(copy, /partner accounts for mobile shops, recorded at the counter in one system/);
   assert.match(css, /\.hero-copy \.hero-description-secondary\{[^}]*font-size:1rem/);
 });
+test("header menu is a slider: pill moves on hover, focus and active section", () => {
+  assert.match(landing, /landing-nav-slider-menu/);
+  assert.match(landing, /landing-nav-slider/);
+  assert.match(landing, /onMouseEnter=\{\(\) => setHighlightedNav\(href\)\}/);
+  assert.match(landing, /onFocus=\{\(\) => setHighlightedNav\(href\)\}/);
+  assert.match(landing, /aria-current=\{activeNav === href/);
+  assert.match(landing, /rootMargin: "-30% 0px -55% 0px"/);
+  assert.match(css, /\.landing-nav-slider\{[^}]*transition:transform \.32s/);
+  assert.match(css, /prefers-reduced-motion:reduce\)\{\.landing-compact \.landing-nav-slider\{transition:none!important\}\}/);
+  assert.match(css, /\.landing-mobile-dropdown a\.active\{/);
+  assert.match(css, /\.landing-nav-slider-menu a:focus-visible\{outline:2px solid/);
+});

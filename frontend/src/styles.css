@@ -13395,3 +13395,14 @@ table th {
 @media (max-width:56rem){.landing-compact .hero-split,.landing-compact .pos-simulator-container,.compact-video-layout,.compact-faq-layout{grid-template-columns:minmax(0,1fr)}.compact-contact{align-items:flex-start;flex-direction:column}}
 @media (max-width:36rem){.compact-module-groups{grid-template-columns:minmax(0,1fr)}.landing-compact .pos-catalog-grid{grid-template-columns:minmax(0,1fr)}.landing-compact .landing-btn-primary.desktop-only{display:none}.landing-compact .hero-cta-group>*{flex:1 1 100%;justify-content:center}}
 @media (prefers-reduced-motion:reduce){.landing-compact *{animation:none!important;transition:none!important;scroll-behavior:auto!important}.landing-compact .hero-scan-line{display:none}}
+
+/* Landing slider menu: one pill slides between header links (owner choice) */
+.landing-compact .landing-nav-slider-menu{position:relative;gap:.15rem;padding:.25rem;background:var(--landing-card);border:1px solid var(--border);border-radius:999px}
+.landing-compact .landing-nav-slider{position:absolute;top:.25rem;bottom:.25rem;left:0;border-radius:999px;background:var(--primary);transition:transform .32s cubic-bezier(.22,.9,.28,1),width .32s cubic-bezier(.22,.9,.28,1),opacity .2s ease;pointer-events:none}
+.landing-compact .landing-nav-slider-menu a{position:relative;z-index:1;padding:.42rem .72rem;border-radius:999px;transition:color .2s ease}
+.landing-compact .landing-nav-slider-menu a:hover{transform:none;color:var(--primary-strong)}
+.landing-compact .landing-nav-slider-menu a.is-highlighted{color:var(--primary-contrast)}
+.landing-compact .landing-nav-slider-menu a:focus-visible{outline:2px solid var(--primary-strong);outline-offset:2px}
+.landing-compact .landing-mobile-dropdown a{padding:.55rem .75rem;border-radius:.65rem;border-left:.25rem solid transparent}
+.landing-compact .landing-mobile-dropdown a.active{background:var(--landing-tint-strong);color:var(--dm-text-heading);border-left-color:var(--primary)}
+@media (prefers-reduced-motion:reduce){.landing-compact .landing-nav-slider{transition:none!important}}

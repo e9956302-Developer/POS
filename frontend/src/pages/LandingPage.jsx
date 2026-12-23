@@ -130,6 +130,48 @@ const FAQS = [
 
 export function LandingPage({ onGoToLogin }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeNav, setActiveNav] = useState(NAV_LINKS[0][0]);
+  const [highlightedNav, setHighlightedNav] = useState(null);
+  const [navSlider, setNavSlider] = useState({ left: 0, width: 0, ready: false });
+  const navRef = useRef(null);
+  const navLinkRefs = useRef({});
+  const shownNav = highlightedNav || activeNav;
+
+  // Slider menu: one pill slides between header links on hover, keyboard
+  // focus and active section. Position is measured from the real link, so
+  // it stays exact at any width/zoom; reduced motion makes it instant (CSS).
+  useEffect(() => {
+    const measure = () => {
+      const link = navLinkRefs.current[shownNav];
+      if (!link) return;
+      setNavSlider({ left: link.offsetLeft, width: link.offsetWidth, ready: true });
+    };
+    const frame = requestAnimationFrame(measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measure);
+    };
+  }, [shownNav]);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible) setActiveNav(`#${visible.target.id}`);
+      },
+      { rootMargin: "-30% 0px -55% 0px" },
+    );
+    NAV_LINKS.forEach(([href]) => {
+      const section = document.getElementById(href.slice(1));
+      if (section) observer.observe(section);
+    });
+    return () => observer.disconnect();
+  }, []);
+
   const [openFaq, setOpenFaq] = useState(0);
   const [cartItems, setCartItems] = useState([
     { ...SAMPLE_PRODUCTS[0], qty: 1 },
@@ -206,9 +248,37 @@ export function LandingPage({ onGoToLogin }) {
             </span>
           </a>
 
-          <nav className="landing-nav-links" aria-label="Landing">
+          <nav
+            className="landing-nav-links landing-nav-slider-menu"
+            aria-label="Landing"
+            ref={navRef}
+            onMouseLeave={() => setHighlightedNav(null)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setHighlightedNav(null);
+            }}
+          >
+            <span
+              className="landing-nav-slider"
+              aria-hidden="true"
+              style={{
+                width: `${navSlider.width}px`,
+                transform: `translateX(${navSlider.left}px)`,
+                opacity: navSlider.ready ? 1 : 0,
+              }}
+            />
             {NAV_LINKS.map(([href, label]) => (
-              <a key={href} href={href}>{label}</a>
+              <a
+                key={href}
+                href={href}
+                ref={(el) => { navLinkRefs.current[href] = el; }}
+                className={shownNav === href ? "is-highlighted" : ""}
+                aria-current={activeNav === href ? "true" : undefined}
+                onMouseEnter={() => setHighlightedNav(href)}
+                onFocus={() => setHighlightedNav(href)}
+                onClick={() => setActiveNav(href)}
+              >
+                {label}
+              </a>
             ))}
           </nav>
 
@@ -235,7 +305,13 @@ export function LandingPage({ onGoToLogin }) {
         {mobileMenuOpen && (
           <nav className="landing-mobile-dropdown" aria-label="Landing mobile">
             {NAV_LINKS.map(([href, label]) => (
-              <a key={href} href={href} onClick={() => setMobileMenuOpen(false)}>
+              <a
+                key={href}
+                href={href}
+                className={activeNav === href ? "active" : ""}
+                aria-current={activeNav === href ? "true" : undefined}
+                onClick={() => { setActiveNav(href); setMobileMenuOpen(false); }}
+              >
                 {label}
               </a>
             ))}

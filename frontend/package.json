@@ -4,8 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node scripts/decode-landing-video.mjs",
     "dev": "vite",
-    "build": "vite build",
+    "prebuild": "node scripts/decode-landing-video.mjs",
+    "build": "node scripts/decode-landing-video.mjs && vite build",
     "test": "node --test tests/*.test.js",
     "preview": "vite preview"
   },
