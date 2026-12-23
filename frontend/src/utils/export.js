@@ -1,3 +1,5 @@
+import { formatReportDateTime, isDateTimeString } from "./date.js";
+
 /**
  * Universal CSV Export Utility with UTF-8 BOM for full Excel compatibility.
  * Optionally includes Company Name, Branch Name, Software Name and Generation Date in metadata header.
@@ -23,7 +25,7 @@ export function exportToCSV(filename, rows, columns = [], meta = {}) {
     metaLines.push(`"Report:","${String(meta.reportTitle).replace(/"/g, '""')}"`);
   }
   if (metaLines.length > 0) {
-    metaLines.push(`"Exported Date:","${new Date().toLocaleString()}"`);
+    metaLines.push(`"Exported Date:","${formatReportDateTime(new Date())}"`);
     metaLines.push(""); // empty row before table headers
   }
 
@@ -39,6 +41,8 @@ export function exportToCSV(filename, rows, columns = [], meta = {}) {
       .map((col) => {
         let val = row[col.key];
         if (val === null || val === undefined) val = "";
+        // CSV date columns never carry seconds.
+        if (isDateTimeString(val)) val = formatReportDateTime(val);
         if (typeof val === "object") val = JSON.stringify(val);
         const str = String(val).replace(/"/g, '""');
         return `"${str}"`;

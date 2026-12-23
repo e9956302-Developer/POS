@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { SectionCard } from "../components/SectionCard.jsx";
 import { BarChart, DonutChart } from "../components/Charts.jsx";
 import { exportToCSV } from "../utils/export.js";
+import { formatDatePK, formatReportDateTime } from "../utils/date.js";
 import { summarizeInventory } from "../utils/inventorySummary.js";
 import {
   reportBalanceAmount,
@@ -122,7 +123,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
     if (activeTab === "salaries") return salaryTimeScope === "month" ? `Month: ${salaryMonthFilter}` : "All Historical Months";
     if (activeTab === "expenses") return pnlData?.period?.label || (reportPeriod === "this_month" ? "This Month" : reportPeriod);
     if (activeTab === "sales") return resolveReportPeriodRange(reportPeriod, customStart, customEnd).label;
-    return `As of ${new Date().toLocaleDateString(undefined, { year: "numeric", month: "short", day: "2-digit" })}`;
+    return `As of ${formatDatePK(new Date())}`;
   }, [activeTab, pnlData, dividendData, salaryTimeScope, salaryMonthFilter, reportPeriod, customStart, customEnd]);
 
   const exportMeta = {
@@ -899,7 +900,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     filteredExpenses.map((exp, idx) => (
                       <tr key={idx}>
                         <td style={{ fontFamily: "var(--font-mono, monospace)", fontSize: "0.85rem" }}>
-                          {exp.expense_date ? new Date(exp.expense_date).toLocaleDateString() : "—"}
+                          {exp.expense_date ? formatReportDateTime(exp.expense_date) : "—"}
                         </td>
                         <td>
                           <span
@@ -1206,7 +1207,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                             <td className="num-cell negative-amount" style={{ fontWeight: 600 }}>
                               Rs. {bal.toLocaleString()}
                             </td>
-                            <td>{row.due_date || "—"}</td>
+                            <td>{row.due_date ? formatDatePK(row.due_date) : "—"}</td>
                             <td>
                               {isOverdue ? (
                                 <span className="status-pill status-danger"><TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Overdue</span>
@@ -1359,7 +1360,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                           <td className="num-cell negative-amount" style={{ fontWeight: 600 }}>
                             Rs. {reportBalanceAmount(row).toLocaleString()}
                           </td>
-                          <td>{row.due_date || "—"}</td>
+                          <td>{row.due_date ? formatDatePK(row.due_date) : "—"}</td>
                         </tr>
                       ))
                   )}
@@ -1506,7 +1507,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                         const amount = Number(sale.final_total || sale.total_amount || 0);
                         return (
                           <tr key={sale.id || idx}>
-                            <td>{sale.sale_date ? new Date(sale.sale_date).toLocaleString() : "—"}</td>
+                            <td>{sale.sale_date ? formatReportDateTime(sale.sale_date) : "—"}</td>
                             <td style={{ fontFamily: "var(--font-mono, monospace)", fontWeight: 600 }}>{sale.invoice_number || `#${sale.id}`}</td>
                             <td>
                               <strong>{sale.customer_name || "Walk-in Customer"}</strong>
@@ -1694,7 +1695,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                         <td style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.82rem" }}>
                           {idx + 1}
                         </td>
-                        <td>{s.payment_date}</td>
+                        <td>{formatReportDateTime(s.payment_date)}</td>
                         <td style={{ fontWeight: 600 }}>{s.salary_month}</td>
                         <td>
                           <div style={{ fontWeight: 600 }}>{s.employee_name}</div>

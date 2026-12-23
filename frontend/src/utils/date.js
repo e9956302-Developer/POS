@@ -78,6 +78,9 @@ export function formatDatePK(input, options = {}) {
 export function formatDateTimePK(input, options = {}) {
   const d = parseDateInput(input);
   if (!d) return "—";
+  // Report times never show seconds (owner directive, 23 Dec 2026).
+  const { second, ...safeOptions } = options;
+  options = safeOptions;
 
   const defaultOptions = {
     timeZone: PK_TIMEZONE,
@@ -93,8 +96,30 @@ export function formatDateTimePK(input, options = {}) {
   try {
     return new Intl.DateTimeFormat("en-PK", defaultOptions).format(d);
   } catch {
-    return d.toLocaleString();
+    return new Intl.DateTimeFormat("en-PK", {
+      timeZone: PK_TIMEZONE, year: "numeric", month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit", hour12: true
+    }).format(d);
   }
+}
+
+/**
+ * Shared report Transaction Date formatter: date + hours:minutes only,
+ * never seconds (e.g. "23 Dec 2026, 12:55 AM"). Date-only values stay
+ * date-only. Sorting and stored timestamps are unchanged.
+ */
+export function formatReportDateTime(input) {
+  if (!input) return "—";
+  if (typeof input === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.trim())) {
+    return formatDatePK(input);
+  }
+  return formatDateTimePK(input);
+}
+
+/** True for ISO/MySQL datetime strings carrying a time (with or without seconds). */
+export function isDateTimeString(value) {
+  return typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/.test(value.trim());
 }
 
 /**

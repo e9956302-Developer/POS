@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { api } from "../api.js";
 import { Banknote, Hourglass, Receipt, X } from "lucide-react";
+import { formatReportDateTime } from "../utils/date.js";
 
 export function PaymentDetailModal({
   isOpen,
@@ -159,7 +160,7 @@ export function PaymentDetailModal({
                 </div>
                 <div>
                   <span className="muted small" style={{ display: "block" }}>Recorded At</span>
-                  <strong>{payment.createdAt ? new Date(payment.createdAt).toLocaleString() : "—"}</strong>
+                  <strong>{payment.createdAt ? formatReportDateTime(payment.createdAt) : "—"}</strong>
                 </div>
                 {payment.notes && (
                   <div style={{ gridColumn: "1 / -1" }}>
