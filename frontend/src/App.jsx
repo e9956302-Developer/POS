@@ -2012,7 +2012,7 @@ function AppContent() {
                     type="button"
                     className="primary-btn btn-sm"
                     onClick={handleSessionExpiredOk}
-                    style={{ padding: "0.25rem 0.75rem", fontSize: "0.85rem", background: "#ef4444", borderColor: "#dc2626" }}
+                    style={{ padding: "0.25rem 0.75rem", fontSize: "0.85rem", background: "var(--danger)", borderColor: "var(--danger)", color: "var(--primary-contrast)" }}
                   >
                     OK
                   </button>

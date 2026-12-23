@@ -837,7 +837,7 @@ export function ReceiptModal({
               <button
                 type="button"
                 className="ghost-btn btn-sm"
-                style={{ color: "#10b981", borderColor: "#10b981" }}
+                style={{ color: "var(--positive-fg)", borderColor: "var(--positive-border)", background: "var(--positive-bg)" }}
                 onClick={() =>
                   openWhatsAppReminder({
                     phone: partyPhone,
@@ -859,7 +859,7 @@ export function ReceiptModal({
               <button
                 type="button"
                 className="primary-btn btn-sm"
-                style={{ background: "#2563eb", borderColor: "#1d4ed8" }}
+                
                 onClick={() => onRecordPayment(data)}
                 title="Record payment against this transaction"
               >
@@ -873,7 +873,7 @@ export function ReceiptModal({
               type="button"
               className="primary-btn"
               onClick={handlePrint}
-              style={{ background: "#059669", borderColor: "#047857" }}
+              
             >
               Print {receiptMode === "thermal" ? "80mm Thermal Receipt" : "A4 Document"}
             </button>
