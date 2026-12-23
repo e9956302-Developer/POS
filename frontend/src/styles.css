@@ -13436,3 +13436,10 @@ table th {
 @media print{
   .landing-compact .landing-hero::before,.landing-compact .landing-hero::after,.login-shell::before,.top-navbar::after{display:none!important}
 }
+
+/* Jelly menu containment + whole-menu hover + scroll-spy active state */
+.landing-compact .landing-nav-slider-menu{overflow:hidden;gap:0}
+.landing-compact .landing-nav-slider{max-width:calc(100% - .5rem)}
+.landing-compact .landing-nav-slider-menu a{flex:1 1 auto;text-align:center}
+.landing-compact .landing-nav-slider-menu a.is-active{color:var(--primary-strong);font-weight:600}
+.landing-compact .landing-nav-slider-menu a.is-highlighted{color:var(--primary-contrast)}

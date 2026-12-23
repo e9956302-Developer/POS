@@ -139,21 +139,31 @@ export function LandingPage({ onGoToLogin }) {
   const navAnimationRef = useRef(null);
   const navLitTimerRef = useRef(null);
   const navPlacedRef = useRef(false);
+  const navClickLockRef = useRef(0);
   const shownNav = highlightedNav || activeNav;
   const shownNavRef = useRef(shownNav);
   shownNavRef.current = shownNav;
 
-  // Jelly pill menu (owner final choice): one teal pill travels slower
-  // than the mouse at constant speed either direction, stretching with the
-  // leading edge first and the trailing edge catching up later, then
-  // squashes and wobbles like jelly on arrival. Rapid hover cancels and
-  // retargets from the pill's current computed position. Reduced motion
-  // (or no WAAPI) places it instantly.
+  // Jelly pill menu, contained: one teal pill travels slower than the
+  // mouse at constant speed either direction with a small stretch and a
+  // small jelly wobble on arrival. Every frame is clamped inside the menu
+  // bounds, so the pill never moves beyond the menu area or materially
+  // beyond the target item. Rapid hover cancels and retargets from the
+  // pill's current computed position. Reduced motion places it instantly.
   useEffect(() => {
     const slider = navSliderRef.current;
+    const menu = navRef.current;
     const link = navLinkRefs.current[shownNav];
-    if (!slider || !link) return undefined;
-    const target = { left: link.offsetLeft, width: link.offsetWidth };
+    if (!slider || !menu || !link) return undefined;
+    // Menu bounds: pill stays within the menu padding box at all times.
+    const inset = 4;
+    const menuWidth = menu.clientWidth;
+    const clampFrame = (left, width) => {
+      const clampedWidth = Math.max(0, Math.min(width, menuWidth - inset * 2));
+      const clampedLeft = Math.max(inset, Math.min(left, menuWidth - inset - clampedWidth));
+      return { left: clampedLeft, width: clampedWidth };
+    };
+    const target = clampFrame(link.offsetLeft, link.offsetWidth);
     const placeInstantly = () => {
       if (navAnimationRef.current) navAnimationRef.current.cancel();
       navAnimationRef.current = null;
@@ -171,12 +181,12 @@ export function LandingPage({ onGoToLogin }) {
       placeInstantly();
       return undefined;
     }
-    // Retarget from where the pill actually is now, not where it was headed.
+    // Retarget from where the pill actually is now, clamped to the menu.
     const computed = window.getComputedStyle(slider);
-    const from = {
-      left: parseFloat(computed.left) || target.left,
-      width: parseFloat(computed.width) || target.width,
-    };
+    const from = clampFrame(
+      parseFloat(computed.left) || target.left,
+      parseFloat(computed.width) || target.width,
+    );
     if (navAnimationRef.current) navAnimationRef.current.cancel();
     if (Math.abs(from.left - target.left) < 1 && Math.abs(from.width - target.width) < 1) {
       placeInstantly();
@@ -189,16 +199,27 @@ export function LandingPage({ onGoToLogin }) {
     const totalMs = travelMs + 700;
     const stretchOffset = (travelMs * 0.55) / totalMs;
     const arrivalOffset = travelMs / totalMs;
-    const stretchLeft = direction > 0 ? from.left : target.left;
-    const stretchWidth = distance + Math.max(target.width, from.width);
+    // Small stretch only: at most 18px wider, centred on the travel path,
+    // never spanning origin-to-target and never outside the menu.
+    const stretchExtra = Math.min(18, distance * 0.18);
+    const midLeft = from.left + (target.left - from.left) * 0.55;
+    const stretch = clampFrame(
+      midLeft - stretchExtra / 2,
+      (from.width + target.width) / 2 + stretchExtra,
+    );
+    const wobbleA = clampFrame(target.left - direction * 1.5, target.width + 1.5);
+    const wobbleB = clampFrame(target.left + direction * 1, target.width - 1);
+    const frame = (pos, transform, offset, easing) => ({
+      left: `${pos.left}px`, width: `${pos.width}px`, transform, offset, easing,
+    });
     const animation = slider.animate(
       [
-        { left: `${from.left}px`, width: `${from.width}px`, transform: "scale(1, 1) skewX(0deg)", offset: 0, easing: "linear" },
-        { left: `${stretchLeft}px`, width: `${stretchWidth}px`, transform: `scale(1, 0.9) skewX(${-direction * 3}deg)`, offset: stretchOffset, easing: "linear" },
-        { left: `${target.left}px`, width: `${target.width}px`, transform: `scale(0.97, 1.1) skewX(${direction * 2}deg)`, offset: arrivalOffset, easing: "ease-out" },
-        { left: `${target.left - direction * 4}px`, width: `${target.width + 4}px`, transform: `scale(1.04, 0.95) skewX(${-direction * 1.5}deg)`, offset: arrivalOffset + (1 - arrivalOffset) * 0.4, easing: "ease-in-out" },
-        { left: `${target.left + direction * 2}px`, width: `${target.width - 2}px`, transform: `scale(0.99, 1.04) skewX(${direction * 0.7}deg)`, offset: arrivalOffset + (1 - arrivalOffset) * 0.7, easing: "ease-in-out" },
-        { left: `${target.left}px`, width: `${target.width}px`, transform: "scale(1, 1) skewX(0deg)", offset: 1, easing: "ease-out" },
+        frame(from, "scale(1, 1) skewX(0deg)", 0, "linear"),
+        frame(stretch, `scale(1, 0.96) skewX(${-direction * 1}deg)`, stretchOffset, "linear"),
+        frame(target, `scale(0.99, 1.03) skewX(${direction * 0.7}deg)`, arrivalOffset, "ease-out"),
+        frame(wobbleA, "scale(1.01, 0.98) skewX(0deg)", arrivalOffset + (1 - arrivalOffset) * 0.4, "ease-in-out"),
+        frame(wobbleB, "scale(0.995, 1.015) skewX(0deg)", arrivalOffset + (1 - arrivalOffset) * 0.7, "ease-in-out"),
+        frame(target, "scale(1, 1) skewX(0deg)", 1, "ease-out"),
       ],
       { duration: totalMs, fill: "forwards" },
     );
@@ -229,22 +250,38 @@ export function LandingPage({ onGoToLogin }) {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // Scroll-spy: scrolling to a section highlights its menu item. The
+  // active item is the last section whose top has passed under the
+  // header; at page bottom the last item wins. A click locks the spy
+  // briefly so intermediate sections do not steal the highlight while
+  // the page scrolls to the clicked section.
   useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return undefined;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible) setActiveNav(`#${visible.target.id}`);
-      },
-      { rootMargin: "-30% 0px -55% 0px" },
-    );
-    NAV_LINKS.forEach(([href]) => {
-      const section = document.getElementById(href.slice(1));
-      if (section) observer.observe(section);
-    });
-    return () => observer.disconnect();
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      if (Date.now() < navClickLockRef.current) return;
+      const marker = window.scrollY + 120;
+      let current = NAV_LINKS[0][0];
+      for (const [href] of NAV_LINKS) {
+        const section = document.getElementById(href.slice(1));
+        if (section && section.offsetTop <= marker) current = href;
+      }
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
+        current = NAV_LINKS[NAV_LINKS.length - 1][0];
+      }
+      setActiveNav((prev) => (prev === current ? prev : current));
+    };
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
   }, []);
 
   const [openFaq, setOpenFaq] = useState(0);
@@ -327,6 +364,21 @@ export function LandingPage({ onGoToLogin }) {
             className="landing-nav-links landing-nav-slider-menu"
             aria-label="Landing"
             ref={navRef}
+            onMouseMove={(event) => {
+              const menu = navRef.current;
+              if (!menu) return;
+              const x = event.clientX - menu.getBoundingClientRect().left;
+              let nearest = null;
+              let nearestDistance = Infinity;
+              for (const [href] of NAV_LINKS) {
+                const el = navLinkRefs.current[href];
+                if (!el) continue;
+                const centre = el.offsetLeft + el.offsetWidth / 2;
+                const dist = Math.abs(centre - x);
+                if (dist < nearestDistance) { nearestDistance = dist; nearest = href; }
+              }
+              if (nearest) setHighlightedNav(nearest);
+            }}
             onMouseLeave={() => setHighlightedNav(null)}
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget)) setHighlightedNav(null);
@@ -342,11 +394,11 @@ export function LandingPage({ onGoToLogin }) {
                 key={href}
                 href={href}
                 ref={(el) => { navLinkRefs.current[href] = el; }}
-                className={litNav === href ? "is-highlighted" : ""}
+                className={[litNav === href ? "is-highlighted" : "", activeNav === href ? "is-active" : ""].filter(Boolean).join(" ")}
                 aria-current={activeNav === href ? "true" : undefined}
                 onMouseEnter={() => setHighlightedNav(href)}
                 onFocus={() => setHighlightedNav(href)}
-                onClick={() => { setActiveNav(href); setHighlightedNav(href); }}
+                onClick={() => { navClickLockRef.current = Date.now() + 1200; setActiveNav(href); setHighlightedNav(href); }}
               >
                 {label}
               </a>
@@ -381,7 +433,7 @@ export function LandingPage({ onGoToLogin }) {
                 href={href}
                 className={activeNav === href ? "active" : ""}
                 aria-current={activeNav === href ? "true" : undefined}
-                onClick={() => { setActiveNav(href); setMobileMenuOpen(false); }}
+                onClick={() => { navClickLockRef.current = Date.now() + 1200; setActiveNav(href); setMobileMenuOpen(false); }}
               >
                 {label}
               </a>
