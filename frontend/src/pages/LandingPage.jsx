@@ -49,13 +49,12 @@ const MODULE_GROUPS = [
     name: "Counter",
     image: "/module-counter.webp",
     label: "Counter (5)",
-    line: "Sale, return, repair, quote and label work at the counter.",
     modules: [
-      { category: "counter", Icon: ShoppingCart, title: "Sales counter", desc: "Barcode, SKU and IMEI scanning, part payments and split payment modes.", features: ["Barcode, SKU and IMEI scanning", "Part payments and split payment modes", "Customer ledger updated with every bill", "Receipt and A4 invoice printing"] },
-      { category: "counter", Icon: RotateCcw, title: "Sale returns and refunds", desc: "Returns restore stock and adjust the customer ledger or refund.", features: ["Stock restored on return", "Customer ledger adjusted or refund paid", "Return linked to the original bill", "Reason recorded for every return"] },
-      { category: "counter", Icon: Wrench, title: "Repair workshop", desc: "Intake tickets, technician, spare parts, labour and claim slips.", features: ["Intake ticket with customer and device", "Technician assignment and status", "Spare parts and labour charges", "Claim slip and delivery record"] },
-      { category: "counter", Icon: FileText, title: "Quotations", desc: "Estimates that convert into a counter sale when accepted.", features: ["Estimates for items and repairs", "Convert quote into a counter sale", "Customer details carried forward", "No stock deducted until sale"] },
-      { category: "counter", Icon: Printer, title: "Barcode and QR labels", desc: "Product and IMEI labels on thermal label printers.", features: ["Product labels by barcode or SKU", "IMEI labels for handsets", "Thermal label printer support", "Reprint labels any time"] },
+      { category: "counter", Icon: ShoppingCart, title: "Sales counter", features: ["Barcode, SKU & IMEI scan", "Part & split payments"] },
+      { category: "counter", Icon: RotateCcw, title: "Returns & refunds", features: ["Stock restored on return", "Ledger adjusted or refund"] },
+      { category: "counter", Icon: Wrench, title: "Repair workshop", features: ["Ticket, technician & status", "Parts, labour & claim slip"] },
+      { category: "counter", Icon: FileText, title: "Quotations", features: ["Estimate items & repairs", "Convert quote into sale"] },
+      { category: "counter", Icon: Printer, title: "Barcode & QR labels", features: ["Product & IMEI labels", "Thermal printer, reprint"] },
     ],
   },
   {
@@ -63,12 +62,11 @@ const MODULE_GROUPS = [
     name: "Stock",
     image: "/module-stock.webp",
     label: "Stock (4)",
-    line: "Items by barcode or SKU, handsets by IMEI, purchases and transfers.",
     modules: [
-      { category: "stock", Icon: ScanBarcode, title: "Item and handset stock", desc: "Quantity stock by SKU, handsets one by one by 15-digit IMEI.", features: ["Quantity stock by SKU", "Handsets tracked one by one by IMEI", "Branch-wise stock position", "Stock value at average cost"] },
-      { category: "stock", Icon: Package, title: "Accessories and general stock", desc: "Minimum levels, barcode generation and opening stock value.", features: ["Minimum stock levels", "Barcode generation for new items", "Opening stock with value", "Low-stock visibility"] },
-      { category: "stock", Icon: Truck, title: "Purchases and goods intake", desc: "Vendor deliveries, bulk intake and supplier balances updated.", features: ["Vendor deliveries recorded", "Bulk intake for many items", "Supplier balance updated", "Purchase cost feeds average cost"] },
-      { category: "stock", Icon: ArrowLeftRight, title: "Inter-branch transfers", desc: "Dispatch, in-transit and receiving records between branches.", features: ["Dispatch record from sending branch", "In-transit stock visible", "Receiving confirms arrival", "Branch stock stays accurate"] },
+      { category: "stock", Icon: ScanBarcode, title: "Item & handset stock", features: ["SKU quantity, IMEI units", "Branch stock & value"] },
+      { category: "stock", Icon: Package, title: "Accessories stock", features: ["Minimum & low-stock levels", "Opening stock with value"] },
+      { category: "stock", Icon: Truck, title: "Purchases", features: ["Vendor & bulk intake", "Supplier balance updated"] },
+      { category: "stock", Icon: ArrowLeftRight, title: "Branch transfers", features: ["Dispatch & in-transit stock", "Receiving confirms arrival"] },
     ],
   },
   {
@@ -76,12 +74,11 @@ const MODULE_GROUPS = [
     name: "Money",
     image: "/module-money.webp",
     label: "Money (4)",
-    line: "Ledgers, cash register, expenses and partner accounts in rupees.",
     modules: [
-      { category: "money", Icon: BookOpen, title: "Customer and supplier ledgers", desc: "Khata with credit limits, ageing balances and payment history.", features: ["Khata for every party", "Credit limits and ageing balances", "Payment history per party", "Advance payments tracked"] },
-      { category: "money", Icon: Wallet, title: "Cash register and shift closing", desc: "Opening cash, cash in and out, denomination closing count.", features: ["Opening cash per shift", "Cash in and cash out entries", "Denomination closing count", "Difference shown at closing"] },
-      { category: "money", Icon: Receipt, title: "Expenses and petty cash", desc: "Daily expenses by category, counted in profit reports.", features: ["Daily expenses by category", "Paid-from account recorded", "Counted in profit reports", "Branch-wise expense view"] },
-      { category: "money", Icon: PieChart, title: "Partners and dividends", desc: "Capital, drawings and profit sharing from recorded shares.", features: ["Partner capital recorded", "Drawings tracked per partner", "Profit sharing by recorded shares", "Dividend payable balances saved"] },
+      { category: "money", Icon: BookOpen, title: "Ledgers (khata)", features: ["Customer & supplier khata", "Credit, ageing & advances"] },
+      { category: "money", Icon: Wallet, title: "Cash register", features: ["Shift opening & cash in/out", "Denomination closing count"] },
+      { category: "money", Icon: Receipt, title: "Expenses", features: ["Daily expenses by category", "Counted in profit reports"] },
+      { category: "money", Icon: PieChart, title: "Partners & dividends", features: ["Capital & drawings tracked", "Profit share & payable saved"] },
     ],
   },
   {
@@ -89,13 +86,12 @@ const MODULE_GROUPS = [
     name: "Owner Control",
     image: "/module-owner.webp",
     label: "Owner control (5)",
-    line: "Reports, branches, staff, permissions and customer messages.",
     modules: [
-      { category: "owner", Icon: BarChart3, title: "Profit reports and audit trail", desc: "Sales, margin, expenses, slow stock and a change audit log.", features: ["Sales, margin and expense reports", "Slow-moving stock visibility", "Change audit log", "Branch and period filters"] },
-      { category: "owner", Icon: Store, title: "Branches", desc: "Each branch keeps its own stock and counter, owner sees all.", features: ["Each branch its own stock and counter", "Owner sees all branches together", "Branch-wise reports", "Stock transfers between branches"] },
-      { category: "owner", Icon: Users, title: "Salaries, attendance and advances", desc: "Attendance, advances and salary payments per employee.", features: ["Attendance per employee", "Salary advances recorded", "Monthly salary payments", "Employee-wise history"] },
-      { category: "owner", Icon: ShieldCheck, title: "Roles and permissions", desc: "Staff see only the modules and figures their role allows.", features: ["Staff see only allowed modules", "Figures hidden by role", "Manager and cashier access levels", "Owner control stays separate"] },
-      { category: "owner", Icon: MessageSquare, title: "WhatsApp and SMS messages", desc: "Receipts, repair updates and payment reminders to customers.", features: ["Receipts sent to customers", "Repair status updates", "Payment reminders", "Customer contact from ledger"] },
+      { category: "owner", Icon: BarChart3, title: "Reports & audit", features: ["Sales, margin & expenses", "Slow stock & audit log"] },
+      { category: "owner", Icon: Store, title: "Branches", features: ["Own stock & counter each", "Owner sees all together"] },
+      { category: "owner", Icon: Users, title: "Salaries & attendance", features: ["Attendance & advances", "Monthly salary payments"] },
+      { category: "owner", Icon: ShieldCheck, title: "Roles & permissions", features: ["Only allowed modules shown", "Manager & cashier levels"] },
+      { category: "owner", Icon: MessageSquare, title: "WhatsApp & SMS", features: ["Receipts & repair updates", "Payment reminders"] },
     ],
   },
 ];
@@ -849,7 +845,6 @@ export function LandingPage({ onGoToLogin }) {
                       aria-hidden={!isOpen}
                     >
                       <div className="module-subs-inner">
-                        <p className="module-box-line">{group.line}</p>
                         <ul>
                           {group.modules.map((mod, index) => {
                             const Icon = mod.Icon;
@@ -861,7 +856,6 @@ export function LandingPage({ onGoToLogin }) {
                                 style={{ "--sub-index": index }}
                               >
                                 <strong><span className="module-icon"><Icon size={16} /></span>{mod.title}</strong>
-                                <p>{mod.desc}</p>
                                 <ul className="module-sub-features">
                                   {mod.features.map((feature) => (
                                     <li key={feature}><Check size={13} /> {feature}</li>
@@ -927,9 +921,6 @@ export function LandingPage({ onGoToLogin }) {
               })}
               </ol>
             </div>
-            <p className="data-safety-line">
-              Each company stays separate from other companies. Staff see only what their role allows, and changes are recorded in the audit log.
-            </p>
           </div>
         </section>
 

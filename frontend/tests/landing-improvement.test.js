@@ -158,7 +158,7 @@ test("modules: shrink-title boxes with bg images, sub-modules inside, one open",
   // One open at a time: single openModuleGroup state.
   assert.match(landing, /const \[openModuleGroup, setOpenModuleGroup\] = useState\(null\)/);
   assert.match(landing, /const isOpen = openModuleGroup === group\.key/);
-  // Sub-module detail boxes inside: title, description, full features, staggered.
+  // Sub-modules inside: short point-wise bullets only, no descriptions, staggered.
   assert.match(landing, /className="module-subs"/);
   assert.match(landing, /className="module-sub"/);
   assert.match(landing, /"--sub-index": index/);
@@ -184,16 +184,16 @@ test("modules: shrink-title boxes with bg images, sub-modules inside, one open",
 
 test("module boxes keep same size on hover, menu sticky and hoverable while scrolling", () => {
   // Fixed box height open or closed: no grid expansion, no layout shift.
-  assert.match(css, /\.module-box\{[^}]*height:clamp\(27rem,70vh,32rem\)/);
+  assert.match(css, /\.module-box\{[^}]*height:clamp\(21rem,60vh,22rem\)/);
   assert.doesNotMatch(css, /\.module-box\{[^}]*min-height:16rem/);
   assert.match(css, /\.module-boxes\{[^}]*align-items:stretch\}/);
   const moduleCss = css.slice(css.indexOf("Landing modules shrink-title"), css.indexOf("Landing lightening: lazy portal"));
   assert.doesNotMatch(moduleCss, /grid-template-rows/);
   // Sub-modules fit inside the fixed box, compact internal scroll only.
-  assert.match(css, /\.module-subs\{position:absolute;[^}]*top:3\.4rem;left:\.75rem;right:\.75rem;bottom:\.75rem/);
+  assert.match(css, /\.module-subs\{position:absolute;[^}]*top:2\.9rem;left:\.65rem;right:\.65rem;bottom:\.6rem/);
   assert.match(css, /\.module-subs-inner\{height:100%;overflow-y:auto/);
-  assert.match(css, /\.module-subs-inner>ul\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
-  assert.match(css, /@media \(max-width:56rem\)\{[\s\S]*?\.landing-compact \.module-box\{height:clamp\(25rem,75vh,30rem\)\}/);
+  assert.match(css, /\.module-subs-inner>ul\{[^}]*grid-template-columns:minmax\(0,1fr\);grid-auto-rows:1fr/);
+  assert.match(css, /@media \(max-width:56rem\)\{[\s\S]*?\.landing-compact \.module-box\{height:clamp\(24rem,78vh,26rem\)\}/);
   // Menu stays visible and hoverable while scrolling: sticky header above
   // content, and no overflow-x:hidden scroll container breaking sticky.
   assert.match(css, /\.landing-compact \.landing-nav\{position:sticky;top:0;z-index:1000/);
@@ -234,4 +234,32 @@ test("starting steps highlight sequentially, auto-loop, pause and reduced motion
   assert.match(css, /\.onboarding-fill\{width:100%;height:var\(--start-progress,0%\)/);
   const startCss = css.slice(css.indexOf("Starting a business step highlight"));
   assert.doesNotMatch(startCss, /gradient|blur\(/);
+});
+
+test("removed data-safety sentence leaves no replacement or dead spacing", () => {
+  assert.doesNotMatch(landing, /Each company stays separate from other companies\. Staff see only what their role allows/);
+  assert.doesNotMatch(landing, /data-safety-line/);
+  assert.doesNotMatch(css, /data-safety-line/);
+});
+
+test("module boxes smaller, all equal, point-wise text only", () => {
+  // Smaller than the previous 27-32rem boxes, one fixed height for all four.
+  assert.match(css, /\.module-box\{[^}]*height:clamp\(21rem,60vh,22rem\)/);
+  assert.doesNotMatch(css, /\.module-box\{[^}]*height:clamp\(27rem/);
+  // No long descriptions: no desc fields, no group line, no desc paragraph.
+  assert.doesNotMatch(landing, /desc: "/);
+  assert.doesNotMatch(landing, /module-box-line|group\.line|mod\.desc/);
+  assert.doesNotMatch(css, /module-box-line|module-sub>p/);
+  // All 18 sub-modules, exactly two short points each.
+  const featureLists = [...landing.matchAll(/features: \[([^\]]*)\]/g)];
+  assert.equal(featureLists.length, 18);
+  for (const [, list] of featureLists) {
+    const points = [...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(points.length, 2, list);
+    for (const point of points) assert.ok(point.length <= 34, point);
+  }
+  // Point-wise rows: title left, points right, rows share the box equally.
+  assert.match(css, /\.module-sub\{display:flex;align-items:center/);
+  assert.match(css, /\.module-sub>strong\{flex:0 0 38%/);
+  assert.match(css, /grid-auto-rows:1fr/);
 });
