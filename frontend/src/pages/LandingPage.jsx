@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
+import { api } from "../api.js";
 import { DayNightSwitch, useDayNightTheme } from "../components/DayNightSwitch.jsx";
 import {
   ShoppingCart,
@@ -33,6 +34,7 @@ const NAV_LINKS = [
   ["#start", "Starting"],
   ["#features", "Comparison"],
   ["#pricing", "Pricing"],
+  ["#contact", "Contact"],
   ["#faq", "Questions"],
 ];
 
@@ -184,6 +186,16 @@ const PRICING_PLANS = [
       "All reports",
     ],
   },
+];
+
+// Contact form (owner-approved 24 Dec 2026): demo / information /
+// complaint etc., saved for Top Admin only. No email is sent.
+const CONTACT_TYPES = [
+  ["demo", "Book a demo"],
+  ["information", "Information"],
+  ["complaint", "Complaint"],
+  ["pricing", "Pricing / multi-branch"],
+  ["other", "Other"],
 ];
 
 const START_STEPS = [
@@ -351,6 +363,57 @@ export function LandingPage({ onGoToLogin }) {
 
   const [openFaq, setOpenFaq] = useState(0);
   const [pricingPeriod, setPricingPeriod] = useState("monthly");
+  const [contactForm, setContactForm] = useState({
+    name: "",
+    mobile: "",
+    businessName: "",
+    city: "",
+    type: "demo",
+    message: "",
+    website: "",
+  });
+  const [contactState, setContactState] = useState({ status: "idle", text: "" });
+
+  const submitContactForm = async (event) => {
+    event.preventDefault();
+    const name = contactForm.name.trim();
+    const mobileDigits = contactForm.mobile.replace(/[^\d+]/g, "");
+    const message = contactForm.message.trim();
+    if (name.length < 2) {
+      setContactState({ status: "error", text: "Please enter your name." });
+      return;
+    }
+    if (!/^(03\d{9}|\+923\d{9}|923\d{9})$/.test(mobileDigits)) {
+      setContactState({ status: "error", text: "Please enter a valid mobile / WhatsApp number (03XX-XXXXXXX)." });
+      return;
+    }
+    if (message.length < 5) {
+      setContactState({ status: "error", text: "Please write your message." });
+      return;
+    }
+    setContactState({ status: "sending", text: "" });
+    try {
+      const result = await api.submitContactMessage({
+        name,
+        mobile: contactForm.mobile.trim(),
+        businessName: contactForm.businessName.trim(),
+        city: contactForm.city.trim(),
+        type: contactForm.type,
+        message,
+        website: contactForm.website,
+      });
+      setContactForm({ name: "", mobile: "", businessName: "", city: "", type: "demo", message: "", website: "" });
+      setContactState({
+        status: "success",
+        text: result?.message || "Thank you. Your message has been received. We will contact you soon.",
+      });
+    } catch (error) {
+      setContactState({
+        status: "error",
+        text: error?.message || "Message could not be sent. Please try again.",
+      });
+    }
+  };
   const [openModuleGroup, setOpenModuleGroup] = useState(null);
   const [cartItems, setCartItems] = useState([
     { ...SAMPLE_PRODUCTS[0], qty: 1 },
@@ -1111,6 +1174,122 @@ export function LandingPage({ onGoToLogin }) {
             <p className="pricing-multi-branch">
               Need more than one branch? For multi-branch in any plan, contact us.
             </p>
+          </div>
+        </section>
+
+        <section className="landing-section contact-section" id="contact">
+          <div className="section-container">
+            <div className="section-header">
+              <h2 className="section-title">Contact us</h2>
+              <p className="section-subtitle">
+                Demo, information or complaint — send us a message.
+              </p>
+            </div>
+            <form className="contact-form" onSubmit={submitContactForm} noValidate>
+              <div className="contact-form-row">
+                <label>
+                  Name
+                  <input
+                    type="text"
+                    name="name"
+                    autoComplete="name"
+                    placeholder="Your name"
+                    maxLength={120}
+                    value={contactForm.name}
+                    onChange={(event) => setContactForm({ ...contactForm, name: event.target.value })}
+                  />
+                </label>
+                <label>
+                  Mobile / WhatsApp
+                  <input
+                    type="tel"
+                    name="mobile"
+                    autoComplete="tel"
+                    placeholder="03XX-XXXXXXX"
+                    maxLength={30}
+                    value={contactForm.mobile}
+                    onChange={(event) => setContactForm({ ...contactForm, mobile: event.target.value })}
+                  />
+                </label>
+              </div>
+              <div className="contact-form-row">
+                <label>
+                  Business name
+                  <input
+                    type="text"
+                    name="businessName"
+                    autoComplete="organization"
+                    placeholder="Shop / company"
+                    maxLength={160}
+                    value={contactForm.businessName}
+                    onChange={(event) => setContactForm({ ...contactForm, businessName: event.target.value })}
+                  />
+                </label>
+                <label>
+                  City
+                  <input
+                    type="text"
+                    name="city"
+                    autoComplete="address-level2"
+                    placeholder="City"
+                    maxLength={80}
+                    value={contactForm.city}
+                    onChange={(event) => setContactForm({ ...contactForm, city: event.target.value })}
+                  />
+                </label>
+              </div>
+              <label>
+                I want
+                <select
+                  name="type"
+                  value={contactForm.type}
+                  onChange={(event) => setContactForm({ ...contactForm, type: event.target.value })}
+                >
+                  {CONTACT_TYPES.map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Message
+                <textarea
+                  name="message"
+                  rows={4}
+                  maxLength={2000}
+                  placeholder="Write your message"
+                  value={contactForm.message}
+                  onChange={(event) => setContactForm({ ...contactForm, message: event.target.value })}
+                />
+              </label>
+              <div className="contact-honeypot" aria-hidden="true">
+                <label>
+                  Website
+                  <input
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={contactForm.website}
+                    onChange={(event) => setContactForm({ ...contactForm, website: event.target.value })}
+                  />
+                </label>
+              </div>
+              {contactState.status === "success" && (
+                <p className="contact-form-note is-success" role="status">
+                  <Check size={16} aria-hidden="true" /> {contactState.text}
+                </p>
+              )}
+              {contactState.status === "error" && (
+                <p className="contact-form-note is-error" role="alert">{contactState.text}</p>
+              )}
+              <button
+                type="submit"
+                className="contact-submit-btn"
+                disabled={contactState.status === "sending"}
+              >
+                {contactState.status === "sending" ? "Sending…" : "Send message"}
+              </button>
+            </form>
           </div>
         </section>
 
