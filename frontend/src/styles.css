@@ -7809,76 +7809,6 @@ tr.highlight-pulse > td {
   border-bottom: 1px solid var(--dm-border-subtle);
 }
 
-.comparison-table-wrapper {
-  overflow-x: auto;
-  border-radius: 14px;
-  border: 1px solid var(--dm-border-card);
-  box-shadow: var(--dm-shadow-elevated);
-}
-
-.comparison-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--dm-bg-card);
-  text-align: left;
-}
-
-.comparison-table th {
-  padding: 1.1rem 1.25rem;
-  font-size: 0.92rem;
-  font-weight: 600;
-  color: var(--dm-text-heading);
-  border-bottom: 1px solid var(--dm-border-card);
-  background: var(--dm-table-header-bg);
-}
-
-.comparison-table th.highlight-col {
-  color: var(--dm-primary);
-  background: var(--dm-table-highlight-col);
-  border-bottom: 2px solid var(--dm-primary);
-  font-size: 1rem;
-}
-
-.comparison-table td {
-  padding: 1.1rem 1.25rem;
-  border-bottom: 1px solid var(--dm-border-subtle);
-  font-size: 0.88rem;
-  vertical-align: middle;
-  color: var(--dm-text-body);
-}
-
-.comparison-table td strong {
-  display: block;
-  color: var(--dm-text-heading);
-  margin-bottom: 0.2rem;
-}
-
-.comparison-table td span {
-  display: block;
-  font-size: 0.76rem;
-  color: var(--dm-text-subtle);
-}
-
-.comparison-table td.highlight-col {
-  background: var(--dm-table-highlight-col);
-  font-weight: 600;
-}
-
-.check-badge {
-  color: var(--dm-success);
-  font-weight: 600;
-}
-
-.cross-badge {
-  color: var(--dm-danger);
-  font-weight: 600;
-}
-
-.warn-badge {
-  color: var(--dm-warning);
-  font-weight: 600;
-}
-
 /* ==========================================================================
    Pricing Section
    ========================================================================== */
@@ -13065,9 +12995,20 @@ table th {
 .compact-module-group .module-icon{width:2rem;height:2rem;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;border-radius:.55rem}
 .landing-compact .onboarding-steps{gap:.85rem}
 .landing-compact .onboarding-steps li{padding:1.05rem;background:var(--landing-card)}
-.landing-compact .comparison-table-wrapper{overflow-x:auto;border:1px solid var(--border);border-radius:1rem;background:var(--landing-card)}
-.landing-compact .comparison-table{min-width:44rem}
-.landing-compact .comparison-table th,.landing-compact .comparison-table td{padding:.75rem .9rem}
+.comparison-cards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:clamp(.85rem,2vw,1.25rem);align-items:stretch;margin-top:1.25rem}
+.comparison-card{background:var(--landing-card);border:1px solid var(--border);border-radius:1rem;padding:clamp(1rem,2.5vw,1.4rem)}
+.comparison-card h3{margin:0 0 .9rem;font-size:1.05rem;font-weight:600;color:var(--dm-text-heading)}
+.comparison-card ul{list-style:none;margin:0;padding:0;display:grid;gap:.65rem}
+.comparison-card li{display:flex;gap:.55rem;align-items:flex-start;font-size:.9rem;line-height:1.45;color:var(--text-muted)}
+.comparison-card li svg{flex-shrink:0;margin-top:.15rem}
+.comparison-side{opacity:.85;align-self:center}
+.comparison-side li svg{color:var(--danger,#b42318)}
+.comparison-ours{position:relative;background:#0a3d37;border:0.1875rem solid #2dd4bf;box-shadow:0 1.375rem 2.75rem rgba(10,61,55,.35);transform:translateY(-.625rem);padding-top:1.75rem}
+.comparison-ours h3{font-size:clamp(1.3rem,2.4vw,1.6rem);color:#fff}
+.comparison-ours li{color:#d9f5ee;font-size:.96rem}
+.comparison-ours li svg{color:#2dd4bf}
+.comparison-badge{position:absolute;top:-.875rem;left:50%;transform:translateX(-50%);background:#2dd4bf;color:#07332e;font-weight:600;border-radius:99px;padding:.375rem .875rem;font-size:.78rem;white-space:nowrap}
+@media (max-width:56rem){.comparison-cards{grid-template-columns:minmax(0,1fr)}.comparison-ours{order:-1;transform:none}.comparison-side{align-self:stretch}}
 .compact-faq-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(1.25rem,4vw,2rem);justify-items:center}
 .compact-faq-layout .section-header{width:100%}
 .compact-faq-layout .faq-list{width:min(100%,56rem)}
