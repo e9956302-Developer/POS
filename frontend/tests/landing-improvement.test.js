@@ -205,6 +205,37 @@ test("module boxes keep same size on hover, menu sticky and hoverable while scro
   assert.match(landing, /onMouseMove=\{\(event\) => \{/);
 });
 
+test("starting steps highlight sequentially, auto-loop, pause and reduced motion", () => {
+  // Existing content preserved, in order.
+  for (const title of ["Company and branch", "Staff and roles", "Opening stock and khata", "Counter work"]) {
+    assert.match(landing, new RegExp(title));
+  }
+  assert.match(landing, /const START_STEPS = \[/);
+  // Sequential phase with all-done hold, then loop restarts.
+  assert.match(landing, /setStartPhase\(\(phase\) => \(phase \+ 1\) % \(START_STEPS\.length \+ 1\)\)/);
+  assert.match(landing, /startAllDone \|\| index < startPhase/);
+  assert.match(landing, /aria-current=\{index === startCurrent \? "step" : undefined\}/);
+  // Progress line fills to the current step, full when all done.
+  assert.match(landing, /"--start-progress": `\$\{startProgress\}%`/);
+  assert.match(css, /\.onboarding-fill\{[^}]*width:var\(--start-progress,0%\)/);
+  assert.match(css, /\.onboarding-step\.is-current \.onboarding-step-num\{[^}]*background:var\(--primary\)/);
+  // Auto-loop only while visible; pause off-screen, hover, focus, hidden tab.
+  assert.match(landing, /startSectionRef/);
+  assert.match(landing, /if \(!startInView \|\| startPaused \|\| startReducedMotion \|\| startTabHidden\) return undefined;/);
+  assert.match(landing, /onMouseEnter=\{\(\) => setStartPaused\(true\)\}/);
+  assert.match(landing, /onMouseLeave=\{\(\) => setStartPaused\(false\)\}/);
+  assert.match(landing, /onFocus=\{\(\) => setStartPaused\(true\)\}/);
+  assert.match(landing, /visibilitychange/);
+  // Reduced motion: all steps highlighted, no loop, no transitions.
+  assert.match(landing, /const startAllDone = startReducedMotion \|\| startPhase >= START_STEPS\.length;/);
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\s*\.landing-compact \.onboarding-step/);
+  // Mobile vertical track.
+  assert.match(css, /@media \(max-width:56rem\)\{\s*\.landing-compact \.onboarding-track\{left:2\.225rem/);
+  assert.match(css, /\.onboarding-fill\{width:100%;height:var\(--start-progress,0%\)/);
+  const startCss = css.slice(css.indexOf("Starting a business step highlight"));
+  assert.doesNotMatch(startCss, /gradient|blur\(/);
+});
+
 test("removed data-safety sentence leaves no replacement or dead spacing", () => {
   assert.doesNotMatch(landing, /Each company stays separate from other companies\. Staff see only what their role allows/);
   assert.doesNotMatch(landing, /data-safety-line/);
