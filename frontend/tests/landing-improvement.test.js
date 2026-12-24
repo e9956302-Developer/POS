@@ -181,3 +181,26 @@ test("modules: shrink-title boxes with bg images, sub-modules inside, one open",
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.landing-compact \.module-box-bg/);
   assert.match(css, /@media \(max-width:56rem\)\{\.landing-compact \.module-boxes\{grid-template-columns:minmax\(0,1fr\)\}/);
 });
+
+test("module boxes keep same size on hover, menu sticky and hoverable while scrolling", () => {
+  // Fixed box height open or closed: no grid expansion, no layout shift.
+  assert.match(css, /\.module-box\{[^}]*height:clamp\(27rem,70vh,32rem\)/);
+  assert.doesNotMatch(css, /\.module-box\{[^}]*min-height:16rem/);
+  assert.match(css, /\.module-boxes\{[^}]*align-items:stretch\}/);
+  const moduleCss = css.slice(css.indexOf("Landing modules shrink-title"), css.indexOf("Landing lightening: lazy portal"));
+  assert.doesNotMatch(moduleCss, /grid-template-rows/);
+  // Sub-modules fit inside the fixed box, compact internal scroll only.
+  assert.match(css, /\.module-subs\{position:absolute;[^}]*top:3\.4rem;left:\.75rem;right:\.75rem;bottom:\.75rem/);
+  assert.match(css, /\.module-subs-inner\{height:100%;overflow-y:auto/);
+  assert.match(css, /\.module-subs-inner>ul\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(css, /@media \(max-width:56rem\)\{[\s\S]*?\.landing-compact \.module-box\{height:clamp\(25rem,75vh,30rem\)\}/);
+  // Menu stays visible and hoverable while scrolling: sticky header above
+  // content, and no overflow-x:hidden scroll container breaking sticky.
+  assert.match(css, /\.landing-compact \.landing-nav\{position:sticky;top:0;z-index:1000/);
+  assert.match(css, /body \{[^}]*overflow-x: clip;/);
+  assert.match(css, /\.landing-page-root \{[^}]*overflow-x: clip;/);
+  // Jelly contained + scroll-spy + click highlight unchanged.
+  assert.match(landing, /const clampFrame = \(left, width\) => \{/);
+  assert.match(landing, /addEventListener\("scroll", onScroll, \{ passive: true \}\)/);
+  assert.match(landing, /onMouseMove=\{\(event\) => \{/);
+});
