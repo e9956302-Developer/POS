@@ -39,6 +39,7 @@ const TopPaymentsPage = lazyNamed(() => import("./pages/TopPaymentsPage.jsx"), "
 const TopAdminsPage = lazyNamed(() => import("./pages/TopAdminsPage.jsx"), "TopAdminsPage");
 const TopSaasAdminsPage = lazyNamed(() => import("./pages/TopSaasAdminsPage.jsx"), "TopSaasAdminsPage");
 const TopLoginLogsPage = lazyNamed(() => import("./pages/TopLoginLogsPage.jsx"), "TopLoginLogsPage");
+const TopContactMessagesPage = lazyNamed(() => import("./pages/TopContactMessagesPage.jsx"), "TopContactMessagesPage");
 const TopDeletedTransactionsPage = lazyNamed(() => import("./pages/TopDeletedTransactionsPage.jsx"), "TopDeletedTransactionsPage");
 const ReportsPage = lazyNamed(() => import("./pages/ReportsPage.jsx"), "ReportsPage");
 const RepairsPage = lazyNamed(() => import("./pages/RepairsPage.jsx"), "RepairsPage");
@@ -191,6 +192,7 @@ export const TOP_ADMIN_TABS = [
   { key: "top_packages", label: "Subscription Packages", pageKey: "top_packages", icon: Package },
   { key: "top_subscriptions", label: "Assign Branch Packages", pageKey: "top_subscriptions", icon: Store },
   { key: "top_payments", label: "Pending Payments", pageKey: "top_payments", icon: CreditCard },
+  { key: "top_contact_messages", label: "Contact Messages", pageKey: "top_contact_messages", icon: Inbox },
   { key: "top_saas_admins", label: "SaaS Super Admins", pageKey: "top_saas_admins", icon: ShieldCheck },
   { key: "top_admins", label: "Company Administrators", pageKey: "top_admins", icon: Users },
   { key: "top_login_logs", label: "User Login History", pageKey: "top_login_logs", icon: ScrollText },
@@ -2164,6 +2166,9 @@ function AppContent() {
                 context={context}
                 initialStatus={topNavParams.status || "all"}
               />
+            ) : null}
+            {activeTab === "top_contact_messages" ? (
+              <TopContactMessagesPage context={context} />
             ) : null}
             {activeTab === "top_saas_admins" ? (
               <TopSaasAdminsPage

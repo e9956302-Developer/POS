@@ -214,6 +214,13 @@ export const api = {
   topUpdateSaasAdmin: (id, payload) => request(`/admin/saas-admins/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   topToggleSaasAdmin: (id, isActive) => request(`/admin/saas-admins/${id}/toggle`, { method: "POST", body: JSON.stringify({ isActive }) }),
   topDeleteSaasAdmin: (id) => request(`/admin/saas-admins/${id}`, { method: "DELETE" }),
+  // Public landing contact form + Top Admin inbox (no email; saved only)
+  submitContactMessage: (payload) => request("/contact", { method: "POST", body: JSON.stringify(payload) }),
+  topContactMessages: (query = "") => request(`/admin/contact-messages${query}`),
+  topContactMessage: (id) => request(`/admin/contact-messages/${id}`),
+  topUpdateContactMessageStatus: (id, status) =>
+    request(`/admin/contact-messages/${id}/status`, { method: "PUT", body: JSON.stringify({ status }) }),
+  topDeleteContactMessage: (id) => request(`/admin/contact-messages/${id}`, { method: "DELETE" }),
   branchSubscriptions: () => request("/admin/branch-subscriptions"),
   extendBranchSubscription: (branchId, currentPeriodEndsOn) =>
     request(`/admin/branch-subscriptions/${branchId}/extend`, {
