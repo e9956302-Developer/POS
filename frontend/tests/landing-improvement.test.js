@@ -286,6 +286,25 @@ test("every landing section heading and subtext is centred on the page", () => {
   assert.doesNotMatch(css, /\.hero-title\{[^}]*text-align:center/);
 });
 
+test("comparison redesign: ours centre bigger dark teal, sides smaller, mobile ours first", () => {
+  assert.match(landing, /comparison-cards/);
+  assert.match(landing, /comparison-badge">DigitalMarkaz360/);
+  assert.match(landing, /Poora Karobar, Ek Markaz/);
+  assert.match(landing, /Paper register/);
+  assert.match(landing, /Generic POS/);
+  assert.doesNotMatch(landing, /comparison-table/);
+  // Centre column wider, dark teal prominent, badge pill.
+  assert.match(css, /\.comparison-cards\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1\.3fr\) minmax\(0,1fr\)/);
+  assert.match(css, /\.comparison-ours\{[^}]*background:#0a3d37[^}]*border:0\.1875rem solid #2dd4bf/);
+  assert.match(css, /\.comparison-badge\{[^}]*background:#2dd4bf/);
+  assert.match(css, /\.comparison-side\{opacity:\.85/);
+  // Mobile: single column, ours first.
+  assert.match(css, /@media \(max-width:56rem\)\{\.comparison-cards\{grid-template-columns:minmax\(0,1fr\)\}\.comparison-ours\{order:-1/);
+  // Point-wise checks/crosses from the same truthful rows, no new claims.
+  assert.match(landing, /<Check size=\{16\}/);
+  assert.equal((landing.match(/<X size=\{15\}/g) || []).length, 2);
+});
+
 test("see it working: video left, bullets right pop ticked sequentially", () => {
   for (const point of [
     "Scan IMEI / barcode and bill at counter",
