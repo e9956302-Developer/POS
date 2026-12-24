@@ -339,12 +339,13 @@ export function LandingPage({ onGoToLogin }) {
   // progress line, then auto-loop while the section is on screen.
   // Phase 0..3 is the current step (earlier steps stay done), phase 4
   // holds all steps highlighted before the loop restarts. The loop
-  // pauses off-screen, on hover/focus inside the section, and when
-  // the tab is hidden; reduced motion shows all steps highlighted
+  // pauses off-screen and when the tab is hidden; it must NOT pause
+  // on hover/focus, because scrolling the section under a stationary
+  // cursor fires mouseenter and froze the loop while the owner
+  // watched it (24 Dec 2026). Reduced motion shows all highlighted
   // with no loop at all.
   const startSectionRef = useRef(null);
   const [startInView, setStartInView] = useState(false);
-  const [startPaused, setStartPaused] = useState(false);
   const [startReducedMotion, setStartReducedMotion] = useState(false);
   const [startTabHidden, setStartTabHidden] = useState(false);
   const [startPhase, setStartPhase] = useState(0);
@@ -356,7 +357,7 @@ export function LandingPage({ onGoToLogin }) {
     }
     const observer = new IntersectionObserver(
       ([entry]) => setStartInView(entry.isIntersecting),
-      { threshold: 0.3 },
+      { threshold: 0.15 },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -376,12 +377,12 @@ export function LandingPage({ onGoToLogin }) {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
   useEffect(() => {
-    if (!startInView || startPaused || startReducedMotion || startTabHidden) return undefined;
+    if (!startInView || startReducedMotion || startTabHidden) return undefined;
     const timer = setInterval(() => {
       setStartPhase((phase) => (phase + 1) % (START_STEPS.length + 1));
     }, 1400);
     return () => clearInterval(timer);
-  }, [startInView, startPaused, startReducedMotion, startTabHidden]);
+  }, [startInView, startReducedMotion, startTabHidden]);
   const startAllDone = startReducedMotion || startPhase >= START_STEPS.length;
   const startCurrent = startAllDone ? -1 : startPhase;
   const startProgress = startAllDone
@@ -878,12 +879,6 @@ export function LandingPage({ onGoToLogin }) {
           className="landing-section onboarding-section"
           id="start"
           ref={startSectionRef}
-          onMouseEnter={() => setStartPaused(true)}
-          onMouseLeave={() => setStartPaused(false)}
-          onFocus={() => setStartPaused(true)}
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) setStartPaused(false);
-          }}
         >
           <div className="section-container">
             <div className="section-header">

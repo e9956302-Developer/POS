@@ -13021,8 +13021,8 @@ table th {
 .landing-compact .hero-facts{margin-top:1.25rem;gap:.35rem;font-size:.94rem}
 .landing-compact .hero-facts li{padding-top:.45rem}
 .landing-compact .landing-section{padding:clamp(2.25rem,5vw,3.75rem) clamp(.9rem,3vw,1.5rem);scroll-margin-top:4.5rem}
-.landing-compact .section-header{margin:0 auto 1.5rem;max-width:44rem;text-align:center}
-.landing-compact .section-header .section-title,.landing-compact .section-header .section-subtitle{text-align:center;margin-left:auto;margin-right:auto}
+.landing-compact .section-header{margin:0 auto 1.5rem;max-width:44rem;text-align:center;display:flex;flex-direction:column;align-items:center}
+.landing-compact .section-header .section-title,.landing-compact .section-header .section-subtitle{display:block;width:100%;text-align:center;margin-left:auto;margin-right:auto}
 .landing-compact .section-title{font-size:clamp(1.65rem,3vw,2.25rem);margin-bottom:.5rem}
 .landing-compact .section-subtitle{font-size:1rem;line-height:1.55}
 .landing-compact .pos-simulator-container{grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(1rem,3vw,1.75rem);max-width:76rem}
@@ -13076,7 +13076,7 @@ table th {
 .landing-compact .faq-question-btn{padding:.9rem 1rem}
 .landing-compact .faq-answer-panel{padding:0 1rem 1rem}
 .compact-contact{max-width:44rem;margin:0 auto;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:clamp(1rem,4vw,1.5rem);padding:clamp(1.1rem,3vw,1.75rem)}
-.compact-contact .section-title,.compact-contact .section-subtitle{text-align:center}
+.compact-contact .section-title,.compact-contact .section-subtitle{display:block;width:100%;text-align:center;margin-left:auto;margin-right:auto}
 .compact-contact .hero-cta-group{justify-content:center}
 .compact-contact .section-title{margin-bottom:.45rem}
 .compact-contact .hero-cta-group{flex-shrink:0}
@@ -13193,7 +13193,8 @@ table th {
 /* Starting a business step highlight (owner-approved 24 Dec 2026):
    steps light one by one, progress line fills between the numbered
    circles, all hold highlighted, then the loop restarts. JS pauses
-   off-screen / hover / focus / hidden tab; reduced motion shows all
+   off-screen / hidden tab only (never hover: scrolling under a
+   stationary cursor froze it); reduced motion shows all
    steps highlighted with no transitions. Mobile runs vertical. */
 .landing-compact .onboarding-wrap{position:relative}
 .landing-compact .onboarding-track{position:absolute;left:12.5%;right:12.5%;top:2.225rem;height:.25rem;border-radius:999px;background:var(--landing-tint-strong);z-index:0}
