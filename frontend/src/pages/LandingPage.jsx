@@ -33,7 +33,6 @@ const NAV_LINKS = [
   ["#start", "Starting"],
   ["#features", "Comparison"],
   ["#faq", "Questions"],
-  ["#pricing", "Pricing"],
 ];
 
 const SAMPLE_PRODUCTS = [
@@ -130,6 +129,15 @@ const FAQS = [
     q: "Is business data kept separate and controlled?",
     a: "Each company stays separate from other companies, staff access is limited by role, and changes are recorded in the audit log.",
   },
+];
+
+// Options shown/discussed in the 30s product video, point-wise beside it.
+const VIDEO_POINTS = [
+  "Scan IMEI / barcode and bill at counter",
+  "Stock, branches and reports in one view",
+  "Khata, dues and payments clear",
+  "Repairs, returns and partner shares",
+  "Branches, staff access and Day/Night",
 ];
 
 const START_STEPS = [
@@ -388,6 +396,35 @@ export function LandingPage({ onGoToLogin }) {
   const startProgress = startAllDone
     ? 100
     : (startPhase / (START_STEPS.length - 1)) * 100;
+
+  // See it working: video bullets pop up top-to-bottom, ticked while
+  // popped, then settle normal as the next point pops. Auto-loop only
+  // while visible; pause off-screen / hidden tab only, never on hover
+  // (same freeze lesson as starting steps). Reduced motion: all ticked.
+  const videoSectionRef = useRef(null);
+  const [videoInView, setVideoInView] = useState(false);
+  const [videoPhase, setVideoPhase] = useState(0);
+  useEffect(() => {
+    const el = videoSectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setVideoInView(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setVideoInView(entry.isIntersecting),
+      { threshold: 0.15 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!videoInView || startReducedMotion || startTabHidden) return undefined;
+    const timer = setInterval(() => {
+      setVideoPhase((phase) => (phase + 1) % (VIDEO_POINTS.length + 1));
+    }, 1400);
+    return () => clearInterval(timer);
+  }, [videoInView, startReducedMotion, startTabHidden]);
+  const videoAllDone = startReducedMotion || videoPhase >= VIDEO_POINTS.length;
 
   const subtotal = useMemo(
     () => cartItems.reduce((sum, item) => sum + item.price * item.qty, 0),
@@ -755,34 +792,48 @@ export function LandingPage({ onGoToLogin }) {
           </div>
         </section>
 
-        <section className="landing-section video-showcase-section" id="video-tour">
+        <section className="landing-section video-showcase-section" id="video-tour" ref={videoSectionRef}>
           <div className="section-container compact-video-layout">
             <div className="section-header">
               <h2 className="section-title">See it working</h2>
               <p className="section-subtitle">
                 Counter billing, stock and reports, ledgers and repairs, branches and partner accounts in one short video.
               </p>
-              <ul className="compact-check-list">
-                <li><Check size={16} /> IMEI scan to printed receipt</li>
-                <li><Check size={16} /> Stock, sales and profit graphs</li>
-                <li><Check size={16} /> Day and Night themes</li>
+            </div>
+            <div className="video-points-layout">
+              <figure className="compact-video-frame">
+                <video
+                  controls
+                  playsInline
+                  preload="none"
+                  poster="/videos/digitalmarkaz360_product_video_poster.webp"
+                  aria-label="DigitalMarkaz360 product video: counter, stock, ledgers, branches and partner accounts"
+                  title="DigitalMarkaz360 product video"
+                >
+                  <source src="/videos/digitalmarkaz360_product_video.webm" type="video/webm" />
+                  <source src="/videos/digitalmarkaz360_product_video.mp4" type="video/mp4" />
+                  Your browser does not support HTML5 video preview.
+                </video>
+                <figcaption>Demo data in the video. Sound on for scanner and receipt audio.</figcaption>
+              </figure>
+              <ul className="video-points">
+                {VIDEO_POINTS.map((point, index) => {
+                  const state = videoAllDone || index < videoPhase
+                    ? "is-done"
+                    : index === videoPhase
+                      ? "is-current"
+                      : "is-next";
+                  return (
+                    <li key={point} className={`video-point ${state}`}>
+                      <span className="video-point-tick" aria-hidden="true">
+                        <Check size={15} />
+                      </span>
+                      <span>{point}</span>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
-            <figure className="compact-video-frame">
-              <video
-                controls
-                playsInline
-                preload="none"
-                poster="/videos/digitalmarkaz360_product_video_poster.webp"
-                aria-label="DigitalMarkaz360 product video: counter, stock, ledgers, branches and partner accounts"
-                title="DigitalMarkaz360 product video"
-              >
-                <source src="/videos/digitalmarkaz360_product_video.webm" type="video/webm" />
-                <source src="/videos/digitalmarkaz360_product_video.mp4" type="video/mp4" />
-                Your browser does not support HTML5 video preview.
-              </video>
-              <figcaption>Demo data in the video. Sound on for scanner and receipt audio.</figcaption>
-            </figure>
           </div>
         </section>
 
@@ -790,9 +841,6 @@ export function LandingPage({ onGoToLogin }) {
           <div className="section-container">
             <div className="section-header">
               <h2 className="section-title">Modules</h2>
-              <p className="section-subtitle">
-                Eighteen modules in four groups, for the counter and for the owner.
-              </p>
             </div>
             <div className="module-boxes">
               {MODULE_GROUPS.map((group) => {
@@ -989,24 +1037,6 @@ export function LandingPage({ onGoToLogin }) {
           </div>
         </section>
 
-        <section className="landing-section pricing-section" id="pricing">
-          <div className="section-container">
-            <div className="pricing-contact compact-contact">
-              <div>
-                <h2 className="section-title">Pricing and contact</h2>
-                <p className="section-subtitle">
-                  Pricing depends on your branches and the modules you use. Contact us for a quote for your business.
-                </p>
-              </div>
-              <div className="hero-cta-group">
-                <a href="#pos-demo" className="hero-btn-cta primary">Try the counter demo</a>
-                <button type="button" className="hero-btn-cta secondary" onClick={onGoToLogin}>
-                  Sign in
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
       </main>
 
       <footer className="landing-footer">
