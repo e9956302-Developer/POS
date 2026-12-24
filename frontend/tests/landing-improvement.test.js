@@ -37,7 +37,7 @@ test("compact landing is broader than mobile shops and sections are in order", (
   assert.match(landing, /landing-compact/);
   assert.match(landing, /shops, traders and growing businesses/);
   assert.doesNotMatch(landing, /Built for phone shops|for mobile shops|mobile phone shops/i);
-  const order = ['id="pos-demo"', 'id="video-tour"', 'id="modules"', 'id="start"', 'id="features"', 'id="faq"', 'id="pricing"'];
+  const order = ['id="pos-demo"', 'id="video-tour"', 'id="modules"', 'id="start"', 'id="features"', 'id="faq"'];
   const positions = order.map((marker) => landing.indexOf(marker));
   assert.ok(positions.every((pos) => pos >= 0));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
@@ -123,7 +123,7 @@ test("compact landing is broader than mobile shops and sections are in order", (
   assert.match(landing, /landing-compact/);
   assert.match(landing, /shops, traders and growing businesses/);
   assert.doesNotMatch(landing, /Built for phone shops|for mobile shops|mobile phone shops/i);
-  const order = ['id="pos-demo"', 'id="video-tour"', 'id="modules"', 'id="start"', 'id="features"', 'id="faq"', 'id="pricing"'];
+  const order = ['id="pos-demo"', 'id="video-tour"', 'id="modules"', 'id="start"', 'id="features"', 'id="faq"'];
   const positions = order.map((marker) => landing.indexOf(marker));
   assert.ok(positions.every((pos) => pos >= 0));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
@@ -276,9 +276,11 @@ test("every landing section heading and subtext is centred on the page", () => {
   assert.match(css, /\.compact-video-layout\{display:grid;grid-template-columns:minmax\(0,1fr\);[^}]*justify-items:center\}/);
   assert.match(css, /\.compact-faq-layout\{display:grid;grid-template-columns:minmax\(0,1fr\);[^}]*justify-items:center\}/);
   assert.match(css, /\.compact-contact\{max-width:44rem;margin:0 auto;display:flex;flex-direction:column;[^}]*text-align:center;/);
-  // All seven section headings use the centred header/title classes.
-  assert.equal((landing.match(/className="section-title"/g) || []).length, 7);
-  assert.equal((landing.match(/className="section-subtitle"/g) || []).length, 7);
+  // All six section headings (Pricing and contact removed by owner 24 Dec 2026) use the centred header/title classes.
+  // Modules subtitle removed by owner 24 Dec 2026, no replacement.
+  assert.equal((landing.match(/className="section-title"/g) || []).length, 6);
+  assert.equal((landing.match(/className="section-subtitle"/g) || []).length, 5);
+  assert.doesNotMatch(landing, /Eighteen modules in four groups, for the counter and for the owner\./);
   // Hero and module-box titles are not section headings and stay as designed.
   assert.match(landing, /<h1 className="hero-title">/);
   assert.doesNotMatch(css, /\.hero-title\{[^}]*text-align:center/);
@@ -301,4 +303,34 @@ test("comparison redesign: ours centre bigger dark teal, sides smaller, mobile o
   // Point-wise checks/crosses from the same truthful rows, no new claims.
   assert.match(landing, /<Check size=\{16\}/);
   assert.equal((landing.match(/<X size=\{15\}/g) || []).length, 2);
+});
+
+test("see it working: video left, bullets right pop ticked sequentially", () => {
+  for (const point of [
+    "Scan IMEI / barcode and bill at counter",
+    "Stock, branches and reports in one view",
+    "Khata, dues and payments clear",
+    "Repairs, returns and partner shares",
+    "Branches, staff access and Day/Night",
+  ]) assert.ok(landing.includes(point), point);
+  assert.match(landing, /const VIDEO_POINTS = \[/);
+  // Video before bullets in DOM (left on desktop, top on mobile).
+  assert.ok(landing.indexOf('className="compact-video-frame"') < landing.indexOf('className="video-points"'));
+  assert.match(css, /\.video-points-layout\{display:grid;grid-template-columns:minmax\(0,1\.35fr\) minmax\(0,1fr\)/);
+  assert.match(css, /@media \(max-width:56rem\)\{\s*\.landing-compact \.video-points-layout\{grid-template-columns:minmax\(0,1fr\)\}/);
+  // Sequential popup: current popped+ticked, done ticked normal, next dim.
+  assert.match(landing, /setVideoPhase\(\(phase\) => \(phase \+ 1\) % \(VIDEO_POINTS\.length \+ 1\)\)/);
+  assert.match(landing, /videoAllDone \|\| index < videoPhase/);
+  assert.match(css, /\.video-point\.is-current\{opacity:1;transform:translateY\(-\.25rem\) scale\(1\.03\)/);
+  assert.match(css, /\.video-point\.is-current \.video-point-tick\{background:var\(--primary\)/);
+  assert.match(css, /\.video-point\.is-done\{opacity:\.92;transform:none/);
+  assert.match(css, /\.video-point\.is-done \.video-point-tick\{background:var\(--primary\)/);
+  // Visible only, no hover pause, reduced motion all ticked.
+  assert.match(landing, /videoSectionRef/);
+  assert.match(landing, /if \(!videoInView \|\| startReducedMotion \|\| startTabHidden\) return undefined;/);
+  assert.doesNotMatch(landing, /videoPaused/);
+  assert.match(landing, /const videoAllDone = startReducedMotion \|\| videoPhase >= VIDEO_POINTS\.length;/);
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\s*\.landing-compact \.video-point/);
+  const videoCss = css.slice(css.indexOf("See it working bullets"));
+  assert.doesNotMatch(videoCss, /gradient|blur\(/);
 });

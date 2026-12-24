@@ -39,11 +39,8 @@ test("unverified claims are absent", () => {
   for (const claim of claims) assert.doesNotMatch(landing, claim, String(claim));
 });
 
-test("pricing is contact-only with no figures or tiers", () => {
-  const start = landing.indexOf('id="pricing"');
-  const pricing = landing.slice(start, landing.indexOf("</section>", start));
-  assert.match(pricing, /Contact us for a quote/);
-  assert.doesNotMatch(pricing, /PKR|\d{1,3},\d{3}|tier|Starter|Professional Outlet|Enterprise Chain/i);
+test("pricing and contact section removed with its menu/footer links", () => {
+  assert.doesNotMatch(landing, /id="pricing"|#pricing|Pricing and contact|Contact us for a quote/);
 });
 
 test("no emoji, gradient, glow or floating-badge slop in landing or login", () => {
