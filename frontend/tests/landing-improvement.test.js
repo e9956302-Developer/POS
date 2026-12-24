@@ -205,6 +205,12 @@ test("module boxes keep same size on hover, menu sticky and hoverable while scro
   assert.match(landing, /onMouseMove=\{\(event\) => \{/);
 });
 
+test("removed data-safety sentence leaves no replacement or dead spacing", () => {
+  assert.doesNotMatch(landing, /Each company stays separate from other companies\. Staff see only what their role allows/);
+  assert.doesNotMatch(landing, /data-safety-line/);
+  assert.doesNotMatch(css, /data-safety-line/);
+});
+
 test("module boxes smaller, all equal, point-wise text only", () => {
   // Smaller than the previous 27-32rem boxes, one fixed height for all four.
   assert.match(css, /\.module-box\{[^}]*height:clamp\(21rem,60vh,22rem\)/);

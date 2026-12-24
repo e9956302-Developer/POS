@@ -826,9 +826,6 @@ export function LandingPage({ onGoToLogin }) {
               <li><strong>Opening stock and khata</strong><span>Items by barcode, SKU or IMEI, plus customer and supplier balances.</span></li>
               <li><strong>Counter work</strong><span>Sales, repairs, udhar, cash register and shift closing from day one.</span></li>
             </ol>
-            <p className="data-safety-line">
-              Each company stays separate from other companies. Staff see only what their role allows, and changes are recorded in the audit log.
-            </p>
           </div>
         </section>
 
