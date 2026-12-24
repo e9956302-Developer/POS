@@ -1,33 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, clearToken, setToken, getToken } from "./api.js";
 import { isNewSaleOrNewPurchase, scheduleAutoFocusFirstInput, scheduleAutoFocusVendor } from "./utils/focus.js";
-import { AdminPage } from "./pages/AdminPage.jsx";
-import { CashRegisterPage } from "./pages/CashRegisterPage.jsx";
-import { DashboardPage } from "./pages/DashboardPage.jsx";
-import { ExpensesPage } from "./pages/ExpensesPage.jsx";
-import { InventoryPage } from "./pages/InventoryPage.jsx";
-import { InvoicesPage } from "./pages/InvoicesPage.jsx";
 import { LoginPage } from "./pages/LoginPage.jsx";
 import { LandingPage } from "./pages/LandingPage.jsx";
-import { PartiesPage } from "./pages/PartiesPage.jsx";
-import { PurchasesPage } from "./pages/PurchasesPage.jsx";
-import { SalesPage } from "./pages/SalesPage.jsx";
-
-import { TopDashboard } from "./pages/TopDashboard.jsx";
-import { TopBusinessesPage } from "./pages/TopBusinessesPage.jsx";
-import { TopPackagesPage } from "./pages/TopPackagesPage.jsx";
-import { TopPackageAccessPage } from "./pages/TopPackageAccessPage.jsx";
-import { TopPaymentsPage } from "./pages/TopPaymentsPage.jsx";
-import { TopAdminsPage } from "./pages/TopAdminsPage.jsx";
-import { TopSaasAdminsPage } from "./pages/TopSaasAdminsPage.jsx";
-import { TopLoginLogsPage } from "./pages/TopLoginLogsPage.jsx";
-import { TopDeletedTransactionsPage } from "./pages/TopDeletedTransactionsPage.jsx";
-import { ReportsPage } from "./pages/ReportsPage.jsx";
-import { RepairsPage } from "./pages/RepairsPage.jsx";
-import { EmployeesPage } from "./pages/EmployeesPage.jsx";
-import { MfaSetupModal } from "./components/MfaSetupModal.jsx";
 import { LayoutProvider, useLayout } from "./context/LayoutContext.jsx";
-import { ClassicLayout } from "./components/layouts/ClassicLayout.jsx";
 import {
   ArrowLeftRight, Banknote, BarChart3, Briefcase, Building2, CalendarDays,
   ClipboardList, CreditCard, Handshake, Inbox, Layers, LayoutDashboard,
@@ -39,11 +15,47 @@ import {
   DEVICE_THEME_KEY, THEMES, applyTheme, getThemeStorageKey, migrateTheme,
   readStoredTheme, resolveTheme, saveStoredTheme, toggleThemeValue
 } from "./utils/theme.js";
-import { TopSettingsPage } from "./pages/TopSettingsPage.jsx";
 import { SessionExpiredModal } from "./components/SessionExpiredModal.jsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
-import { ConfirmModal } from "./components/ConfirmModal.jsx";
 import { useLanguage } from "./context/LanguageContext.jsx";
+
+// Landing lightening: portal pages, shell and portal-only modals load on
+// demand, so a landing visitor does not download the whole portal app.
+// Landing + Login stay eager (first paint / sign-in must be instant).
+const lazyNamed = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
+const AdminPage = lazyNamed(() => import("./pages/AdminPage.jsx"), "AdminPage");
+const CashRegisterPage = lazyNamed(() => import("./pages/CashRegisterPage.jsx"), "CashRegisterPage");
+const DashboardPage = lazyNamed(() => import("./pages/DashboardPage.jsx"), "DashboardPage");
+const ExpensesPage = lazyNamed(() => import("./pages/ExpensesPage.jsx"), "ExpensesPage");
+const InventoryPage = lazyNamed(() => import("./pages/InventoryPage.jsx"), "InventoryPage");
+const InvoicesPage = lazyNamed(() => import("./pages/InvoicesPage.jsx"), "InvoicesPage");
+const PartiesPage = lazyNamed(() => import("./pages/PartiesPage.jsx"), "PartiesPage");
+const PurchasesPage = lazyNamed(() => import("./pages/PurchasesPage.jsx"), "PurchasesPage");
+const SalesPage = lazyNamed(() => import("./pages/SalesPage.jsx"), "SalesPage");
+const TopDashboard = lazyNamed(() => import("./pages/TopDashboard.jsx"), "TopDashboard");
+const TopBusinessesPage = lazyNamed(() => import("./pages/TopBusinessesPage.jsx"), "TopBusinessesPage");
+const TopPackagesPage = lazyNamed(() => import("./pages/TopPackagesPage.jsx"), "TopPackagesPage");
+const TopPaymentsPage = lazyNamed(() => import("./pages/TopPaymentsPage.jsx"), "TopPaymentsPage");
+const TopAdminsPage = lazyNamed(() => import("./pages/TopAdminsPage.jsx"), "TopAdminsPage");
+const TopSaasAdminsPage = lazyNamed(() => import("./pages/TopSaasAdminsPage.jsx"), "TopSaasAdminsPage");
+const TopLoginLogsPage = lazyNamed(() => import("./pages/TopLoginLogsPage.jsx"), "TopLoginLogsPage");
+const TopDeletedTransactionsPage = lazyNamed(() => import("./pages/TopDeletedTransactionsPage.jsx"), "TopDeletedTransactionsPage");
+const ReportsPage = lazyNamed(() => import("./pages/ReportsPage.jsx"), "ReportsPage");
+const RepairsPage = lazyNamed(() => import("./pages/RepairsPage.jsx"), "RepairsPage");
+const EmployeesPage = lazyNamed(() => import("./pages/EmployeesPage.jsx"), "EmployeesPage");
+const TopSettingsPage = lazyNamed(() => import("./pages/TopSettingsPage.jsx"), "TopSettingsPage");
+const MfaSetupModal = lazyNamed(() => import("./components/MfaSetupModal.jsx"), "MfaSetupModal");
+const ClassicLayout = lazyNamed(() => import("./components/layouts/ClassicLayout.jsx"), "ClassicLayout");
+const ConfirmModal = lazyNamed(() => import("./components/ConfirmModal.jsx"), "ConfirmModal");
+
+function PageLoadingFallback() {
+  return (
+    <div className="page-loading-fallback" role="status" aria-live="polite">
+      Loading…
+    </div>
+  );
+}
+
 
 export const ADMIN_SUB_PAGES = [
   { key: "admin_branches", subKey: "branches", label: "Branches & Outlets", icon: Building2 },
@@ -1950,6 +1962,7 @@ function AppContent() {
 
   return (
     <>
+      <Suspense fallback={<PageLoadingFallback />}>
       <LayoutShell
         session={session}
         companyName={companyName}
@@ -2118,6 +2131,7 @@ function AppContent() {
               </button>
             </div>
           )}
+          <Suspense fallback={<PageLoadingFallback />}>
           <ErrorBoundary
             key={activeTab}
             onReset={() => {
@@ -2265,7 +2279,9 @@ function AppContent() {
               />
             ) : null}
           </ErrorBoundary>
+          </Suspense>
       </LayoutShell>
+      </Suspense>
 
       {/* Edit Profile Modal */}
       {showEditProfileModal && (
@@ -2343,6 +2359,8 @@ function AppContent() {
       )}
 
       {/* Logout Confirmation Modal */}
+      {showLogoutConfirm ? (
+      <Suspense fallback={null}>
       <ConfirmModal
         isOpen={showLogoutConfirm}
         title={t ? t("nav.confirm_logout", "Confirm Logout") : "Confirm Logout"}
@@ -2364,9 +2382,12 @@ function AppContent() {
         onConfirm={handleConfirmLogout}
         onCancel={() => setShowLogoutConfirm(false)}
       />
+      </Suspense>
+      ) : null}
 
       {/* Two-Factor Authentication (2FA/MFA) Setup & Management Modal */}
       {showMfaModal && (
+        <Suspense fallback={null}>
         <MfaSetupModal
           isOpen={showMfaModal}
           onClose={() => {
@@ -2393,6 +2414,7 @@ function AppContent() {
             }
           }}
         />
+        </Suspense>
       )}
 
       {/* Session Expired Modal (All portals: SaaS Admin, Company Admin, Manager, Cashier) */}

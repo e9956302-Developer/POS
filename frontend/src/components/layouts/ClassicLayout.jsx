@@ -112,7 +112,7 @@ export function ClassicLayout({
           <Menu size={18} strokeWidth={1.5} aria-hidden="true" />
         </button>
         <div className="mobile-brand">
-          <img src="/logo.png" alt="DigitalMarkaz360" className="mobile-logo-img" />
+          <img src="/logo.webp" alt="DigitalMarkaz360" className="mobile-logo-img" />
           <span>{session.business_name || session.businessName || (isTopAdmin ? "SaaS Top Admin" : "DigitalMarkaz360")}</span>
         </div>
         {hasLanguageAccess && <LanguageSwitcher compact />}
@@ -126,7 +126,7 @@ export function ClassicLayout({
       <aside className={`sidebar ${isCollapsed ? "collapsed" : ""} ${mobileMenuOpen ? "mobile-open" : ""}`}>
         <div className="sidebar-header">
           <div className="brand-lockup">
-            <img src="/logo.png" alt="DigitalMarkaz360" className="sidebar-logo-img" title="DigitalMarkaz360" />
+            <img src="/logo.webp" alt="DigitalMarkaz360" className="sidebar-logo-img" title="DigitalMarkaz360" />
             <div className="brand-text">
               <h1>DigitalMarkaz360</h1>
               <p className="sidebar-tagline">Poora Karobar, Ek Markaz</p>

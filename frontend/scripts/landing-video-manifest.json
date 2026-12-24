@@ -1,1 +1,41 @@
-{"files":[{"bytes":4786235,"name":"digitalmarkaz360_product_video.webm","sha256":"375c6a37415e1abda994fed0ac8dc4f7e08c3e4f106dffbfa8de37ca5b157722"},{"bytes":1404313,"name":"digitalmarkaz360_product_video.mp4","sha256":"80441f575e69d2b2fd6845ee666a0e21e03a731fe24fa6bdb91e73ef6735d187"},{"bytes":33584,"name":"digitalmarkaz360_product_video_poster.webp","sha256":"b4cc37e7050aa5e064c0948c2542bb5f7d75837e406e21c1be9792f36c6a6aea"}]}
+{
+  "files": [
+    {
+      "bytes": 4786235,
+      "name": "digitalmarkaz360_product_video.webm",
+      "sha256": "375c6a37415e1abda994fed0ac8dc4f7e08c3e4f106dffbfa8de37ca5b157722"
+    },
+    {
+      "bytes": 1404313,
+      "name": "digitalmarkaz360_product_video.mp4",
+      "sha256": "80441f575e69d2b2fd6845ee666a0e21e03a731fe24fa6bdb91e73ef6735d187"
+    },
+    {
+      "bytes": 33584,
+      "name": "digitalmarkaz360_product_video_poster.webp",
+      "sha256": "b4cc37e7050aa5e064c0948c2542bb5f7d75837e406e21c1be9792f36c6a6aea"
+    }
+  ],
+  "brandFiles": [
+    {
+      "name": "logo.webp",
+      "bytes": 34674,
+      "sha256": "48ba2710024a20f261374f91e9c4ba86cb095fd8731ef415465237908aa3be69"
+    },
+    {
+      "name": "favicon-64.png",
+      "bytes": 9981,
+      "sha256": "6e7e2061d2a016517c005949956425eb3daebbfd2580dd154ac0d3757918e7af"
+    },
+    {
+      "name": "login-bg.webp",
+      "bytes": 37028,
+      "sha256": "4dba4f54b1382b57ba72aef5e282f97f341efe19703099174487d1a80517fbae"
+    },
+    {
+      "name": "login-bg-mobile.webp",
+      "bytes": 23408,
+      "sha256": "11d2dcdcc7634040bd7fd7e38c32af44ea6c475b816eb49183735f5f143ba031"
+    }
+  ]
+}
