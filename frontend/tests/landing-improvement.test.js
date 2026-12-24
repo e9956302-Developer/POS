@@ -283,3 +283,33 @@ test("every landing section heading and subtext is centred on the page", () => {
   assert.match(landing, /<h1 className="hero-title">/);
   assert.doesNotMatch(css, /\.hero-title\{[^}]*text-align:center/);
 });
+
+test("see it working: video left, bullets right pop ticked sequentially", () => {
+  for (const point of [
+    "Scan IMEI / barcode and bill at counter",
+    "Stock, branches and reports in one view",
+    "Khata, dues and payments clear",
+    "Repairs, returns and partner shares",
+    "Branches, staff access and Day/Night",
+  ]) assert.ok(landing.includes(point), point);
+  assert.match(landing, /const VIDEO_POINTS = \[/);
+  // Video before bullets in DOM (left on desktop, top on mobile).
+  assert.ok(landing.indexOf('className="compact-video-frame"') < landing.indexOf('className="video-points"'));
+  assert.match(css, /\.video-points-layout\{display:grid;grid-template-columns:minmax\(0,1\.35fr\) minmax\(0,1fr\)/);
+  assert.match(css, /@media \(max-width:56rem\)\{\s*\.landing-compact \.video-points-layout\{grid-template-columns:minmax\(0,1fr\)\}/);
+  // Sequential popup: current popped+ticked, done ticked normal, next dim.
+  assert.match(landing, /setVideoPhase\(\(phase\) => \(phase \+ 1\) % \(VIDEO_POINTS\.length \+ 1\)\)/);
+  assert.match(landing, /videoAllDone \|\| index < videoPhase/);
+  assert.match(css, /\.video-point\.is-current\{opacity:1;transform:translateY\(-\.25rem\) scale\(1\.03\)/);
+  assert.match(css, /\.video-point\.is-current \.video-point-tick\{background:var\(--primary\)/);
+  assert.match(css, /\.video-point\.is-done\{opacity:\.92;transform:none/);
+  assert.match(css, /\.video-point\.is-done \.video-point-tick\{background:var\(--primary\)/);
+  // Visible only, no hover pause, reduced motion all ticked.
+  assert.match(landing, /videoSectionRef/);
+  assert.match(landing, /if \(!videoInView \|\| startReducedMotion \|\| startTabHidden\) return undefined;/);
+  assert.doesNotMatch(landing, /videoPaused/);
+  assert.match(landing, /const videoAllDone = startReducedMotion \|\| videoPhase >= VIDEO_POINTS\.length;/);
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\s*\.landing-compact \.video-point/);
+  const videoCss = css.slice(css.indexOf("See it working bullets"));
+  assert.doesNotMatch(videoCss, /gradient|blur\(/);
+});

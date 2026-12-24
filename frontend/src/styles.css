@@ -13216,3 +13216,25 @@ table th {
   .landing-compact .onboarding-step,.landing-compact .onboarding-step-num,.landing-compact .onboarding-fill{transition:none!important}
   .landing-compact .onboarding-step{opacity:1;transform:none}
 }
+
+/* See it working bullets (owner-approved 24 Dec 2026): video left,
+   video options point-wise right. Bullets pop up top-to-bottom,
+   ticked while popped, settle normal, next point pops; auto-loop
+   while visible (JS pauses off-screen/hidden tab only, never hover).
+   Reduced motion shows all ticked. Mobile: video top, bullets below. */
+.landing-compact .video-points-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(1rem,3vw,1.75rem);align-items:center;width:100%}
+.landing-compact .video-points-layout .compact-video-frame{width:100%}
+.landing-compact .video-points{list-style:none;margin:0;padding:0;display:grid;gap:.65rem}
+.landing-compact .video-point{display:flex;align-items:center;gap:.7rem;background:var(--landing-card);border:1px solid var(--border);border-radius:.85rem;padding:.8rem .95rem;color:var(--text-muted);opacity:.55;transform:translateY(.35rem);transition:opacity .7s ease,transform .7s cubic-bezier(.22,1,.36,1),border-color .7s ease,box-shadow .7s ease,color .7s ease}
+.landing-compact .video-point-tick{width:1.6rem;height:1.6rem;border-radius:50%;border:.15rem solid var(--landing-tint-strong);display:grid;place-items:center;color:transparent;flex-shrink:0;transition:background-color .5s ease,border-color .5s ease,color .5s ease}
+.landing-compact .video-point.is-done{opacity:.92;transform:none;color:var(--dm-text-heading)}
+.landing-compact .video-point.is-done .video-point-tick{background:var(--primary);border-color:var(--primary);color:var(--primary-contrast)}
+.landing-compact .video-point.is-current{opacity:1;transform:translateY(-.25rem) scale(1.03);border-color:var(--primary);color:var(--dm-text-heading);box-shadow:0 .9rem 1.8rem rgba(var(--primary-rgb),.22)}
+.landing-compact .video-point.is-current .video-point-tick{background:var(--primary);border-color:var(--primary);color:var(--primary-contrast)}
+@media (max-width:56rem){
+  .landing-compact .video-points-layout{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){
+  .landing-compact .video-point,.landing-compact .video-point-tick{transition:none!important}
+  .landing-compact .video-point{opacity:1;transform:none}
+}
