@@ -13179,3 +13179,39 @@ table th {
   .landing-compact .video-point,.landing-compact .video-point-tick{transition:none!important}
   .landing-compact .video-point{opacity:1;transform:none}
 }
+
+/* Pricing plans (owner-approved 24 Dec 2026): Basic / Medium (Popular) /
+   Complete, monthly or yearly with 1 month free, 1 branch in every plan,
+   multi-branch contact-us note. Medium is the prominent dark-teal card,
+   matching the comparison centre card. Mobile stacks in plan order. */
+.landing-compact .pricing-period-toggle{display:flex;justify-content:center;gap:.25rem;width:fit-content;margin:0 auto 1.75rem;padding:.25rem;background:var(--landing-card);border:1px solid var(--border);border-radius:999px}
+.landing-compact .pricing-period-toggle button{font:inherit;font-size:.9rem;font-weight:600;color:var(--text-muted);background:transparent;border:0;border-radius:999px;padding:.5rem 1.1rem;cursor:pointer;display:inline-flex;align-items:center;gap:.5rem;transition:background-color .25s ease,color .25s ease}
+.landing-compact .pricing-period-toggle button.is-active{background:var(--primary);color:var(--primary-contrast)}
+.landing-compact .pricing-free-tag{font-size:.72rem;font-weight:600;border-radius:999px;padding:.12rem .55rem;background:var(--primary-subtle);color:var(--primary-strong);white-space:nowrap}
+.landing-compact .pricing-period-toggle button.is-active .pricing-free-tag{background:var(--primary-contrast);color:var(--primary-strong)}
+.landing-compact .pricing-plans-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.85rem,2vw,1.25rem);align-items:stretch}
+.landing-compact .pricing-plan-card{position:relative;background:var(--landing-card);border:1px solid var(--border);border-radius:1rem;padding:clamp(1.1rem,2.5vw,1.5rem);display:flex;flex-direction:column}
+.landing-compact .pricing-plan-card h3{margin:0;font-size:1.2rem;font-weight:600;color:var(--dm-text-heading)}
+.landing-compact .pricing-plan-price{display:flex;align-items:baseline;flex-wrap:wrap;gap:.4rem;margin:.85rem 0 0;font-variant-numeric:tabular-nums}
+.landing-compact .pricing-plan-amount{font-size:clamp(1.7rem,3vw,2.1rem);font-weight:600;line-height:1.1;color:var(--dm-text-heading)}
+.landing-compact .pricing-plan-period{color:var(--text-muted);font-size:.92rem}
+.landing-compact .pricing-plan-note{margin:.35rem 0 1.1rem;padding-bottom:1rem;border-bottom:1px solid var(--border);color:var(--text-muted);font-size:.88rem}
+.landing-compact .pricing-plan-card ul{list-style:none;margin:0;padding:0;display:grid;gap:.65rem}
+.landing-compact .pricing-plan-card li{display:flex;gap:.55rem;align-items:flex-start;font-size:.92rem;line-height:1.45;color:var(--text-muted)}
+.landing-compact .pricing-plan-card li svg{flex-shrink:0;margin-top:.15rem;color:var(--primary-strong)}
+.landing-compact .pricing-plan-card.is-popular{background:#0a3d37;border:0.1875rem solid #2dd4bf;box-shadow:0 1.375rem 2.75rem rgba(10,61,55,.35);transform:translateY(-.625rem);padding-top:1.75rem}
+.landing-compact .pricing-plan-card.is-popular h3{color:#fff;font-size:1.35rem}
+.landing-compact .pricing-plan-card.is-popular .pricing-plan-amount{color:#fff}
+.landing-compact .pricing-plan-card.is-popular .pricing-plan-period,.landing-compact .pricing-plan-card.is-popular .pricing-plan-note{color:#b9ddd4}
+.landing-compact .pricing-plan-card.is-popular .pricing-plan-note{border-bottom-color:rgba(217,245,238,.28)}
+.landing-compact .pricing-plan-card.is-popular li{color:#d9f5ee}
+.landing-compact .pricing-plan-card.is-popular li svg{color:#2dd4bf}
+.landing-compact .pricing-popular-badge{position:absolute;top:-.875rem;left:50%;transform:translateX(-50%);background:#2dd4bf;color:#07332e;font-weight:600;border-radius:99px;padding:.375rem .875rem;font-size:.78rem;white-space:nowrap}
+.landing-compact .pricing-multi-branch{margin:1.75rem auto 0;text-align:center;color:var(--text-muted);font-size:.98rem}
+@media (max-width:56rem){
+  .landing-compact .pricing-plans-grid{grid-template-columns:minmax(0,1fr)}
+  .landing-compact .pricing-plan-card.is-popular{transform:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .landing-compact .pricing-period-toggle button{transition:none!important}
+}
