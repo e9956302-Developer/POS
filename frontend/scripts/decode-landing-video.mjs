@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_VIDEOS_DIR = join(here, "..", "public", "videos");
+export const DEFAULT_PUBLIC_DIR = join(here, "..", "public");
 export const MANIFEST = JSON.parse(
   readFileSync(join(here, "landing-video-manifest.json"), "utf8"),
 );
@@ -35,15 +36,15 @@ export function chunkNamesFor(videosDir, name) {
     .sort();
 }
 
-export function decodeLandingVideo(videosDir = DEFAULT_VIDEOS_DIR, manifest = MANIFEST) {
+function decodeEntries(dir, entries, label) {
   const results = [];
-  for (const entry of manifest.files) {
-    const target = join(videosDir, entry.name);
-    const chunks = chunkNamesFor(videosDir, entry.name);
+  for (const entry of entries) {
+    const target = join(dir, entry.name);
+    const chunks = chunkNamesFor(dir, entry.name);
     let buffer;
     if (chunks.length > 0) {
       const base64 = chunks
-        .map((chunk) => readFileSync(join(videosDir, chunk), "utf8").replace(/\s+/g, ""))
+        .map((chunk) => readFileSync(join(dir, chunk), "utf8").replace(/\s+/g, ""))
         .join("");
       buffer = Buffer.from(base64, "base64");
       writeFileSync(target, buffer);
@@ -51,13 +52,13 @@ export function decodeLandingVideo(videosDir = DEFAULT_VIDEOS_DIR, manifest = MA
       buffer = readFileSync(target);
     } else {
       throw new Error(
-        `Landing video asset missing: ${entry.name} (no .b64 chunks and no binary in ${videosDir})`,
+        `Landing ${label} asset missing: ${entry.name} (no .b64 chunks and no binary in ${dir})`,
       );
     }
     const digest = sha256(buffer);
     if (buffer.length !== entry.bytes || digest !== entry.sha256) {
       throw new Error(
-        `Landing video asset mismatch: ${entry.name} decoded ${buffer.length} bytes sha256 ${digest}, ` +
+        `Landing ${label} asset mismatch: ${entry.name} decoded ${buffer.length} bytes sha256 ${digest}, ` +
           `expected ${entry.bytes} bytes sha256 ${entry.sha256}. A chunk is missing or corrupted.`,
       );
     }
@@ -66,11 +67,22 @@ export function decodeLandingVideo(videosDir = DEFAULT_VIDEOS_DIR, manifest = MA
   return results;
 }
 
+export function decodeLandingVideo(videosDir = DEFAULT_VIDEOS_DIR, manifest = MANIFEST) {
+  return decodeEntries(videosDir, manifest.files, "video");
+}
+
+// Optimized brand assets (logo.webp, favicon-64.png) travel as .b64 text
+// chunks for the same connector reason; decoded beside the old logo.png,
+// which is then pruned from dist (see vite.config.js).
+export function decodeBrandAssets(publicDir = DEFAULT_PUBLIC_DIR, manifest = MANIFEST) {
+  return decodeEntries(publicDir, manifest.brandFiles || [], "brand");
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const results = decodeLandingVideo();
+  const results = [...decodeLandingVideo(), ...decodeBrandAssets()];
   for (const result of results) {
     console.log(
-      `landing video: ${result.name} ${result.bytes} bytes from ${result.chunks} chunk(s), sha256 verified`,
+      `landing asset: ${result.name} ${result.bytes} bytes from ${result.chunks} chunk(s), sha256 verified`,
     );
   }
 }

@@ -61,15 +61,15 @@ test("contrast: menu and landing text pass 4.5:1 both themes", () => {
   assert.ok(contrast("#0f766e", "#bfe3da") >= 3, "light active indicator");
 });
 
-test("Teal Fresh animated layer: floating shapes, reveal, portal accents, reduced motion", () => {
-  assert.match(css, /@keyframes teal-float/);
-  assert.match(css, /\.landing-compact \.landing-hero::before/);
-  assert.match(css, /animation-timeline:view\(\)/);
-  assert.match(css, /@keyframes teal-reveal/);
+test("Teal Fresh animated layer lightened: no floating/reveal, portal accents, reduced motion", () => {
+  // Landing lightening 24 Dec 2026: floating shapes + scroll-reveal removed
+  // (repaint-heavy); landing motion is hero counter + jelly menu only.
+  assert.doesNotMatch(css, /@keyframes teal-float/);
+  assert.doesNotMatch(css, /animation-timeline:view\(\)/);
+  assert.doesNotMatch(css, /@keyframes teal-reveal/);
   assert.match(css, /\.top-navbar::after/);
   assert.match(css, /@keyframes teal-accent-sweep/);
   assert.match(css, /\.stat-card:hover/);
-  assert.match(css, /\.login-shell::before/);
   const reduced = css.slice(css.indexOf("Teal Fresh animated layer"), css.indexOf("Jelly menu containment"));
   assert.match(reduced, /animation:none!important/);
   assert.match(reduced, /transform:none/);
