@@ -127,6 +127,13 @@ export async function runMigrations() {
     console.error("Partners equity migration failed:", err);
     throw err;
   }
+  try {
+    const { migrateContactMessages } = await import("./migrateContactMessages.js");
+    await migrateContactMessages();
+  } catch (err) {
+    console.error("Contact messages migration failed:", err);
+    throw err;
+  }
 
   // 3. Scan migrations directory
   const migrationsDir = path.join(__dirname, "migrations");

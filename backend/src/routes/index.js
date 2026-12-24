@@ -19,12 +19,17 @@ import { transfersRouter } from "./modules/transfers.js";
 import { returnsRouter } from "./modules/returns.js";
 import { repairsRouter } from "./modules/repairs.js";
 import { employeesRouter } from "./modules/employees.js";
+import { contactPublicRouter, contactAdminRouter } from "./modules/contact.js";
 import { branchSubscriptionGuard, requireAuth, requirePermission, hasPermission } from "../middleware/auth.js";
 
 export const router = Router();
 
 router.use("/auth", authRouter);
+// Public landing contact form (demo / information / complaint etc.);
+// saved for Top Admin only, no email. Must stay before requireAuth.
+router.use("/contact", contactPublicRouter);
 router.use(requireAuth);
+router.use("/admin/contact-messages", contactAdminRouter);
 router.use("/admin", adminRouter);
 router.use(branchSubscriptionGuard);
 router.use("/branches", requirePermission("branches"), branchesRouter);
