@@ -842,9 +842,6 @@ export function LandingPage({ onGoToLogin }) {
           <div className="section-container">
             <div className="section-header">
               <h2 className="section-title">Modules</h2>
-              <p className="section-subtitle">
-                Eighteen modules in four groups, for the counter and for the owner.
-              </p>
             </div>
             <div className="module-boxes">
               {MODULE_GROUPS.map((group) => {

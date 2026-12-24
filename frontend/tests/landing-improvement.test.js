@@ -277,8 +277,10 @@ test("every landing section heading and subtext is centred on the page", () => {
   assert.match(css, /\.compact-faq-layout\{display:grid;grid-template-columns:minmax\(0,1fr\);[^}]*justify-items:center\}/);
   assert.match(css, /\.compact-contact\{max-width:44rem;margin:0 auto;display:flex;flex-direction:column;[^}]*text-align:center;/);
   // All seven section headings use the centred header/title classes.
+  // Modules subtitle removed by owner 24 Dec 2026, no replacement.
   assert.equal((landing.match(/className="section-title"/g) || []).length, 7);
-  assert.equal((landing.match(/className="section-subtitle"/g) || []).length, 7);
+  assert.equal((landing.match(/className="section-subtitle"/g) || []).length, 6);
+  assert.doesNotMatch(landing, /Eighteen modules in four groups, for the counter and for the owner\./);
   // Hero and module-box titles are not section headings and stay as designed.
   assert.match(landing, /<h1 className="hero-title">/);
   assert.doesNotMatch(css, /\.hero-title\{[^}]*text-align:center/);
