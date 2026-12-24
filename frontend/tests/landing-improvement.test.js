@@ -205,7 +205,7 @@ test("module boxes keep same size on hover, menu sticky and hoverable while scro
   assert.match(landing, /onMouseMove=\{\(event\) => \{/);
 });
 
-test("starting steps highlight sequentially, auto-loop, pause and reduced motion", () => {
+test("starting steps highlight sequentially, auto-loop while watched, reduced motion", () => {
   // Existing content preserved, in order.
   for (const title of ["Company and branch", "Staff and roles", "Opening stock and khata", "Counter work"]) {
     assert.match(landing, new RegExp(title));
@@ -219,12 +219,14 @@ test("starting steps highlight sequentially, auto-loop, pause and reduced motion
   assert.match(landing, /"--start-progress": `\$\{startProgress\}%`/);
   assert.match(css, /\.onboarding-fill\{[^}]*width:var\(--start-progress,0%\)/);
   assert.match(css, /\.onboarding-step\.is-current \.onboarding-step-num\{[^}]*background:var\(--primary\)/);
-  // Auto-loop only while visible; pause off-screen, hover, focus, hidden tab.
+  // Auto-loop while visible, including while the cursor rests over
+  // the section: hover/focus must never pause it (scrolling the
+  // section under a stationary cursor froze the loop, 24 Dec 2026).
+  // Pause only off-screen or hidden tab.
   assert.match(landing, /startSectionRef/);
-  assert.match(landing, /if \(!startInView \|\| startPaused \|\| startReducedMotion \|\| startTabHidden\) return undefined;/);
-  assert.match(landing, /onMouseEnter=\{\(\) => setStartPaused\(true\)\}/);
-  assert.match(landing, /onMouseLeave=\{\(\) => setStartPaused\(false\)\}/);
-  assert.match(landing, /onFocus=\{\(\) => setStartPaused\(true\)\}/);
+  assert.match(landing, /if \(!startInView \|\| startReducedMotion \|\| startTabHidden\) return undefined;/);
+  assert.doesNotMatch(landing, /startPaused/);
+  assert.match(landing, /\{ threshold: 0\.15 \}/);
   assert.match(landing, /visibilitychange/);
   // Reduced motion: all steps highlighted, no loop, no transitions.
   assert.match(landing, /const startAllDone = startReducedMotion \|\| startPhase >= START_STEPS\.length;/);
@@ -265,8 +267,10 @@ test("module boxes smaller, all equal, point-wise text only", () => {
 });
 
 test("every landing section heading and subtext is centred on the page", () => {
-  assert.match(css, /\.landing-compact \.section-header\{margin:0 auto 1\.5rem;max-width:44rem;text-align:center\}/);
-  assert.match(css, /\.landing-compact \.section-header \.section-title,\.landing-compact \.section-header \.section-subtitle\{text-align:center;margin-left:auto;margin-right:auto\}/);
+  assert.match(css, /\.landing-compact \.section-header\{margin:0 auto 1\.5rem;max-width:44rem;text-align:center;display:flex;flex-direction:column;align-items:center\}/);
+  // Heading own line centre, subtext next line centre below it.
+  assert.match(css, /\.landing-compact \.section-header \.section-title,\.landing-compact \.section-header \.section-subtitle\{display:block;width:100%;text-align:center;margin-left:auto;margin-right:auto\}/);
+  assert.match(css, /\.compact-contact \.section-title,\.compact-contact \.section-subtitle\{display:block;width:100%;text-align:center/);
   // Video and FAQ headers span the full section width above their content,
   // not a side column, so the heading sits at the centre of the page.
   assert.match(css, /\.compact-video-layout\{display:grid;grid-template-columns:minmax\(0,1fr\);[^}]*justify-items:center\}/);
