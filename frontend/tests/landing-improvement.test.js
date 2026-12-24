@@ -37,7 +37,7 @@ test("compact landing is broader than mobile shops and sections are in order", (
   assert.match(landing, /landing-compact/);
   assert.match(landing, /shops, traders and growing businesses/);
   assert.doesNotMatch(landing, /Built for phone shops|for mobile shops|mobile phone shops/i);
-  const order = ['id="pos-demo"', 'id="video-tour"', 'id="modules"', 'id="start"', 'id="features"', 'id="faq"'];
+  const order = ['id="pos-demo"', 'id="video-tour"', 'id="modules"', 'id="start"', 'id="features"', 'id="pricing"', 'id="faq"'];
   const positions = order.map((marker) => landing.indexOf(marker));
   assert.ok(positions.every((pos) => pos >= 0));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
@@ -123,7 +123,7 @@ test("compact landing is broader than mobile shops and sections are in order", (
   assert.match(landing, /landing-compact/);
   assert.match(landing, /shops, traders and growing businesses/);
   assert.doesNotMatch(landing, /Built for phone shops|for mobile shops|mobile phone shops/i);
-  const order = ['id="pos-demo"', 'id="video-tour"', 'id="modules"', 'id="start"', 'id="features"', 'id="faq"'];
+  const order = ['id="pos-demo"', 'id="video-tour"', 'id="modules"', 'id="start"', 'id="features"', 'id="pricing"', 'id="faq"'];
   const positions = order.map((marker) => landing.indexOf(marker));
   assert.ok(positions.every((pos) => pos >= 0));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
@@ -163,7 +163,8 @@ test("modules: shrink-title boxes with bg images, sub-modules inside, one open",
   assert.match(landing, /className="module-sub"/);
   assert.match(landing, /"--sub-index": index/);
   assert.match(landing, /mod\.features\.map/);
-  assert.equal((landing.match(/features: \[/g) || []).length, 18);
+  const moduleGroups = landing.slice(landing.indexOf("const MODULE_GROUPS"), landing.indexOf("const COMPARISON_ROWS"));
+  assert.equal((moduleGroups.match(/features: \[/g) || []).length, 18);
   for (const label of ["Counter (5)", "Stock (4)", "Money (4)", "Owner control (5)"]) {
     assert.ok(landing.includes(label), label);
   }
@@ -253,7 +254,8 @@ test("module boxes smaller, all equal, point-wise text only", () => {
   assert.doesNotMatch(landing, /module-box-line|group\.line|mod\.desc/);
   assert.doesNotMatch(css, /module-box-line|module-sub>p/);
   // All 18 sub-modules, exactly two short points each.
-  const featureLists = [...landing.matchAll(/features: \[([^\]]*)\]/g)];
+  const moduleGroups = landing.slice(landing.indexOf("const MODULE_GROUPS"), landing.indexOf("const COMPARISON_ROWS"));
+  const featureLists = [...moduleGroups.matchAll(/features: \[([^\]]*)\]/g)];
   assert.equal(featureLists.length, 18);
   for (const [, list] of featureLists) {
     const points = [...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -276,10 +278,10 @@ test("every landing section heading and subtext is centred on the page", () => {
   assert.match(css, /\.compact-video-layout\{display:grid;grid-template-columns:minmax\(0,1fr\);[^}]*justify-items:center\}/);
   assert.match(css, /\.compact-faq-layout\{display:grid;grid-template-columns:minmax\(0,1fr\);[^}]*justify-items:center\}/);
   assert.match(css, /\.compact-contact\{max-width:44rem;margin:0 auto;display:flex;flex-direction:column;[^}]*text-align:center;/);
-  // All six section headings (Pricing and contact removed by owner 24 Dec 2026) use the centred header/title classes.
+  // All seven section headings (Pricing plans added back by owner 24 Dec 2026) use the centred header/title classes.
   // Modules subtitle removed by owner 24 Dec 2026, no replacement.
-  assert.equal((landing.match(/className="section-title"/g) || []).length, 6);
-  assert.equal((landing.match(/className="section-subtitle"/g) || []).length, 5);
+  assert.equal((landing.match(/className="section-title"/g) || []).length, 7);
+  assert.equal((landing.match(/className="section-subtitle"/g) || []).length, 6);
   assert.doesNotMatch(landing, /Eighteen modules in four groups, for the counter and for the owner\./);
   // Hero and module-box titles are not section headings and stay as designed.
   assert.match(landing, /<h1 className="hero-title">/);
@@ -333,4 +335,46 @@ test("see it working: video left, bullets right pop ticked sequentially", () => 
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\s*\.landing-compact \.video-point/);
   const videoCss = css.slice(css.indexOf("See it working bullets"));
   assert.doesNotMatch(videoCss, /gradient|blur\(/);
+});
+
+test("pricing plans: three tiers, monthly/yearly 1 month free, 1 branch, multi-branch contact", () => {
+  // Menu and footer share NAV_LINKS, so the Pricing link is back in both.
+  assert.match(landing, /\["#pricing", "Pricing"\]/);
+  assert.match(landing, /id="pricing"/);
+  assert.ok(landing.indexOf('id="features"') < landing.indexOf('id="pricing"'));
+  assert.ok(landing.indexOf('id="pricing"') < landing.indexOf('id="faq"'));
+  // Exact owner prices: monthly, yearly = 11 months (1 month free).
+  for (const [name, monthly, yearly] of [["Basic", 2500, 27500], ["Medium", 4000, 44000], ["Complete", 6000, 66000]]) {
+    assert.match(landing, new RegExp(`name: "${name}",\\s*monthly: ${monthly},\\s*yearly: ${yearly}`));
+    assert.equal(yearly, monthly * 11);
+  }
+  assert.match(landing, /name: "Medium",[\s\S]*?popular: true/);
+  assert.match(landing, /pricing-popular-badge">Popular/);
+  // Feature split as approved, point-wise.
+  for (const feature of [
+    "1 branch", "Billing and receipts", "Stock by IMEI / barcode / SKU",
+    "Customer khata", "Basic sales report",
+    "Everything in Basic", "Purchases and supplier khata",
+    "Repairs and returns", "Expenses and profit & loss",
+    "Staff roles and permissions",
+    "Everything in Medium", "Partner shares and dividends",
+    "Advance payment allocation", "Audit log", "All reports",
+  ]) assert.ok(landing.includes(`"${feature}"`), feature);
+  assert.equal((landing.match(/"1 branch"/g) || []).length, 3);
+  // Monthly/Yearly toggle, yearly tagged 1 month free, pressed state.
+  assert.match(landing, /const \[pricingPeriod, setPricingPeriod\] = useState\("monthly"\)/);
+  assert.match(landing, /aria-label="Billing period"/);
+  assert.match(landing, /aria-pressed=\{pricingPeriod === "monthly"\}/);
+  assert.match(landing, /aria-pressed=\{pricingPeriod === "yearly"\}/);
+  assert.match(landing, /pricing-free-tag">1 month free/);
+  assert.match(landing, /Each plan includes 1 branch\. Yearly billing gives 1 month free\./);
+  assert.match(landing, /For multi-branch in any plan, contact us\./);
+  // Centre heading/subtext separate lines via the shared section header.
+  assert.match(landing, /<h2 className="section-title">Pricing plans<\/h2>/);
+  // Medium prominent dark teal, mobile stacks in plan order.
+  assert.match(css, /\.pricing-plans-grid\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(css, /\.pricing-plan-card\.is-popular\{background:#0a3d37;border:0\.1875rem solid #2dd4bf/);
+  assert.match(css, /@media \(max-width:56rem\)\{\s*\.landing-compact \.pricing-plans-grid\{grid-template-columns:minmax\(0,1fr\)\}/);
+  const pricingCss = css.slice(css.indexOf("Pricing plans (owner-approved"));
+  assert.doesNotMatch(pricingCss, /gradient|blur\(/);
 });

@@ -32,6 +32,7 @@ const NAV_LINKS = [
   ["#modules", "Modules"],
   ["#start", "Starting"],
   ["#features", "Comparison"],
+  ["#pricing", "Pricing"],
   ["#faq", "Questions"],
 ];
 
@@ -138,6 +139,51 @@ const VIDEO_POINTS = [
   "Khata, dues and payments clear",
   "Repairs, returns and partner shares",
   "Branches, staff access and Day/Night",
+];
+
+// Pricing plans (owner-approved 24 Dec 2026): monthly prices, yearly is
+// 11 months paid with 1 month free. Every plan includes 1 branch;
+// multi-branch in any plan is contact-us.
+const PRICING_PLANS = [
+  {
+    name: "Basic",
+    monthly: 2500,
+    yearly: 27500,
+    features: [
+      "1 branch",
+      "Billing and receipts",
+      "Stock by IMEI / barcode / SKU",
+      "Customer khata",
+      "Basic sales report",
+    ],
+  },
+  {
+    name: "Medium",
+    monthly: 4000,
+    yearly: 44000,
+    popular: true,
+    features: [
+      "1 branch",
+      "Everything in Basic",
+      "Purchases and supplier khata",
+      "Repairs and returns",
+      "Expenses and profit & loss",
+      "Staff roles and permissions",
+    ],
+  },
+  {
+    name: "Complete",
+    monthly: 6000,
+    yearly: 66000,
+    features: [
+      "1 branch",
+      "Everything in Medium",
+      "Partner shares and dividends",
+      "Advance payment allocation",
+      "Audit log",
+      "All reports",
+    ],
+  },
 ];
 
 const START_STEPS = [
@@ -304,6 +350,7 @@ export function LandingPage({ onGoToLogin }) {
   }, []);
 
   const [openFaq, setOpenFaq] = useState(0);
+  const [pricingPeriod, setPricingPeriod] = useState("monthly");
   const [openModuleGroup, setOpenModuleGroup] = useState(null);
   const [cartItems, setCartItems] = useState([
     { ...SAMPLE_PRODUCTS[0], qty: 1 },
@@ -1002,6 +1049,68 @@ export function LandingPage({ onGoToLogin }) {
                 </ul>
               </article>
             </div>
+          </div>
+        </section>
+
+        <section className="landing-section pricing-section" id="pricing">
+          <div className="section-container">
+            <div className="section-header">
+              <h2 className="section-title">Pricing plans</h2>
+              <p className="section-subtitle">
+                Each plan includes 1 branch. Yearly billing gives 1 month free.
+              </p>
+            </div>
+            <div className="pricing-period-toggle" role="group" aria-label="Billing period">
+              <button
+                type="button"
+                className={pricingPeriod === "monthly" ? "is-active" : ""}
+                aria-pressed={pricingPeriod === "monthly"}
+                onClick={() => setPricingPeriod("monthly")}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                className={pricingPeriod === "yearly" ? "is-active" : ""}
+                aria-pressed={pricingPeriod === "yearly"}
+                onClick={() => setPricingPeriod("yearly")}
+              >
+                Yearly
+                <span className="pricing-free-tag">1 month free</span>
+              </button>
+            </div>
+            <div className="pricing-plans-grid">
+              {PRICING_PLANS.map((plan) => (
+                <article
+                  key={plan.name}
+                  className={plan.popular ? "pricing-plan-card is-popular" : "pricing-plan-card"}
+                >
+                  {plan.popular && <span className="pricing-popular-badge">Popular</span>}
+                  <h3>{plan.name}</h3>
+                  <p className="pricing-plan-price">
+                    <span className="pricing-plan-amount">
+                      Rs. {(pricingPeriod === "yearly" ? plan.yearly : plan.monthly).toLocaleString()}
+                    </span>
+                    <span className="pricing-plan-period">
+                      / {pricingPeriod === "yearly" ? "year" : "month"}
+                    </span>
+                  </p>
+                  <p className="pricing-plan-note">
+                    {pricingPeriod === "yearly"
+                      ? "1 month free included"
+                      : `or Rs. ${plan.yearly.toLocaleString()} / year, 1 month free`}
+                  </p>
+                  <ul>
+                    {plan.features.map((feature) => (
+                      <li key={feature}><Check size={16} aria-hidden="true" /><span>{feature}</span></li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
+            <p className="pricing-multi-branch">
+              Need more than one branch? For multi-branch in any plan, contact us.
+            </p>
           </div>
         </section>
 

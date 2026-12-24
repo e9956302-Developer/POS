@@ -39,8 +39,10 @@ test("unverified claims are absent", () => {
   for (const claim of claims) assert.doesNotMatch(landing, claim, String(claim));
 });
 
-test("pricing and contact section removed with its menu/footer links", () => {
-  assert.doesNotMatch(landing, /id="pricing"|#pricing|Pricing and contact|Contact us for a quote/);
+test("pricing plans section present, old pricing/contact copy absent", () => {
+  assert.match(landing, /id="pricing"/);
+  assert.match(landing, /\["#pricing", "Pricing"\]/);
+  assert.doesNotMatch(landing, /Pricing and contact|Contact us for a quote/);
 });
 
 test("no emoji, gradient, glow or floating-badge slop in landing or login", () => {
