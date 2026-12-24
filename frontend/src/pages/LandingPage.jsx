@@ -46,6 +46,8 @@ const SAMPLE_PRODUCTS = [
 const MODULE_GROUPS = [
   {
     key: "counter",
+    name: "Counter",
+    image: "/module-counter.webp",
     label: "Counter (5)",
     line: "Sale, return, repair, quote and label work at the counter.",
     modules: [
@@ -58,6 +60,8 @@ const MODULE_GROUPS = [
   },
   {
     key: "stock",
+    name: "Stock",
+    image: "/module-stock.webp",
     label: "Stock (4)",
     line: "Items by barcode or SKU, handsets by IMEI, purchases and transfers.",
     modules: [
@@ -69,6 +73,8 @@ const MODULE_GROUPS = [
   },
   {
     key: "money",
+    name: "Money",
+    image: "/module-money.webp",
     label: "Money (4)",
     line: "Ledgers, cash register, expenses and partner accounts in rupees.",
     modules: [
@@ -80,6 +86,8 @@ const MODULE_GROUPS = [
   },
   {
     key: "owner",
+    name: "Owner Control",
+    image: "/module-owner.webp",
     label: "Owner control (5)",
     line: "Reports, branches, staff, permissions and customer messages.",
     modules: [
@@ -285,7 +293,7 @@ export function LandingPage({ onGoToLogin }) {
   }, []);
 
   const [openFaq, setOpenFaq] = useState(0);
-  const [openModule, setOpenModule] = useState(null);
+  const [openModuleGroup, setOpenModuleGroup] = useState(null);
   const [cartItems, setCartItems] = useState([
     { ...SAMPLE_PRODUCTS[0], qty: 1 },
     { ...SAMPLE_PRODUCTS[2], qty: 1 },
@@ -729,64 +737,85 @@ export function LandingPage({ onGoToLogin }) {
                 Eighteen modules in four groups, for the counter and for the owner.
               </p>
             </div>
-            <div className="compact-module-groups">
-              {MODULE_GROUPS.map((group) => (
-                <article key={group.key} className="compact-module-group">
-                  <h3>{group.label}</h3>
-                  <ul>
-                    {group.modules.map((mod) => {
-                      const Icon = mod.Icon;
-                      const isOpen = openModule === mod.title;
-                      const popupId = `module-popup-${mod.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-                      return (
-                        <li
-                          key={mod.title}
-                          data-category={mod.category}
-                          className={isOpen ? "module-item is-open" : "module-item"}
-                          onMouseEnter={() => setOpenModule(mod.title)}
-                          onMouseLeave={() => setOpenModule((prev) => (prev === mod.title ? null : prev))}
-                          onFocus={() => setOpenModule(mod.title)}
-                          onBlur={(event) => {
-                            if (!event.currentTarget.contains(event.relatedTarget)) {
-                              setOpenModule((prev) => (prev === mod.title ? null : prev));
-                            }
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key === "Escape") setOpenModule(null);
-                          }}
-                        >
-                          <button
-                            type="button"
-                            className="module-name-btn"
-                            aria-expanded={isOpen}
-                            aria-controls={popupId}
-                            onClick={() => {
-                              const coarse = typeof window !== "undefined"
-                                && typeof window.matchMedia === "function"
-                                && window.matchMedia("(hover: none)").matches;
-                              setOpenModule((prev) => (coarse && prev === mod.title ? null : mod.title));
-                            }}
-                          >
-                            <span className="module-icon"><Icon size={17} /></span>
-                            <strong>{mod.title}</strong>
-                          </button>
-                          {isOpen && (
-                            <div className="module-popup" id={popupId} role="region" aria-label={`${mod.title} features`}>
-                              <strong>{mod.title}</strong>
-                              <p>{mod.desc}</p>
-                              <ul>
-                                {mod.features.map((feature) => (
-                                  <li key={feature}><Check size={14} /> {feature}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </article>
-              ))}
+            <div className="module-boxes">
+              {MODULE_GROUPS.map((group) => {
+                const isOpen = openModuleGroup === group.key;
+                const subsId = `module-subs-${group.key}`;
+                return (
+                  <article
+                    key={group.key}
+                    className={isOpen ? "module-box is-open" : "module-box"}
+                    onMouseEnter={() => setOpenModuleGroup(group.key)}
+                    onMouseLeave={() => setOpenModuleGroup((prev) => (prev === group.key ? null : prev))}
+                    onFocus={() => setOpenModuleGroup(group.key)}
+                    onBlur={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget)) {
+                        setOpenModuleGroup((prev) => (prev === group.key ? null : prev));
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") setOpenModuleGroup(null);
+                    }}
+                  >
+                    <img
+                      className="module-box-bg"
+                      src={group.image}
+                      alt=""
+                      aria-hidden="true"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <span className="module-box-overlay" aria-hidden="true" />
+                    <button
+                      type="button"
+                      className="module-box-title"
+                      aria-expanded={isOpen}
+                      aria-controls={subsId}
+                      aria-label={`${group.name}, ${group.modules.length} modules`}
+                      onClick={() => {
+                        const coarse = typeof window !== "undefined"
+                          && typeof window.matchMedia === "function"
+                          && window.matchMedia("(hover: none)").matches;
+                        setOpenModuleGroup((prev) => (coarse && prev === group.key ? null : group.key));
+                      }}
+                    >
+                      {group.name}
+                    </button>
+                    <div
+                      className="module-subs"
+                      id={subsId}
+                      role="region"
+                      aria-label={`${group.name} sub-modules`}
+                      aria-hidden={!isOpen}
+                    >
+                      <div className="module-subs-inner">
+                        <p className="module-box-line">{group.line}</p>
+                        <ul>
+                          {group.modules.map((mod, index) => {
+                            const Icon = mod.Icon;
+                            return (
+                              <li
+                                key={mod.title}
+                                data-category={mod.category}
+                                className="module-sub"
+                                style={{ "--sub-index": index }}
+                              >
+                                <strong><span className="module-icon"><Icon size={16} /></span>{mod.title}</strong>
+                                <p>{mod.desc}</p>
+                                <ul className="module-sub-features">
+                                  {mod.features.map((feature) => (
+                                    <li key={feature}><Check size={13} /> {feature}</li>
+                                  ))}
+                                </ul>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>

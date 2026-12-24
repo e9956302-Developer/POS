@@ -42,7 +42,7 @@ test("compact landing is broader than mobile shops and sections are in order", (
   assert.ok(positions.every((pos) => pos >= 0));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
   assert.match(css, /\.landing-compact \.landing-nav\{position:sticky/);
-  assert.match(css, /\.compact-module-groups\{display:grid/);
+  assert.match(css, /\.module-boxes\{display:grid/);
 });
 test("hero copy is the approved broader-business text in two paragraphs", () => {
   const copy = landing.replace(/\s+/g, " ");
@@ -128,7 +128,7 @@ test("compact landing is broader than mobile shops and sections are in order", (
   assert.ok(positions.every((pos) => pos >= 0));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
   assert.match(css, /\.landing-compact \.landing-nav\{position:sticky/);
-  assert.match(css, /\.compact-module-groups\{display:grid/);
+  assert.match(css, /\.module-boxes\{display:grid/);
 });
 test("hero copy is the approved broader-business text in two paragraphs", () => {
   const copy = landing.replace(/\s+/g, " ");
@@ -140,31 +140,44 @@ test("hero copy is the approved broader-business text in two paragraphs", () => 
   assert.match(css, /\.hero-copy \.hero-description-secondary\{[^}]*font-size:1rem/);
 });
 
-test("modules: names only normally, wide feature popup on hover focus tap, one open", () => {
-  // Normal state renders name buttons only; description/features live in popup.
-  assert.match(landing, /className="module-name-btn"/);
+test("modules: shrink-title boxes with bg images, sub-modules inside, one open", () => {
+  // Four main boxes, each with its generated background image, lazy loaded.
+  for (const img of ["/module-counter.webp", "/module-stock.webp", "/module-money.webp", "/module-owner.webp"]) {
+    assert.ok(landing.includes(`image: "${img}"`), img);
+  }
+  assert.match(landing, /className="module-box-bg"[\s\S]*?loading="lazy"[\s\S]*?decoding="async"/);
+  assert.match(landing, /className="module-box-title"/);
   assert.match(landing, /aria-expanded=\{isOpen\}/);
-  assert.match(landing, /aria-controls=\{popupId\}/);
-  assert.doesNotMatch(landing, /<small>\{mod\.desc\}<\/small>/);
+  assert.match(landing, /aria-controls=\{subsId\}/);
   // Hover, keyboard focus and tap all open; leave, blur and Esc close.
-  assert.match(landing, /onMouseEnter=\{\(\) => setOpenModule\(mod\.title\)\}/);
-  assert.match(landing, /onMouseLeave=\{\(\) => setOpenModule/);
-  assert.match(landing, /onFocus=\{\(\) => setOpenModule\(mod\.title\)\}/);
+  assert.match(landing, /onMouseEnter=\{\(\) => setOpenModuleGroup\(group\.key\)\}/);
+  assert.match(landing, /onMouseLeave=\{\(\) => setOpenModuleGroup/);
+  assert.match(landing, /onFocus=\{\(\) => setOpenModuleGroup\(group\.key\)\}/);
   assert.match(landing, /event\.key === "Escape"/);
   assert.match(landing, /matchMedia\("\(hover: none\)"\)/);
-  // One open at a time: single openModule state.
-  assert.match(landing, /const \[openModule, setOpenModule\] = useState\(null\)/);
-  assert.match(landing, /const isOpen = openModule === mod\.title/);
-  // Popup shows description plus full feature list, wide overlay, no jump.
-  assert.match(landing, /className="module-popup"/);
+  // One open at a time: single openModuleGroup state.
+  assert.match(landing, /const \[openModuleGroup, setOpenModuleGroup\] = useState\(null\)/);
+  assert.match(landing, /const isOpen = openModuleGroup === group\.key/);
+  // Sub-module detail boxes inside: title, description, full features, staggered.
+  assert.match(landing, /className="module-subs"/);
+  assert.match(landing, /className="module-sub"/);
+  assert.match(landing, /"--sub-index": index/);
   assert.match(landing, /mod\.features\.map/);
-  assert.match(css, /\.module-popup\{position:absolute/);
-  assert.match(css, /width:min\(22rem,calc\(100vw - 3rem\)\)/);
-  assert.match(css, /nth-child\(4\) \.module-popup\{left:auto;right:0\}/);
-  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.landing-compact \.module-popup\{animation:none!important\}/);
-  // All four groups complete with features on every module.
+  assert.equal((landing.match(/features: \[/g) || []).length, 18);
   for (const label of ["Counter (5)", "Stock (4)", "Money (4)", "Owner control (5)"]) {
     assert.ok(landing.includes(label), label);
   }
-  assert.equal((landing.match(/features: \[/g) || []).length, 18);
+  // Big name centre normally, shrinks top-left slow/smooth when open.
+  assert.match(css, /\.module-box-title\{position:absolute;left:50%;top:50%;transform:translate\(-50%,-50%\);[^}]*font-size:clamp\(2rem,4\.5vw,3rem\)/);
+  assert.match(css, /\.module-box\.is-open \.module-box-title\{left:\.65rem;top:\.65rem;transform:translate\(0,0\);font-size:1\.15rem\}/);
+  assert.match(css, /transition:left \.85s cubic-bezier/);
+  assert.match(css, /\.module-box\.is-open \.module-sub\{opacity:1;transform:none;transition-delay:calc\(\.15s \+ var\(--sub-index,0\)\*\.12s\)\}/);
+  // Flat overlay for contrast, no gradient, no blur in module boxes.
+  assert.match(css, /\.module-box-overlay\{[^}]*background:rgba\(8,47,43,\.45\)/);
+  assert.match(css, /\.module-box\.is-open \.module-box-overlay\{background:rgba\(8,47,43,\.72\)\}/);
+  const moduleCss = css.slice(css.indexOf("Landing modules shrink-title"), css.indexOf("Landing lightening: lazy portal"));
+  assert.doesNotMatch(moduleCss, /gradient|blur\(/);
+  // Reduced motion instant, mobile single column.
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.landing-compact \.module-box-bg/);
+  assert.match(css, /@media \(max-width:56rem\)\{\.landing-compact \.module-boxes\{grid-template-columns:minmax\(0,1fr\)\}/);
 });

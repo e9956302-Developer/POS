@@ -73,7 +73,7 @@ test("optimized brand assets decode byte-identical from b64 chunks", () => {
       copyFileSync(join(publicDir, file), join(dir, file));
     }
     const results = decodeBrandAssets(dir);
-    assert.deepEqual(results.map((r) => r.name), ["logo.webp", "favicon-64.png", "login-bg.webp", "login-bg-mobile.webp"]);
+    assert.deepEqual(results.map((r) => r.name), ["logo.webp", "favicon-64.png", "login-bg.webp", "login-bg-mobile.webp", "module-counter.webp", "module-stock.webp", "module-money.webp", "module-owner.webp"]);
     for (const entry of MANIFEST.brandFiles) {
       const result = results.find((r) => r.name === entry.name);
       assert.equal(result.sha256, entry.sha256, entry.name);

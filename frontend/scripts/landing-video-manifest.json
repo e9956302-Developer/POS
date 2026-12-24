@@ -36,6 +36,26 @@
       "name": "login-bg-mobile.webp",
       "bytes": 23408,
       "sha256": "11d2dcdcc7634040bd7fd7e38c32af44ea6c475b816eb49183735f5f143ba031"
+    },
+    {
+      "name": "module-counter.webp",
+      "bytes": 27930,
+      "sha256": "a6343fade88e1ebcecba448fdab9bfb6de589e46df3da19f2a4b2e16c640240d"
+    },
+    {
+      "name": "module-stock.webp",
+      "bytes": 37982,
+      "sha256": "98cd8faa98108fb72d51a4a71e01f8d30c957c2f871c9b56b9624cafbcefefc1"
+    },
+    {
+      "name": "module-money.webp",
+      "bytes": 26050,
+      "sha256": "de2bbc423f63a8813a4148836df87da51c0790a0dcaaa9f6a774636001d3c114"
+    },
+    {
+      "name": "module-owner.webp",
+      "bytes": 24872,
+      "sha256": "b3ff928eb09d1a001efb0de9f795c07d8c3bb4b8a2aedbdb574f827d6aaf6516"
     }
   ]
 }
