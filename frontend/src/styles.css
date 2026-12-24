@@ -11242,312 +11242,14 @@ body.lang-ur,
 
 
 
-/* ==========================================================================
-   Landing Page: 3-Video Showcase Theater & Video Gallery
-   ========================================================================== */
+/* Landing video section: flat teal surface, no gradient/blur glow
+   (owner 24 Dec 2026: gradient behind video looked bad + blur repaint
+   made scrolling heavy). Dead 3-video gallery CSS removed with it. */
 .video-showcase-section {
-  background: var(--dm-bg-section);
-  border-top: 1px solid var(--dm-border-subtle);
-  border-bottom: 1px solid var(--dm-border-subtle);
-  position: relative;
-  overflow: hidden;
+  background: var(--landing-paper);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
-
-.video-showcase-section::before {
-  content: "";
-  position: absolute;
-  top: -150px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 900px;
-  height: 400px;
-  background: var(--surface-strong);
-  filter: blur(60px);
-  pointer-events: none;
-}
-
-.video-tabs-wrapper {
-  display: flex;
-  gap: 0.75rem;
-  justify-content: center;
-  flex-wrap: wrap;
-  margin-bottom: 2rem;
-}
-
-.video-tab-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.75rem 1.25rem;
-  border-radius: 9999px;
-  background: var(--dm-bg-card);
-  border: 1px solid var(--dm-border-card);
-  color: var(--dm-text-muted);
-  font-size: 0.88rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1), color 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: var(--dm-shadow-card);
-}
-
-.video-tab-btn:hover {
-  background: var(--dm-bg-card-hover);
-  color: var(--dm-text-heading);
-  border-color: var(--dm-border-accent);
-  transform: translateY(-2px);
-}
-
-.video-tab-btn.active {
-  background: var(--dm-bg-card-hover);
-  color: var(--dm-accent);
-  border-color: var(--dm-accent);
-  box-shadow: none;
-}
-
-.video-tab-badge {
-  font-size: 0.68rem;
-  font-weight: 600;
-  padding: 0.15rem 0.5rem;
-  border-radius: 9999px;
-  background: var(--dm-bg-pill);
-  color: inherit;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.video-theater-wrapper {
-  background: var(--dm-bg-card);
-  border: 1px solid var(--dm-border-card);
-  border-radius: 24px;
-  padding: 1.5rem;
-  box-shadow: var(--dm-shadow-elevated);
-  margin-bottom: 3rem;
-}
-
-.video-player-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: var(--bg);
-  border-radius: 16px;
-  overflow: hidden;
-  border: 1px solid var(--dm-border-card);
-  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.8);
-  position: relative;
-}
-
-.video-player-container.landscape {
-  aspect-ratio: 16 / 9;
-  width: 100%;
-  max-height: 640px;
-}
-
-.video-player-container.portrait {
-  width: 380px;
-  max-width: 100%;
-  aspect-ratio: 9 / 16;
-  margin: 0 auto;
-  border-radius: 28px;
-  border: 3px solid rgba(56, 189, 248, 0.3);
-  box-shadow: none;
-}
-
-.video-player-container video {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-  background: var(--bg);
-}
-
-.video-meta-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  padding-top: 1.5rem;
-}
-
-@media (min-width: 768px) {
-  .video-meta-bar {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
-}
-
-.video-meta-details {
-  flex: 1;
-}
-
-.video-meta-title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 0.4rem;
-}
-
-.video-meta-title {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--dm-text-heading);
-  margin: 0;
-}
-
-.video-meta-desc {
-  font-size: 0.9rem;
-  color: var(--dm-text-muted);
-  line-height: 1.5;
-  margin: 0 0 0.75rem;
-}
-
-.video-meta-pills {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.video-feature-pill {
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.2rem 0.65rem;
-  border-radius: 6px;
-  background: var(--dm-bg-card-subtle);
-  border: 1px solid var(--dm-border-subtle);
-  color: var(--dm-text-body);
-}
-
-.video-download-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.65rem 1.25rem;
-  border-radius: 10px;
-  background: rgba(14, 165, 233, 0.15);
-  border: 1px solid rgba(14, 165, 233, 0.35);
-  color: var(--dm-accent);
-  font-size: 0.82rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.2s ease;
-  white-space: nowrap;
-}
-
-.video-download-btn:hover {
-  background: var(--dm-primary);
-  color: var(--primary-contrast);
-  box-shadow: var(--shadow-sm);
-}
-
-.video-card-grid {
-  display: grid;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
-  gap: 1.5rem;
-}
-
-@media (min-width: 768px) {
-  .video-card-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.video-grid-card {
-  background: var(--dm-bg-card);
-  border: 1px solid var(--dm-border-card);
-  border-radius: 18px;
-  padding: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  cursor: pointer;
-  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, opacity 0.25s ease, transform 0.25s ease;
-  position: relative;
-  overflow: hidden;
-  box-shadow: var(--dm-shadow-card);
-}
-
-.video-grid-card:hover {
-  background: var(--dm-bg-card-hover);
-  border-color: var(--dm-border-accent);
-  transform: translateY(-4px);
-  box-shadow: var(--dm-shadow-elevated);
-}
-
-.video-grid-card.active-card {
-  border-color: var(--dm-accent);
-  box-shadow: var(--shadow-sm);
-}
-
-.video-card-preview-thumb {
-  position: relative;
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--bg);
-  border: 1px solid var(--dm-border-card);
-  aspect-ratio: 16 / 9;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 1rem;
-}
-
-.video-card-preview-thumb.portrait-thumb {
-  aspect-ratio: 16 / 9;
-  background: var(--bg);
-}
-
-.video-thumb-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.video-card-play-icon {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: rgba(14, 165, 233, 0.9);
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.1rem;
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.2s ease;
-  z-index: 2;
-}
-
-.video-grid-card:hover .video-card-play-icon {
-  transform: translate(-50%, -50%);
-}
-
-.video-card-title {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--dm-text-heading);
-  margin: 0 0 0.35rem;
-}
-
-.video-card-desc {
-  font-size: 0.8rem;
-  color: var(--dm-text-muted);
-  line-height: 1.5;
-  margin: 0 0 1rem;
-}
-
-.video-card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--dm-border-subtle);
-  font-size: 0.75rem;
-}
-
 
 /* ==========================================================================
    POS Counter Screen Fixed-Height Layout (>= 1024px)
@@ -13397,21 +13099,14 @@ table th {
 .landing-compact .landing-mobile-dropdown a.active{background:var(--landing-tint-strong);color:var(--dm-text-heading);border-left-color:var(--primary)}
 @media (prefers-reduced-motion:reduce){.landing-compact .landing-nav-slider{transition:none!important}}
 
-/* Teal Fresh animated layer: floating landing shapes, section reveal,
-   portal header accent sweep, dashboard card hover/reveal, login shape.
-   Motion is decorative only; reduced-motion turns it all off. */
+/* Teal Fresh animated layer, lightened 24 Dec 2026: landing motion is
+   hero counter + jelly menu only (floating shapes and scroll-reveal
+   removed, they repainted whole sections). Portal header accent sweep
+   and dashboard card hover/reveal stay; reduced-motion turns it all off. */
 .landing-compact .landing-hero{position:relative;overflow:hidden}
-.landing-compact .landing-hero::before,.landing-compact .landing-hero::after{content:"";position:absolute;border-radius:50%;background:var(--accent-soft);opacity:.55;pointer-events:none;animation:teal-float 7s ease-in-out infinite alternate}
-.landing-compact .landing-hero::before{width:clamp(7rem,16vw,13rem);height:clamp(7rem,16vw,13rem);right:-3rem;top:-3rem}
-.landing-compact .landing-hero::after{width:clamp(4rem,9vw,7rem);height:clamp(4rem,9vw,7rem);left:-2rem;bottom:-2.5rem;animation-duration:9s;animation-delay:-3s}
 .landing-compact .hero-container{position:relative;z-index:1}
-@keyframes teal-float{from{transform:translateY(0)}to{transform:translateY(-1rem)}}
-@supports (animation-timeline:view()){
-  .landing-compact .landing-section{animation:teal-reveal linear both;animation-timeline:view();animation-range:entry 0% entry 45%}
-}
-@keyframes teal-reveal{from{opacity:.35;transform:translateY(1.25rem)}to{opacity:1;transform:translateY(0)}}
-.landing-compact .compact-module-group,.landing-compact .onboarding-steps li,.landing-compact .faq-item{transition:transform .25s ease,border-color .25s ease}
-.landing-compact .compact-module-group:hover,.landing-compact .onboarding-steps li:hover{transform:translateY(-.25rem);border-color:var(--accent-bright)}
+.landing-compact .compact-module-group,.landing-compact .onboarding-steps li,.landing-compact .faq-item{transition:border-color .25s ease}
+.landing-compact .compact-module-group:hover,.landing-compact .onboarding-steps li:hover{border-color:var(--accent-bright)}
 .top-navbar{position:relative}
 .top-navbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent-bright);transform-origin:left;animation:teal-accent-sweep 1.1s ease-out both;pointer-events:none}
 @keyframes teal-accent-sweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}
@@ -13426,15 +13121,14 @@ table th {
 .nav-item,.sub-nav-item{transition:background-color .2s ease,color .2s ease,transform .2s ease}
 .nav-item:hover,.sub-nav-item:hover{transform:translateX(2px)}
 .login-shell{position:relative;overflow:hidden}
-.login-shell::before{content:"";position:absolute;width:clamp(8rem,22vw,16rem);height:clamp(8rem,22vw,16rem);border-radius:50%;background:var(--accent-soft);opacity:.5;right:-4rem;top:-4rem;pointer-events:none;animation:teal-float 8s ease-in-out infinite alternate}
 .login-card{position:relative;z-index:1;animation:teal-card-in .55s ease-out both}
 @media (prefers-reduced-motion:reduce){
-  .landing-compact .landing-hero::before,.landing-compact .landing-hero::after,.landing-compact .landing-section,.top-navbar::after,.stat-card,.login-shell::before,.login-card{animation:none!important}
+  .top-navbar::after,.stat-card,.login-card{animation:none!important}
   .stat-card,.section-card,.nav-item,.sub-nav-item,.landing-compact .compact-module-group,.landing-compact .onboarding-steps li,.landing-compact .faq-item{transition:none!important}
-  .stat-card:hover,.section-card:hover,.nav-item:hover,.sub-nav-item:hover,.landing-compact .compact-module-group:hover,.landing-compact .onboarding-steps li:hover{transform:none}
+  .stat-card:hover,.section-card:hover,.nav-item:hover,.sub-nav-item:hover{transform:none}
 }
 @media print{
-  .landing-compact .landing-hero::before,.landing-compact .landing-hero::after,.login-shell::before,.top-navbar::after{display:none!important}
+  .top-navbar::after{display:none!important}
 }
 
 /* Jelly menu containment + whole-menu hover + scroll-spy active state */
@@ -13467,3 +13161,19 @@ table th {
   .landing-compact .compact-module-group:nth-child(n) .module-popup{left:0;right:auto}
 }
 @media (prefers-reduced-motion:reduce){.landing-compact .module-popup{animation:none!important}.landing-compact .module-name-btn{transition:none!important}}
+
+/* Landing lightening: lazy portal page fallback */
+.page-loading-fallback{padding:2rem 1rem;text-align:center;color:var(--text-muted);font-size:.95rem}
+.landing-compact .video-showcase-section{background:var(--landing-paper)}
+.landing-compact .video-showcase-section::before{content:none}
+
+/* Login background (owner-approved image, 24 Dec 2026): pre-blurred and
+   compressed at source (37 KB desktop / 23 KB mobile webp), so no CSS
+   blur filter repaints. Flat overlay tint per theme keeps the opaque
+   login card readable in light and dark; mobile uses a portrait crop. */
+.login-shell{background-image:url("/login-bg.webp");background-size:cover;background-position:center;background-attachment:scroll}
+.login-shell::before{content:"";position:absolute;inset:0;background:rgba(230,244,241,.55);pointer-events:none}
+[data-theme="dark"] .login-shell::before{background:rgba(10,31,29,.68)}
+.login-topbar,.login-main-center{position:relative;z-index:1}
+@media (max-width:40rem){.login-shell{background-image:url("/login-bg-mobile.webp");background-position:center}}
+@media print{.login-shell{background-image:none}.login-shell::before{display:none}}

@@ -50,3 +50,9 @@ media/
 frontend/public/videos/digitalmarkaz360_product_video.webm
 frontend/public/videos/digitalmarkaz360_product_video.mp4
 frontend/public/videos/digitalmarkaz360_product_video_poster.webp
+
+# Optimized brand assets decoded from .b64 chunks at build time
+frontend/public/logo.webp
+frontend/public/favicon-64.png
+frontend/public/login-bg.webp
+frontend/public/login-bg-mobile.webp
