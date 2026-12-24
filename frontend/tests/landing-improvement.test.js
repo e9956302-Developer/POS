@@ -37,7 +37,7 @@ test("compact landing is broader than mobile shops and sections are in order", (
   assert.match(landing, /landing-compact/);
   assert.match(landing, /shops, traders and growing businesses/);
   assert.doesNotMatch(landing, /Built for phone shops|for mobile shops|mobile phone shops/i);
-  const order = ['id="pos-demo"', 'id="video-tour"', 'id="modules"', 'id="start"', 'id="features"', 'id="faq"', 'id="pricing"'];
+  const order = ['id="pos-demo"', 'id="video-tour"', 'id="modules"', 'id="start"', 'id="features"', 'id="faq"'];
   const positions = order.map((marker) => landing.indexOf(marker));
   assert.ok(positions.every((pos) => pos >= 0));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
@@ -123,7 +123,7 @@ test("compact landing is broader than mobile shops and sections are in order", (
   assert.match(landing, /landing-compact/);
   assert.match(landing, /shops, traders and growing businesses/);
   assert.doesNotMatch(landing, /Built for phone shops|for mobile shops|mobile phone shops/i);
-  const order = ['id="pos-demo"', 'id="video-tour"', 'id="modules"', 'id="start"', 'id="features"', 'id="faq"', 'id="pricing"'];
+  const order = ['id="pos-demo"', 'id="video-tour"', 'id="modules"', 'id="start"', 'id="features"', 'id="faq"'];
   const positions = order.map((marker) => landing.indexOf(marker));
   assert.ok(positions.every((pos) => pos >= 0));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
@@ -276,10 +276,10 @@ test("every landing section heading and subtext is centred on the page", () => {
   assert.match(css, /\.compact-video-layout\{display:grid;grid-template-columns:minmax\(0,1fr\);[^}]*justify-items:center\}/);
   assert.match(css, /\.compact-faq-layout\{display:grid;grid-template-columns:minmax\(0,1fr\);[^}]*justify-items:center\}/);
   assert.match(css, /\.compact-contact\{max-width:44rem;margin:0 auto;display:flex;flex-direction:column;[^}]*text-align:center;/);
-  // All seven section headings use the centred header/title classes.
+  // All six section headings (Pricing and contact removed by owner 24 Dec 2026) use the centred header/title classes.
   // Modules subtitle removed by owner 24 Dec 2026, no replacement.
-  assert.equal((landing.match(/className="section-title"/g) || []).length, 7);
-  assert.equal((landing.match(/className="section-subtitle"/g) || []).length, 6);
+  assert.equal((landing.match(/className="section-title"/g) || []).length, 6);
+  assert.equal((landing.match(/className="section-subtitle"/g) || []).length, 5);
   assert.doesNotMatch(landing, /Eighteen modules in four groups, for the counter and for the owner\./);
   // Hero and module-box titles are not section headings and stay as designed.
   assert.match(landing, /<h1 className="hero-title">/);

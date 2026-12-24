@@ -33,7 +33,6 @@ const NAV_LINKS = [
   ["#start", "Starting"],
   ["#features", "Comparison"],
   ["#faq", "Questions"],
-  ["#pricing", "Pricing"],
 ];
 
 const SAMPLE_PRODUCTS = [
@@ -1033,24 +1032,6 @@ export function LandingPage({ onGoToLogin }) {
           </div>
         </section>
 
-        <section className="landing-section pricing-section" id="pricing">
-          <div className="section-container">
-            <div className="pricing-contact compact-contact">
-              <div>
-                <h2 className="section-title">Pricing and contact</h2>
-                <p className="section-subtitle">
-                  Pricing depends on your branches and the modules you use. Contact us for a quote for your business.
-                </p>
-              </div>
-              <div className="hero-cta-group">
-                <a href="#pos-demo" className="hero-btn-cta primary">Try the counter demo</a>
-                <button type="button" className="hero-btn-cta secondary" onClick={onGoToLogin}>
-                  Sign in
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
       </main>
 
       <footer className="landing-footer">
