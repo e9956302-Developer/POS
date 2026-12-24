@@ -927,27 +927,32 @@ export function LandingPage({ onGoToLogin }) {
                 What changes when billing, stock, ledgers and partners share one record.
               </p>
             </div>
-            <div className="comparison-table-wrapper">
-              <table className="comparison-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Capability</th>
-                    <th scope="col" className="highlight-col">DigitalMarkaz360</th>
-                    <th scope="col">Generic retail POS</th>
-                    <th scope="col">Excel and paper registers</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {COMPARISON_ROWS.map(([capability, ours, generic, paper]) => (
-                    <tr key={capability}>
-                      <th scope="row">{capability}</th>
-                      <td className="highlight-col"><span className="check-badge">{ours}</span></td>
-                      <td><span className="cross-badge">{generic}</span></td>
-                      <td><span className="cross-badge">{paper}</span></td>
-                    </tr>
+            <div className="comparison-cards">
+              <article className="comparison-card comparison-side">
+                <h3>Paper register</h3>
+                <ul>
+                  {COMPARISON_ROWS.map(([capability, , , paper]) => (
+                    <li key={capability}><X size={15} aria-hidden="true" /><span>{capability} — {paper.toLowerCase()}</span></li>
                   ))}
-                </tbody>
-              </table>
+                </ul>
+              </article>
+              <article className="comparison-card comparison-ours">
+                <span className="comparison-badge">DigitalMarkaz360</span>
+                <h3>Poora Karobar, Ek Markaz</h3>
+                <ul>
+                  {COMPARISON_ROWS.map(([capability]) => (
+                    <li key={capability}><Check size={16} aria-hidden="true" /><span>{capability}</span></li>
+                  ))}
+                </ul>
+              </article>
+              <article className="comparison-card comparison-side">
+                <h3>Generic POS</h3>
+                <ul>
+                  {COMPARISON_ROWS.map(([capability, , generic]) => (
+                    <li key={capability}><X size={15} aria-hidden="true" /><span>{capability} — {generic.toLowerCase()}</span></li>
+                  ))}
+                </ul>
+              </article>
             </div>
           </div>
         </section>
