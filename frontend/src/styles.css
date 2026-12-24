@@ -13183,3 +13183,29 @@ table th {
 .login-topbar,.login-main-center{position:relative;z-index:1}
 @media (max-width:40rem){.login-shell{background-image:url("/login-bg-mobile.webp");background-position:center}}
 @media print{.login-shell{background-image:none}.login-shell::before{display:none}}
+
+/* Starting a business step highlight (owner-approved 24 Dec 2026):
+   steps light one by one, progress line fills between the numbered
+   circles, all hold highlighted, then the loop restarts. JS pauses
+   off-screen / hover / focus / hidden tab; reduced motion shows all
+   steps highlighted with no transitions. Mobile runs vertical. */
+.landing-compact .onboarding-wrap{position:relative}
+.landing-compact .onboarding-track{position:absolute;left:12.5%;right:12.5%;top:2.225rem;height:.25rem;border-radius:999px;background:var(--landing-tint-strong);z-index:0}
+.landing-compact .onboarding-fill{display:block;height:100%;width:var(--start-progress,0%);border-radius:999px;background:var(--primary);transition:width .9s ease}
+.landing-compact .onboarding-step{position:relative;z-index:1;justify-items:center;text-align:center;opacity:.62;transform:translateY(.35rem);transition:opacity .8s ease,transform .8s ease,border-color .8s ease,box-shadow .8s ease}
+.landing-compact .onboarding-step::before{content:none}
+.landing-compact .onboarding-step-num{width:2.6rem;height:2.6rem;border-radius:50%;display:grid;place-items:center;background:var(--landing-card);border:.2rem solid var(--landing-tint-strong);color:var(--primary-strong);font-weight:600;font-size:1.05rem;font-variant-numeric:tabular-nums;transition:background-color .8s ease,border-color .8s ease,color .8s ease,transform .8s ease,box-shadow .8s ease}
+.landing-compact .onboarding-step.is-done{opacity:1;transform:none;border-color:var(--accent-bright)}
+.landing-compact .onboarding-step.is-done .onboarding-step-num{background:var(--primary-subtle);border-color:var(--primary);color:var(--primary-strong)}
+.landing-compact .onboarding-step.is-current{opacity:1;transform:translateY(-.15rem);border-color:var(--primary);box-shadow:0 .8rem 1.6rem rgba(var(--primary-rgb),.22)}
+.landing-compact .onboarding-step.is-current .onboarding-step-num{background:var(--primary);border-color:var(--primary);color:var(--primary-contrast);box-shadow:0 .55rem 1.1rem rgba(var(--primary-rgb),.35)}
+@media (max-width:56rem){
+  .landing-compact .onboarding-track{left:2.225rem;right:auto;top:2.35rem;bottom:2.35rem;width:.25rem;height:auto}
+  .landing-compact .onboarding-fill{width:100%;height:var(--start-progress,0%);transition:height .9s ease}
+  .landing-compact .onboarding-step{justify-items:start;text-align:left;padding-left:4.6rem;min-height:5.2rem}
+  .landing-compact .onboarding-step-num{position:absolute;left:1.05rem;top:1.05rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .landing-compact .onboarding-step,.landing-compact .onboarding-step-num,.landing-compact .onboarding-fill{transition:none!important}
+  .landing-compact .onboarding-step{opacity:1;transform:none}
+}
