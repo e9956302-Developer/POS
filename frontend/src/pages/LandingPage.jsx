@@ -136,6 +136,13 @@ const FAQS = [
   },
 ];
 
+const START_STEPS = [
+  ["Company and branch", "Business details, branch and subscription modules."],
+  ["Staff and roles", "Cashier, manager and technician access by role."],
+  ["Opening stock and khata", "Items by barcode, SKU or IMEI, plus customer and supplier balances."],
+  ["Counter work", "Sales, repairs, udhar, cash register and shift closing from day one."],
+];
+
 export function LandingPage({ onGoToLogin }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeNav, setActiveNav] = useState(NAV_LINKS[0][0]);
@@ -331,6 +338,59 @@ export function LandingPage({ onGoToLogin }) {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+
+  // Starting a business: steps highlight one by one with a filling
+  // progress line, then auto-loop while the section is on screen.
+  // Phase 0..3 is the current step (earlier steps stay done), phase 4
+  // holds all steps highlighted before the loop restarts. The loop
+  // pauses off-screen, on hover/focus inside the section, and when
+  // the tab is hidden; reduced motion shows all steps highlighted
+  // with no loop at all.
+  const startSectionRef = useRef(null);
+  const [startInView, setStartInView] = useState(false);
+  const [startPaused, setStartPaused] = useState(false);
+  const [startReducedMotion, setStartReducedMotion] = useState(false);
+  const [startTabHidden, setStartTabHidden] = useState(false);
+  const [startPhase, setStartPhase] = useState(0);
+  useEffect(() => {
+    const el = startSectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setStartInView(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setStartInView(entry.isIntersecting),
+      { threshold: 0.3 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setStartReducedMotion(query.matches);
+    const onChange = (event) => setStartReducedMotion(event.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+  useEffect(() => {
+    const onVisibility = () => setStartTabHidden(document.hidden);
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+  useEffect(() => {
+    if (!startInView || startPaused || startReducedMotion || startTabHidden) return undefined;
+    const timer = setInterval(() => {
+      setStartPhase((phase) => (phase + 1) % (START_STEPS.length + 1));
+    }, 1400);
+    return () => clearInterval(timer);
+  }, [startInView, startPaused, startReducedMotion, startTabHidden]);
+  const startAllDone = startReducedMotion || startPhase >= START_STEPS.length;
+  const startCurrent = startAllDone ? -1 : startPhase;
+  const startProgress = startAllDone
+    ? 100
+    : (startPhase / (START_STEPS.length - 1)) * 100;
 
   const subtotal = useMemo(
     () => cartItems.reduce((sum, item) => sum + item.price * item.qty, 0),
@@ -820,18 +880,53 @@ export function LandingPage({ onGoToLogin }) {
           </div>
         </section>
 
-        <section className="landing-section onboarding-section" id="start">
+        <section
+          className="landing-section onboarding-section"
+          id="start"
+          ref={startSectionRef}
+          onMouseEnter={() => setStartPaused(true)}
+          onMouseLeave={() => setStartPaused(false)}
+          onFocus={() => setStartPaused(true)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setStartPaused(false);
+          }}
+        >
           <div className="section-container">
             <div className="section-header">
               <h2 className="section-title">Starting a business</h2>
               <p className="section-subtitle">Opening figures first, then daily counter work.</p>
             </div>
-            <ol className="onboarding-steps">
-              <li><strong>Company and branch</strong><span>Business details, branch and subscription modules.</span></li>
-              <li><strong>Staff and roles</strong><span>Cashier, manager and technician access by role.</span></li>
-              <li><strong>Opening stock and khata</strong><span>Items by barcode, SKU or IMEI, plus customer and supplier balances.</span></li>
-              <li><strong>Counter work</strong><span>Sales, repairs, udhar, cash register and shift closing from day one.</span></li>
-            </ol>
+            <div
+              className="onboarding-wrap"
+              style={{ "--start-progress": `${startProgress}%` }}
+            >
+              <span className="onboarding-track" aria-hidden="true">
+                <span className="onboarding-fill" />
+              </span>
+              <ol
+                className="onboarding-steps"
+                aria-label="Starting a business, step by step"
+              >
+              {START_STEPS.map(([title, text], index) => {
+                const state = startAllDone || index < startPhase
+                  ? "is-done"
+                  : index === startCurrent
+                    ? "is-current"
+                    : "is-upcoming";
+                return (
+                  <li
+                    key={title}
+                    className={`onboarding-step ${state}`}
+                    aria-current={index === startCurrent ? "step" : undefined}
+                  >
+                    <span className="onboarding-step-num" aria-hidden="true">{index + 1}</span>
+                    <strong>{title}</strong>
+                    <span>{text}</span>
+                  </li>
+                );
+              })}
+              </ol>
+            </div>
             <p className="data-safety-line">
               Each company stays separate from other companies. Staff see only what their role allows, and changes are recorded in the audit log.
             </p>
