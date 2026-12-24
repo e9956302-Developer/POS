@@ -232,3 +232,19 @@ test("module boxes smaller, all equal, point-wise text only", () => {
   assert.match(css, /\.module-sub>strong\{flex:0 0 38%/);
   assert.match(css, /grid-auto-rows:1fr/);
 });
+
+test("every landing section heading and subtext is centred on the page", () => {
+  assert.match(css, /\.landing-compact \.section-header\{margin:0 auto 1\.5rem;max-width:44rem;text-align:center\}/);
+  assert.match(css, /\.landing-compact \.section-header \.section-title,\.landing-compact \.section-header \.section-subtitle\{text-align:center;margin-left:auto;margin-right:auto\}/);
+  // Video and FAQ headers span the full section width above their content,
+  // not a side column, so the heading sits at the centre of the page.
+  assert.match(css, /\.compact-video-layout\{display:grid;grid-template-columns:minmax\(0,1fr\);[^}]*justify-items:center\}/);
+  assert.match(css, /\.compact-faq-layout\{display:grid;grid-template-columns:minmax\(0,1fr\);[^}]*justify-items:center\}/);
+  assert.match(css, /\.compact-contact\{max-width:44rem;margin:0 auto;display:flex;flex-direction:column;[^}]*text-align:center;/);
+  // All seven section headings use the centred header/title classes.
+  assert.equal((landing.match(/className="section-title"/g) || []).length, 7);
+  assert.equal((landing.match(/className="section-subtitle"/g) || []).length, 7);
+  // Hero and module-box titles are not section headings and stay as designed.
+  assert.match(landing, /<h1 className="hero-title">/);
+  assert.doesNotMatch(css, /\.hero-title\{[^}]*text-align:center/);
+});
