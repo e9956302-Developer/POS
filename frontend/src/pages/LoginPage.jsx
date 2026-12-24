@@ -229,7 +229,7 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
       ) : step === "credentials" ? (
         <form className="login-card" onSubmit={handleSubmit}>
           <div className="brand-lockup large" style={{ flexDirection: "column", alignItems: "center", textAlign: "center", gap: "0.6rem" }}>
-            <img src="/logo.png" alt="DigitalMarkaz360" className="login-logo-img" />
+            <img src="/logo.webp" alt="DigitalMarkaz360" className="login-logo-img" />
             <div>
               <h1 className="login-title">DigitalMarkaz360</h1>
               <p className="muted login-tagline" style={{ margin: "4px 0 2px", fontWeight: 500 }}>

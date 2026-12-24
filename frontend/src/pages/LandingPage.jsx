@@ -354,7 +354,7 @@ export function LandingPage({ onGoToLogin }) {
       <header className="landing-nav">
         <div className="landing-nav-inner">
           <a className="landing-brand" href="#top" aria-label="DigitalMarkaz360 home">
-            <img src="/logo.png" alt="" className="landing-brand-logo" />
+            <img src="/logo.webp" alt="" className="landing-brand-logo" />
             <span className="landing-brand-text">
               <span className="landing-brand-title">DigitalMarkaz360</span>
               <span className="landing-brand-tagline">پورا کاروبار، ایک مرکز</span>
@@ -650,7 +650,7 @@ export function LandingPage({ onGoToLogin }) {
 
               <aside className="compact-receipt" aria-label="Demo receipt">
                 <div className="compact-receipt-head">
-                  <img src="/logo.png" alt="" loading="lazy" decoding="async" />
+                  <img src="/logo.webp" alt="" loading="lazy" decoding="async" />
                   <div>
                     <strong>Demo business</strong>
                     <span>Demo receipt · INV-0894</span>
@@ -897,7 +897,7 @@ export function LandingPage({ onGoToLogin }) {
       <footer className="landing-footer">
         <div className="footer-container compact-footer">
           <div className="footer-brand">
-            <img src="/logo.png" alt="" className="footer-logo" loading="lazy" decoding="async" />
+            <img src="/logo.webp" alt="" className="footer-logo" loading="lazy" decoding="async" />
             <div>
               <div className="footer-title">DigitalMarkaz360</div>
               <p className="footer-tagline">
