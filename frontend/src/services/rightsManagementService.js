@@ -50,6 +50,7 @@ export const FORM_TO_MODULE_MAP = {
   receivables: "reports_receivables",
   payables: "reports_payables",
   bank_accounts: "cash_register",
+  reports_balance_sheet: "reports",
   pnl: "dashboard",
   tax_rates: "admin",
   users: "admin",
@@ -85,8 +86,15 @@ export const FORM_TO_MODULE_MAP = {
 };
 
 /**
- * Universal package gating check: returns true if pageKey/moduleKey is authorized
+ * Universal package gating check: returns true if pageKey is authorized
  * by the company's active subscription package.
+ *
+ * MUST mirror backend/src/middleware/auth.js isPackagePageAllowed exactly:
+ * the rights UI pre-validates with this function and the API re-validates
+ * with the backend one, so any drift makes the seeded rights map unsavable.
+ * Always evaluate with the entity form id (pageKey), never form.moduleKey —
+ * moduleKey cannot express rules like "settings forms need admin in package".
+ * Parity is locked by backend/tests/rights_package_parity.test.js.
  */
 export function isPackagePageAllowed(pageKey, allowedPages) {
   if (
@@ -131,9 +139,10 @@ export function isPackagePageAllowed(pageKey, allowedPages) {
     );
   }
   // Reports
-  if (pageKey === "reports" || pageKey === "pnl") {
+  if (pageKey === "reports" || pageKey === "pnl" || pageKey === "reports_balance_sheet") {
     return (
       allowedPages.includes("reports") ||
+      allowedPages.includes("reports_balance_sheet") ||
       allowedPages.includes("reports_inventory") ||
       allowedPages.includes("reports_receivables") ||
       allowedPages.includes("reports_payables")
@@ -157,7 +166,20 @@ export function isPackagePageAllowed(pageKey, allowedPages) {
       allowedPages.includes("parties")
     );
   }
-  // Products, Categories and Models needed across sales, purchases, inventory, repairs
+  // Sales Sub-Entities
+  if (
+    pageKey === "quotations" ||
+    pageKey === "deliveries" ||
+    pageKey === "loyalty_discounts" ||
+    pageKey === "promotions"
+  ) {
+    return allowedPages.includes("sales");
+  }
+  // Purchases Sub-Entities
+  if (pageKey === "supplier_prices") {
+    return allowedPages.includes("purchases");
+  }
+  // Inventory Sub-Entities
   if (
     pageKey === "models" ||
     pageKey === "categories" ||
@@ -169,21 +191,54 @@ export function isPackagePageAllowed(pageKey, allowedPages) {
     return (
       allowedPages.includes("inventory") ||
       allowedPages.includes("sales") ||
-      allowedPages.includes("purchases") ||
-      allowedPages.includes("repairs") ||
+      allowedPages.includes("purchases")
+    );
+  }
+  // Employee & Payroll Sub-Entities
+  if (
+    pageKey === "employees" ||
+    pageKey === "attendance" ||
+    pageKey === "advances" ||
+    pageKey === "salaries" ||
+    pageKey === "commissions"
+  ) {
+    return (
+      allowedPages.includes("employees") ||
+      allowedPages.includes("salaries") ||
+      allowedPages.includes("payroll") ||
       allowedPages.includes("admin")
     );
+  }
+  // Repair Sub-Entities
+  if (
+    pageKey === "repairs" ||
+    pageKey === "technician_workbench" ||
+    pageKey === "warranty_claims"
+  ) {
+    return allowedPages.includes("repairs") || allowedPages.includes("admin");
+  }
+  // Cash Register & Accounts
+  if (pageKey === "bank_accounts") {
+    return allowedPages.includes("cash_register") || allowedPages.includes("admin");
+  }
+  // Settings & System Sub-Entities
+  if (
+    pageKey === "print_templates" ||
+    pageKey === "support_tickets" ||
+    pageKey === "subscriptions" ||
+    pageKey === "backups" ||
+    pageKey === "integrations" ||
+    pageKey === "security_audits" ||
+    pageKey === "audit_logs" ||
+    pageKey === "tax_rates"
+  ) {
+    return allowedPages.includes("admin");
   }
   if (pageKey === "theme_selection") {
     return allowedPages.includes("theme_selection");
   }
   if (pageKey === "dual_language") {
     return allowedPages.includes("dual_language");
-  }
-  // Check form-to-module mapping
-  const mappedModule = FORM_TO_MODULE_MAP[pageKey];
-  if (mappedModule && mappedModule !== pageKey) {
-    return isPackagePageAllowed(mappedModule, allowedPages);
   }
   return false;
 }
@@ -734,7 +789,7 @@ export async function getRights(targetType, targetId, explicitAllowedPages = nul
 
       // Seed defaults for any known role
       ENTITY_FORMS.forEach((form) => {
-        const isModuleAllowed = !effectiveAllowedPages || isPackagePageAllowed(form.moduleKey || form.id, effectiveAllowedPages);
+        const isModuleAllowed = !effectiveAllowedPages || isPackagePageAllowed(form.id, effectiveAllowedPages);
         form.rights.forEach((right) => {
           const k = makePermissionKey(form.id, right);
           if (!isModuleAllowed) {
@@ -801,9 +856,12 @@ export async function getRights(targetType, targetId, explicitAllowedPages = nul
   } catch (err) {
     const fallback = {};
     ENTITY_FORMS.forEach((form) => {
+      const isModuleAllowed = !explicitAllowedPages || isPackagePageAllowed(form.id, explicitAllowedPages);
       form.rights.forEach((right) => {
         const k = makePermissionKey(form.id, right);
-        if (targetId === "manager") {
+        if (!isModuleAllowed) {
+          fallback[k] = false;
+        } else if (targetId === "manager") {
           fallback[k] = right !== "delete" || !["audit_logs", "subscriptions"].includes(form.id);
         } else if (targetId === "cashier") {
           const allowedForCashier = (

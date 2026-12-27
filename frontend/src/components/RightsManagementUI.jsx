@@ -43,7 +43,7 @@ export function RightsManagementUI({
   const isFormInPackage = useCallback(
     (form) => {
       if (!effectiveAllowedPages || effectiveAllowedPages.length === 0) return true;
-      return isPackagePageAllowed(form.moduleKey || form.id, effectiveAllowedPages);
+      return isPackagePageAllowed(form.id, effectiveAllowedPages);
     },
     [effectiveAllowedPages]
   );
@@ -301,7 +301,7 @@ export function RightsManagementUI({
           if (Boolean(val)) {
             const [formId] = key.split(":");
             const form = forms.find((f) => f.id === formId);
-            if (form && !isPackagePageAllowed(form.moduleKey || form.id, effectiveAllowedPages)) {
+            if (form && !isPackagePageAllowed(form.id, effectiveAllowedPages)) {
               invalidModules.add(form.id);
             }
           }
