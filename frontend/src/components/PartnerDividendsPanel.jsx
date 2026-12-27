@@ -4,6 +4,7 @@ import { exportToCSV } from "../utils/export.js";
 import { formatReportDateTime } from "../utils/date.js";
 import { PartnerDividendPayoutModal } from "./PartnerDividendPayoutModal.jsx";
 import { PartnerVoucherModal } from "./PartnerVoucherModal.jsx";
+import { ConfirmModal } from "./ConfirmModal.jsx";
 
 function money(value) {
   return `PKR ${Math.round(Number(value || 0)).toLocaleString()}`;
@@ -45,6 +46,8 @@ export function PartnerDividendsPanel({
   const [refreshToken, setRefreshToken] = useState(0);
   const [legacyPayouts, setLegacyPayouts] = useState([]);
   const [legacyForms, setLegacyForms] = useState({});
+  const [legacyReverseRow, setLegacyReverseRow] = useState(null);
+  const [legacyReverseReason, setLegacyReverseReason] = useState("");
 
   useEffect(() => {
     setPeriodStart(data?.period?.startDate || "");
@@ -121,6 +124,22 @@ export function PartnerDividendsPanel({
       await reloadData();
     } catch (err) {
       setError(err.message || "Failed to resolve legacy payout");
+    } finally { setBusy(false); }
+  }
+
+  async function reverseLegacy() {
+    const row = legacyReverseRow;
+    const reason = legacyReverseReason.trim();
+    if (!row || !reason) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await api.reversePartnerTransaction(row.id, reason);
+      setLegacyReverseRow(null);
+      setLegacyReverseReason("");
+      setMessage(`${row.voucher_number} reversed. Branch unblocked.`);
+      await reloadData();
+    } catch (err) {
+      setError(err.message || "Failed to reverse legacy payout");
     } finally { setBusy(false); }
   }
 
@@ -320,7 +339,12 @@ export function PartnerDividendsPanel({
                         <td><input type="date" value={form.periodStart || ""} onChange={(e) => setForm({ periodStart: e.target.value })} /></td>
                         <td><input type="date" value={form.periodEnd || ""} onChange={(e) => setForm({ periodEnd: e.target.value })} /></td>
                         <td><input type="text" value={form.reason || ""} onChange={(e) => setForm({ reason: e.target.value })} /></td>
-                        <td><button type="button" className="secondary-btn btn-sm" disabled={busy} onClick={() => resolveLegacy(row)}>Resolve</button></td>
+                        <td>
+                          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                            <button type="button" className="secondary-btn btn-sm" disabled={busy} onClick={() => resolveLegacy(row)}>Resolve</button>
+                            <button type="button" className="secondary-btn btn-sm" disabled={busy} onClick={() => { setError(""); setLegacyReverseReason(""); setLegacyReverseRow(row); }}>Reverse</button>
+                          </div>
+                        </td>
                       </tr>
                     );
                   })}
@@ -622,6 +646,32 @@ export function PartnerDividendsPanel({
         </div>
       </section>
 
+      <ConfirmModal
+        isOpen={Boolean(legacyReverseRow)}
+        title="Reverse legacy payout"
+        message={legacyReverseRow ? (
+          <p>
+            Reverse {legacyReverseRow.voucher_number} — {legacyReverseRow.partner_name}, {legacyReverseRow.branch_name}, {money(legacyReverseRow.amount)}?
+            The payout stays in history/audit, its equity and cash effect is undone, and the branch is unblocked.
+          </p>
+        ) : null}
+        confirmText={busy ? "Reversing..." : "Reverse payout"}
+        confirmDisabled={busy || !legacyReverseReason.trim()}
+        onConfirm={reverseLegacy}
+        onCancel={() => { if (!busy) { setLegacyReverseRow(null); setLegacyReverseReason(""); } }}
+      >
+        <label style={{ display: "block", marginTop: "0.75rem" }}>
+          <span>Reason *</span>
+          <input
+            type="text"
+            value={legacyReverseReason}
+            onChange={(event) => setLegacyReverseReason(event.target.value)}
+            placeholder="Why was this payout entered wrongly?"
+            style={{ width: "100%", marginTop: "0.25rem" }}
+          />
+        </label>
+        {error && <div className="alert error" role="alert" style={{ marginTop: "0.75rem" }}>{error}</div>}
+      </ConfirmModal>
       {payoutPartner && (
         <PartnerDividendPayoutModal
           isOpen
