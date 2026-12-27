@@ -90,24 +90,22 @@ test("PACK #20 - Part 1: Product row click binds to stable identity, freezes mid
 });
 
 // 3. Part 2: Failed Phone Scan Error Wording & Auto-Clear Flow
-test("PACK #20 - Part 2: Pure-digit IMEI scan failure names branch, auto-clears field, leaves cart untouched", () => {
+test("PACK #20 - Part 2: Pure-digit IMEI scan failure says not in stock here, auto-clears field, leaves cart untouched", () => {
   const salesSource = fs.readFileSync(salesPagePath, "utf8");
 
-  // Dynamic branch name, not hardcoded
-  assert.match(salesSource, /No handset with IMEI …\$\{last4\} in stock at \$\{currentBranchName\} — check the IMEI or scan another unit\./, "IMEI not in stock message matches exact specification");
+  // Single-branch staff wording: no branch name (branch cleanup 27 Dec)
+  assert.match(salesSource, /No handset with IMEI …\$\{last4\} in stock here — check the IMEI or scan another unit\./, "IMEI not in stock message matches exact specification");
+  assert.doesNotMatch(salesSource, /in stock at \$\{currentBranchName\}/, "Branch name must not appear in the scan failure message");
   assert.match(salesSource, /setScannerError/, "Must set persistent scanner error near scan bar");
   assert.match(salesSource, /setUniversalScanInput\(""\)/, "Must auto-clear scan input on failed IMEI scan");
   assert.match(salesSource, /pos-scanner-error-alert/, "Must render persistent error alert near scan bar");
 
   // Simulation test
-  const branches = [{ id: 1, name: "Gujrat" }, { id: 2, name: "Lahore" }];
-  const currentBranchId = 1;
-  const currentBranchName = branches.find((b) => b.id === currentBranchId)?.name;
   const testImei = "123456789012345";
   const last4 = testImei.slice(-4);
 
-  const errorMsg = `No handset with IMEI …${last4} in stock at ${currentBranchName} — check the IMEI or scan another unit.`;
-  assert.equal(errorMsg, "No handset with IMEI …2345 in stock at Gujrat — check the IMEI or scan another unit.");
+  const errorMsg = `No handset with IMEI …${last4} in stock here — check the IMEI or scan another unit.`;
+  assert.equal(errorMsg, "No handset with IMEI …2345 in stock here — check the IMEI or scan another unit.");
 });
 
 // 4. Part 3: 1-Character Visible Hint & 2-Character Threshold
