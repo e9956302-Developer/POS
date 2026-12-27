@@ -36,7 +36,14 @@ router.use("/branches", requirePermission("branches"), branchesRouter);
 router.use("/cash-register", requirePermission("cash_register"), cashRegisterRouter);
 router.use("/dashboard", requirePermission("dashboard"), dashboardRouter);
 router.use("/expenses", requirePermission("expenses"), expensesRouter);
-router.use("/inventory", requirePermission("inventory"), inventoryRouter);
+router.use("/inventory", (req, res, next) => {
+  if (req.path.startsWith("/item-history/") &&
+      (hasPermission(req.user, "inventory") || hasPermission(req.user, "reports") ||
+       hasPermission(req.user, "reports_inventory"))) {
+    return next();
+  }
+  return requirePermission("inventory")(req, res, next);
+}, inventoryRouter);
 router.use("/models", requirePermission("models"), modelsRouter);
 router.use("/notifications", requirePermission("notifications"), notificationsRouter);
 router.use("/parties", requirePermission("parties"), partiesRouter);

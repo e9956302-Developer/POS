@@ -141,6 +141,13 @@ export async function runMigrations() {
     console.error("Balance sheet migration failed:", err);
     throw err;
   }
+  try {
+    const { migrateItemHistory } = await import("./migrateItemHistory.js");
+    await migrateItemHistory();
+  } catch (err) {
+    console.error("Item history migration failed:", err);
+    throw err;
+  }
 
   // 3. Scan migrations directory
   const migrationsDir = path.join(__dirname, "migrations");

@@ -29,6 +29,7 @@ const CashRegisterPage = lazyNamed(() => import("./pages/CashRegisterPage.jsx"),
 const DashboardPage = lazyNamed(() => import("./pages/DashboardPage.jsx"), "DashboardPage");
 const ExpensesPage = lazyNamed(() => import("./pages/ExpensesPage.jsx"), "ExpensesPage");
 const InventoryPage = lazyNamed(() => import("./pages/InventoryPage.jsx"), "InventoryPage");
+const ItemInventoryHistoryPage = lazyNamed(() => import("./pages/ItemInventoryHistoryPage.jsx"), "ItemInventoryHistoryPage");
 const InvoicesPage = lazyNamed(() => import("./pages/InvoicesPage.jsx"), "InvoicesPage");
 const PartiesPage = lazyNamed(() => import("./pages/PartiesPage.jsx"), "PartiesPage");
 const PurchasesPage = lazyNamed(() => import("./pages/PurchasesPage.jsx"), "PurchasesPage");
@@ -1396,7 +1397,13 @@ function AppContent() {
     handleLogout();
   }
 
+  const [itemHistoryTarget, setItemHistoryTarget] = useState(null);
+  const openItemHistory = useCallback((target) => {
+    setItemHistoryTarget({ ...target, returnTab: activeTab });
+  }, [activeTab]);
+
   const handleSideMenuNavigate = useCallback((tabKey) => {
+    setItemHistoryTarget(null);
     setError("");
     const cleanKey = normalizeLegacyTabKey(tabKey);
     setActiveTab(cleanKey);
@@ -2213,7 +2220,21 @@ function AppContent() {
             {activeTab === "top_settings" ? (
               <TopSettingsPage context={context} />
             ) : null}
-            {activeTab === "dashboard" ? <DashboardPage context={context} onNavigate={handleSideMenuNavigate} /> : null}
+            {itemHistoryTarget ? (
+              <ItemInventoryHistoryPage
+                context={context}
+                target={itemHistoryTarget}
+                onBack={() => setItemHistoryTarget(null)}
+                onOpenDocument={(row) => {
+                  const dest = {
+                    sale: "sales_history", purchase: "purchases_history",
+                    transfer: "inventory_transfers", return: "inventory_returns"
+                  }[row.documentType];
+                  if (dest) handleSideMenuNavigate(dest);
+                }}
+              />
+            ) : null}
+            {!itemHistoryTarget && activeTab === "dashboard" ? <DashboardPage context={context} onNavigate={handleSideMenuNavigate} /> : null}
             {(isPurchaseActive || activeTab === "purchases") &&
             (canUse(session, "purchases", activePurchaseSub === "history" ? "view" : "create") ||
              canUse(session, "purchases", "view") ||
@@ -2239,9 +2260,10 @@ function AppContent() {
               />
             ) : null}
             {activeTab === "cash_register" && !isCompanyAdmin && canUse(session, "cash_register") ? <CashRegisterPage context={context} /> : null}
-            {(isInventoryActive || activeTab === "inventory") && !isCompanyAdmin && canUse(session, "inventory") ? (
+            {!itemHistoryTarget && (isInventoryActive || activeTab === "inventory") && !isCompanyAdmin && canUse(session, "inventory") ? (
               <InventoryPage
                 context={context}
+                onOpenItemHistory={openItemHistory}
                 activeSubPage={activeInventorySub}
                 onNavigateSubPage={(subKey) => {
                   handleSideMenuNavigate(`inventory_${subKey}`);
@@ -2280,9 +2302,10 @@ function AppContent() {
                 }}
               />
             ) : null}
-            {isReportActive ? (
+            {!itemHistoryTarget && isReportActive ? (
               <ReportsPage
                 context={context}
+                onOpenItemHistory={openItemHistory}
                 activeSubPage={activeReportSub}
                 onNavigateSubPage={(subKey) => {
                   handleSideMenuNavigate(`reports_${subKey}`);

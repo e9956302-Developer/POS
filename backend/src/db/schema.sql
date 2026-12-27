@@ -955,3 +955,21 @@ CREATE TABLE IF NOT EXISTS account_opening_balances (
   FOREIGN KEY (business_id) REFERENCES businesses(id),
   FOREIGN KEY (branch_id) REFERENCES branches(id)
 );
+
+CREATE TABLE IF NOT EXISTS product_stock_movements (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  business_id INT NOT NULL,
+  branch_id INT NOT NULL,
+  product_id INT NOT NULL,
+  movement_type ENUM('adjustment_in', 'adjustment_out') NOT NULL,
+  quantity INT NOT NULL DEFAULT 0,
+  unit_cost DECIMAL(14,4) NULL,
+  notes VARCHAR(255) NULL,
+  created_by INT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_psm_product (business_id, product_id, created_at),
+  INDEX idx_psm_branch (business_id, branch_id),
+  FOREIGN KEY (business_id) REFERENCES businesses(id),
+  FOREIGN KEY (branch_id) REFERENCES branches(id),
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+);

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { query } from "../../db/pool.js";
 import { businessScopeCondition, businessScopeParams, resolveBranchForUser } from "../../middleware/auth.js";
+import { getItemHistory } from "../../services/itemHistory.js";
 
 export const inventoryRouter = Router();
 
@@ -81,3 +82,21 @@ inventoryRouter.get(
   })
 );
 
+
+// Item inventory history: click a product/model name anywhere in inventory
+// or reports -> period ledger (opening/purchases/sales/returns/transfers/
+// adjustments/closing, running balance). Staff own branch, Company Admin
+// branch/all; permission rides on inventory (route mount), reports-only
+// staff are also admitted at the mount for this path.
+inventoryRouter.get(
+  "/item-history/:kind/:id",
+  asyncHandler(async (req, res) => {
+    res.json(await getItemHistory(req.user, {
+      kind: req.params.kind,
+      id: req.params.id,
+      from: req.query.from,
+      to: req.query.to,
+      branchId: req.query.branchId
+    }));
+  })
+);
