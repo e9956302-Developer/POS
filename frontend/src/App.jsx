@@ -19,11 +19,16 @@ import { SessionExpiredModal } from "./components/SessionExpiredModal.jsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 import { useLanguage } from "./context/LanguageContext.jsx";
 import { isSingleBranchStaff } from "./utils/roles.js";
+import { loadWithChunkReload } from "./utils/chunkReload.js";
 
 // Landing lightening: portal pages, shell and portal-only modals load on
 // demand, so a landing visitor does not download the whole portal app.
 // Landing + Login stay eager (first paint / sign-in must be instant).
-const lazyNamed = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
+// loadWithChunkReload: a tab left open across a deploy asks for hashed
+// chunks that no longer exist — reload once to self-heal instead of
+// crashing into the error boundary (see utils/chunkReload.js).
+const lazyNamed = (load, name) =>
+  lazy(() => loadWithChunkReload(load).then((m) => ({ default: m[name] })));
 const AdminPage = lazyNamed(() => import("./pages/AdminPage.jsx"), "AdminPage");
 const CashRegisterPage = lazyNamed(() => import("./pages/CashRegisterPage.jsx"), "CashRegisterPage");
 const DashboardPage = lazyNamed(() => import("./pages/DashboardPage.jsx"), "DashboardPage");
