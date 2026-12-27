@@ -8,9 +8,11 @@ import puppeteer from "puppeteer-core";
 import react from "@vitejs/plugin-react";
 import { createServer as createViteServer } from "vite";
 
-// DOM regression: clicking any Balance Sheet consolidated head (whole row,
-// including heads that previously never expanded) shows its details;
-// keyboard toggles too; empty heads say "No details"; Difference expands.
+// DOM regression: Balance Sheet starts with only the main heads
+// (ASSETS / LIABILITIES / EQUITY) and their amounts visible; clicking a
+// main head expands its consolidated lines, clicking a line (whole row)
+// shows its details; keyboard toggles too; empty heads say "No details";
+// Expand all / Collapse all; print follows what is visible.
 
 const testDir = dirname(fileURLToPath(import.meta.url));
 const frontendRoot = resolve(testDir, "..");
@@ -166,7 +168,8 @@ before(async () => {
     page = await browser.newPage();
     await page.goto(`${origin}/__balance-sheet-test.html`, { waitUntil: "networkidle0" });
     await page.waitForFunction(
-      () => document.body.textContent.includes("Repair balance due"),
+      () => document.body.textContent.includes("ASSETS") &&
+        document.body.textContent.includes("Liabilities + Equity"),
       { timeout: 5000 }
     );
   } catch (error) {
@@ -192,8 +195,40 @@ async function clickRowContaining(text) {
   await sleep(150);
 }
 
-test("clicking Repair balance due head shows its ticket details", async (t) => {
+test("main heads first, then lines, then Repair balance due details", async (t) => {
   if (!page) return t.skip(`No usable Chromium/Chrome: ${browserLaunchError?.message?.split("\n")[0] || "not found"}`);
+  // Initially only main heads + amounts, Liabilities + Equity, Difference.
+  const initial = await page.evaluate(() => document.body.textContent);
+  assert.match(initial, /ASSETS/);
+  assert.match(initial, /LIABILITIES/);
+  assert.match(initial, /EQUITY/);
+  assert.match(initial, /Rs\. 6,000/);
+  assert.match(initial, /Rs\. 900/);
+  assert.match(initial, /Rs\. 5,100/);
+  assert.match(initial, /Liabilities \+ Equity/);
+  assert.match(initial, /Balanced/);
+  assert.doesNotMatch(initial, /Repair balance due/);
+  assert.doesNotMatch(initial, /Cash and bank accounts/);
+  assert.doesNotMatch(initial, /Partner capital/);
+  assert.doesNotMatch(initial, /Total assets/);
+  // Collapsed print shows main heads only: line rows are not in the DOM,
+  // and main-head rows stay visible under print media.
+  await page.emulateMediaType("print");
+  const printRows = await page.evaluate(() =>
+    [...document.querySelectorAll("tbody tr")]
+      .filter((row) => getComputedStyle(row).display !== "none")
+      .map((row) => row.textContent.replace(/\s+/g, " ").trim()));
+  assert.ok(printRows.some((row) => row.includes("ASSETS") && row.includes("Rs. 6,000")));
+  assert.ok(!printRows.some((row) => row.includes("Repair balance due")));
+  await page.emulateMediaType("screen");
+  // Click ASSETS main head: consolidated lines appear, details still closed.
+  await clickRowContaining("ASSETS");
+  const linesShown = await page.evaluate(() => document.body.textContent);
+  assert.match(linesShown, /Repair balance due/);
+  assert.match(linesShown, /Total assets/);
+  assert.doesNotMatch(linesShown, /Detail for repair_balance_due/);
+  assert.doesNotMatch(linesShown, /Partner capital/);
+  // Click the line: its ticket details appear.
   await clickRowContaining("Repair balance due");
   await page.waitForFunction(
     () => document.body.textContent.includes("Detail for repair_balance_due"),
@@ -202,14 +237,28 @@ test("clicking Repair balance due head shows its ticket details", async (t) => {
   const text = await page.evaluate(() => document.body.textContent);
   assert.match(text, /REP-1/);
   assert.match(text, /Detail total:/);
-  // Click again collapses.
+  // Click line again collapses details; click main head hides lines.
   await clickRowContaining("Repair balance due");
   const collapsed = await page.evaluate(() => document.body.textContent);
   assert.doesNotMatch(collapsed, /Detail for repair_balance_due/);
+  await clickRowContaining("ASSETS");
+  const headsOnly = await page.evaluate(() => document.body.textContent);
+  assert.doesNotMatch(headsOnly, /Repair balance due/);
+  assert.match(headsOnly, /ASSETS/);
 });
 
-test("keyboard Enter expands Sales tax; Expand all shows No details for empty head", async (t) => {
+test("keyboard Enter expands LIABILITIES then Sales tax; Expand all shows No details for empty head", async (t) => {
   if (!page) return t.skip(`No usable Chromium/Chrome: ${browserLaunchError?.message?.split("\n")[0] || "not found"}`);
+  await page.evaluate(() => {
+    const row = [...document.querySelectorAll("tr[role='button']")]
+      .find((candidate) => candidate.textContent.includes("LIABILITIES"));
+    row.focus();
+  });
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    () => document.body.textContent.includes("Sales tax collected"),
+    { timeout: 5000 }
+  );
   await page.evaluate(() => {
     const row = [...document.querySelectorAll("tr[role='button']")]
       .find((candidate) => candidate.textContent.includes("Sales tax collected"));
@@ -237,5 +286,12 @@ test("keyboard Enter expands Sales tax; Expand all shows No details for empty he
   });
   await sleep(150);
   const collapsed = await page.evaluate(() => document.body.textContent);
+  // Collapse all returns to main heads only.
   assert.doesNotMatch(collapsed, /Detail for opening_balances_net/);
+  assert.doesNotMatch(collapsed, /Repair balance due/);
+  assert.doesNotMatch(collapsed, /Partner capital/);
+  assert.match(collapsed, /ASSETS/);
+  assert.match(collapsed, /LIABILITIES/);
+  assert.match(collapsed, /EQUITY/);
+  assert.match(collapsed, /Liabilities \+ Equity/);
 });
