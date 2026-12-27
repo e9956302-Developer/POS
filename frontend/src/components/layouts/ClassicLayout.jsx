@@ -283,9 +283,11 @@ export function ClassicLayout({
                                 <span className="sidebar-package-branches">({pkg.branchCount} br)</span>
                               )}
                             </div>
-                            <span className={`status-pill ${pkg.statusClass}`}>
-                              {pkg.statusLabel}
-                            </span>
+                            {pkg.statusLabel && pkg.statusLabel !== "Active" && (
+                              <span className={`status-pill ${pkg.statusClass}`}>
+                                {pkg.statusLabel}
+                              </span>
+                            )}
                           </div>
                         ))}
                       </div>
