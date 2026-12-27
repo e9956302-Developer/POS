@@ -90,7 +90,7 @@ test("every report export uses its filtered set; no inline row-only filters rema
   // Filtered indicator with clear action; search clears on tab change.
   assert.match(reportsPage, /report-filtered-indicator/);
   assert.match(reportsPage, /Clear filter/);
-  assert.match(reportsPage, /function handleTabChange\(tabKey\) \{\s*\n\s*setSearch\(""\)/);
+  assert.match(reportsPage, /function handleTabChange\(tabKey\) \{[\s\S]*?setSearch\(""\)/);
   // Dividends history: server-filtered rows, total footer and clear action.
   assert.match(dividendsPanel, /TOTAL \(\{history\.length\} records\)/);
   assert.match(dividendsPanel, /Clear filter/);

@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from "react";
+import { isSingleBranchStaff } from "../utils/roles.js";
 import { api } from "../api.js";
 import { PaginationBar } from "../components/PaginationBar.jsx";
 import { SectionCard } from "../components/SectionCard.jsx";
@@ -11,6 +12,7 @@ import { PartyLedgerModal } from "../components/PartyLedgerModal.jsx";
 import { BookOpen, Download, Eye, Info, Lock, MessageCircle, Pencil, Search, Trash2, TriangleAlert, Upload, User, Users, X } from "lucide-react";
 
 export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
+  const isStaff = context?.isSingleBranchStaff ?? isSingleBranchStaff(context?.session);
   const { t, isRtl, language } = useLanguage();
   const firstFieldRef = useRef(null);
   const formRef = useRef(null);
@@ -285,6 +287,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
               marginBottom: "1rem"
             }}
           >
+            {!isStaff && (
             <label>
               <span>{t("parties.branch_access", "Branch Access")}</span>
               <select
@@ -300,10 +303,12 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                 ))}
               </select>
             </label>
+            )}
 
             <label>
               <span>{t("parties.party_type", "Party Type")} *</span>
               <select
+                ref={isStaff ? firstFieldRef : undefined}
                 value={form.partyType}
                 onChange={(event) => {
                   const val = event.target.value;
@@ -446,7 +451,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
           <button
             type="button"
             className="ghost-btn btn-sm"
-            onClick={() => exportToCSV("Parties_Directory", list)}
+            onClick={() => exportToCSV("Parties_Directory", list, [], { omitBranch: isStaff })}
             title="Export all parties to CSV spreadsheet"
           >
             {t("common.export_csv", "Export CSV")}
@@ -592,7 +597,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                     <th style={{ minWidth: "95px", whiteSpace: "nowrap" }}>{t("parties.party_type", "Type")}</th>
                     <th style={{ minWidth: "130px", whiteSpace: "nowrap" }}>{t("parties.phone", "Contact Phone")}</th>
                     <th style={{ minWidth: "130px", whiteSpace: "nowrap" }}>{t("parties.cnic", "CNIC / ID")}</th>
-                    <th style={{ minWidth: "110px", whiteSpace: "nowrap" }}>{t("common.branch", "Branch")}</th>
+                    {!isStaff && <th style={{ minWidth: "110px", whiteSpace: "nowrap" }}>{t("common.branch", "Branch")}</th>}
                     <th style={{ minWidth: "140px", whiteSpace: "nowrap" }}>{t("parties.opening_balance", "Opening Balance")}</th>
                     <th style={{ minWidth: "160px" }}>{t("parties.address", "Address")}</th>
                     <th style={{ width: "90px", minWidth: "90px", maxWidth: "96px", textAlign: isRtl ? "left" : "right", whiteSpace: "nowrap" }}>{t("common.actions", "Actions")}</th>
@@ -665,9 +670,11 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                           {party.cnic || <span className="muted">—</span>}
                         </span>
                       </td>
+                      {!isStaff && (
                       <td>
                         <span className="small">{getBranchName(party.branch_id)}</span>
                       </td>
+                      )}
                       <td>
                         {Number(party.opening_balance || 0) > 0 ? (
                           <div>
@@ -968,12 +975,14 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                   </div>
                 </div>
 
+                {!isStaff && (
                 <div>
                   <span className="muted small" style={{ display: "block" }}>Assigned Branch</span>
                   <div style={{ fontWeight: "600", marginTop: "0.25rem" }}>
                     {getBranchName(selectedParty.branch_id)}
                   </div>
                 </div>
+                )}
 
                 <div>
                   <span className="muted small" style={{ display: "block" }}>Registered Date</span>
@@ -1152,6 +1161,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                     gap: "1rem"
                   }}
                 >
+                  {!isStaff && (
                   <label>
                     <span>{t("parties.branch_access", "Branch Access")}</span>
                     <select
@@ -1166,6 +1176,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
                       ))}
                     </select>
                   </label>
+                  )}
 
                   <label>
                     <span>{t("parties.party_type", "Party Type")} *</span>
@@ -1338,6 +1349,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
       {/* PARTY LEDGER MODAL */}
       {ledgerParty && (
         <PartyLedgerModal
+          hideBranch={isStaff}
           isOpen={Boolean(ledgerParty)}
           party={ledgerParty}
           onClose={() => setLedgerParty(null)}
@@ -1360,6 +1372,7 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
       {/* PARTY PAYMENT MODAL */}
       {paymentModalState.isOpen && (
         <PartyPaymentModal
+          hideBranchSelection={isStaff}
           isOpen={paymentModalState.isOpen}
           onClose={() => setPaymentModalState({ isOpen: false, partyId: null, direction: "in" })}
           parties={list}

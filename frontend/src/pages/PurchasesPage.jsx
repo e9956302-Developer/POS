@@ -1,4 +1,5 @@
 import { useMemo, useState, useRef, useEffect, useCallback } from "react";
+import { isSingleBranchStaff } from "../utils/roles.js";
 import { api } from "../api.js";
 import { LineItemScanner } from "../components/LineItemScanner.jsx";
 import { UniversalEntryRow } from "../components/UniversalEntryRow.jsx";
@@ -61,6 +62,7 @@ function highlightMatch(text, query) {
 }
 
 export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }) {
+  const isStaff = context?.isSingleBranchStaff ?? isSingleBranchStaff(context?.session);
   const { t, isRtl, language, formatCurrency } = useLanguage();
   const isUrdu = language === "ur";
   const defaultBranchId = context?.session?.branch_id || context?.session?.branchId || "";
@@ -1729,7 +1731,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) {
                       e.preventDefault();
-                      if (firstFieldRef.current) {
+                      if (!isStaff && firstFieldRef.current) {
                         firstFieldRef.current.focus();
                       } else {
                         focusUniversalScanField();
@@ -1753,6 +1755,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
               </div>
             </div>
 
+            {!isStaff && (
             <div className="vendor-row-item vendor-field-outlet">
               <label htmlFor="purchase-outlet-select" className="vendor-row-label">
                 {t("purchases.destination_outlet", "Outlet")}: <span style={{ color: "var(--danger)" }}>*</span>
@@ -1784,11 +1787,13 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                 </select>
               </div>
             </div>
+            )}
           </div>
 
           {/* ROW 2: Entry Row (one single-line row, min-height 3rem) */}
           <div ref={comboboxContainerRef} className="pos-scanner-bar purchase-entry-container">
             <UniversalEntryRow
+              hideBranchMention={isStaff}
               ref={scannerInputRef}
               onClick={handleAddAction}
               mode="purchase"
@@ -2359,6 +2364,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
               />
             </label>
 
+            {!isStaff && (
             <label>
               Filter Branch
               <select
@@ -2376,6 +2382,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                 ))}
               </select>
             </label>
+            )}
 
             <label>
               Status Filter
@@ -2401,7 +2408,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                   <th style={{ minWidth: "110px", whiteSpace: "nowrap" }}>Invoice #</th>
                   <th style={{ minWidth: "95px", whiteSpace: "nowrap" }}>Date</th>
                   <th style={{ minWidth: "170px", whiteSpace: "nowrap" }}>Vendor / Purchaser</th>
-                  <th style={{ minWidth: "110px", whiteSpace: "nowrap" }}>Branch</th>
+                  {!isStaff && <th style={{ minWidth: "110px", whiteSpace: "nowrap" }}>Branch</th>}
                   <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Net Amount</th>
                   <th style={{ minWidth: "100px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Paid</th>
                   <th style={{ minWidth: "100px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Balance</th>
@@ -2412,7 +2419,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
               <tbody>
                 {paginatedPurchases.length === 0 ? (
                   <tr>
-                    <td colSpan="9" style={{ textAlign: "center", padding: "2rem" }}>
+                    <td colSpan={isStaff ? 8 : 9} style={{ textAlign: "center", padding: "2rem" }}>
                       {isLoadingPurchases ? "Loading purchases..." : "No purchases found matching filter."}
                     </td>
                   </tr>
@@ -2441,7 +2448,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
                             </div>
                           )}
                         </td>
-                        <td>{purchase.branch_name}</td>
+                        {!isStaff && <td>{purchase.branch_name}</td>}
                         <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: "600" }}>
                           PKR {total.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                         </td>
@@ -3015,6 +3022,7 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
       {/* PARTY PAYMENT MODAL */}
       {partyPaymentState.isOpen && (
         <PartyPaymentModal
+          hideBranchSelection={isStaff}
           isOpen={partyPaymentState.isOpen}
           onClose={() => setPartyPaymentState({ isOpen: false, partyId: null, direction: "out", initialTransaction: null })}
           parties={context.parties || []}

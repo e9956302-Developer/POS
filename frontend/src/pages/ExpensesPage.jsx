@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from "react";
+import { isSingleBranchStaff } from "../utils/roles.js";
 import { api } from "../api.js";
 import { PaginationBar } from "../components/PaginationBar.jsx";
 import { SectionCard } from "../components/SectionCard.jsx";
@@ -113,6 +114,7 @@ export function classifyBulkRows(rows, batchPaidFrom = "cash", defaultDate = "")
 }
 
 export function ExpensesPage({ context, initialMode = "single", activeSubPage, onNavigateSubPage }) {
+  const isStaff = context?.isSingleBranchStaff ?? isSingleBranchStaff(context?.session);
   const { t, isRtl, language } = useLanguage();
   const defaultBranch =
     context?.session?.branch_id ||
@@ -347,7 +349,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
       return;
     }
     if (!singleForm.branchId) {
-      setError("Please select a branch.");
+      setError(isStaff ? "Expense could not be saved. Please sign in again." : "Please select a branch.");
       return;
     }
     if (!singleForm.title.trim()) {
@@ -636,7 +638,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
       return;
     }
     if (!bulkBranchId) {
-      setError("Please select a destination branch for this batch.");
+      setError(isStaff ? "Expenses could not be saved. Please sign in again." : "Please select a destination branch for this batch.");
       return;
     }
     setError("");
@@ -880,6 +882,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                 border: "1px solid var(--border)"
               }}
             >
+              {!isStaff && (
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                 <span style={{ fontSize: "1.1rem" }}><Store size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                 <strong style={{ fontSize: "0.9rem" }}>{t("common.branch", "Destination Outlet")}:</strong>
@@ -899,6 +902,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                   ))}
                 </select>
               </div>
+              )}
 
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                 <span style={{ fontSize: "1rem" }}><Calendar size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
@@ -1440,12 +1444,14 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                 </div>
 
                 {/* Outlet & Date Breakdown */}
+                {!isStaff && (
                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
                   <span className="muted small">{t("common.branch", "Destination Branch")}:</span>
                   <strong style={{ fontSize: "0.88rem" }}>
                     {(context.branches || []).find((b) => String(b.id) === String(singleForm.branchId))?.name || "Main Branch"}
                   </strong>
                 </div>
+                )}
 
                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
                   <span className="muted small">{t("expenses.category", "Category")}:</span>
@@ -1572,12 +1578,12 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
 
           <SectionCard
             title={t("expenses.directory_title", "Expense Directory & History")}
-          subtitle={t("expenses.directory_subtitle", "Filter, review, edit, or export historical branch expenditures.")}
+          subtitle={isStaff ? "Filter, review, edit, or export historical expenditures." : t("expenses.directory_subtitle", "Filter, review, edit, or export historical branch expenditures.")}
           action={
             <button
               type="button"
               className="ghost-btn btn-sm"
-              onClick={() => exportToCSV("Branch_Expenses", filteredExpenses)}
+              onClick={() => exportToCSV(isStaff ? "Expenses" : "Branch_Expenses", filteredExpenses, [], { omitBranch: isStaff })}
               title="Download CSV export of currently filtered expenses"
             >
               {t("common.export_csv", "Export CSV")}
@@ -1719,7 +1725,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                   <th style={{ width: "110px", minWidth: "110px", whiteSpace: "nowrap" }}>{t("common.date", "Date")}</th>
                   <th style={{ width: "130px", minWidth: "130px", whiteSpace: "nowrap" }}>{t("expenses.category", "Category")}</th>
                   <th style={{ minWidth: "180px", whiteSpace: "nowrap" }}>{t("expenses.title_label", "Title / Item Description")}</th>
-                  <th style={{ width: "120px", minWidth: "120px", whiteSpace: "nowrap" }}>{t("common.branch", "Branch")}</th>
+                  {!isStaff && <th style={{ width: "120px", minWidth: "120px", whiteSpace: "nowrap" }}>{t("common.branch", "Branch")}</th>}
                   <th style={{ width: "135px", minWidth: "135px", textAlign: isRtl ? "left" : "right", whiteSpace: "nowrap" }}>
                     {t("expenses.amount", "Amount (PKR)")}
                   </th>
@@ -1729,10 +1735,10 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
               <tbody>
                 {paginatedExpenses.length === 0 ? (
                   <tr>
-                    <td colSpan={6} style={{ textAlign: "center", padding: "2rem", color: "var(--text-muted)" }}>
+                    <td colSpan={isStaff ? 5 : 6} style={{ textAlign: "center", padding: "2rem", color: "var(--text-muted)" }}>
                       {expenses.length > 0
                         ? t("expenses.no_matching_filter", "No expenses match the current filter criteria.")
-                        : t("expenses.no_expenses_recorded", "No branch expenses recorded yet. Use the 'Record Expense' tab to log your first expenditure.")}
+                        : (isStaff ? "No expenses recorded yet. Use the 'Record Expense' tab to log your first expenditure." : t("expenses.no_expenses_recorded", "No branch expenses recorded yet. Use the 'Record Expense' tab to log your first expenditure."))}
                     </td>
                   </tr>
                 ) : (
@@ -1762,9 +1768,11 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                             )}
                           </div>
                         </td>
+                        {!isStaff && (
                         <td style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
                           {branchName}
                         </td>
+                        )}
                         <td
                           style={{
                             fontWeight: 600,
@@ -1913,6 +1921,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                     />
                   </label>
 
+                  {!isStaff && (
                   <label>
                     <span>{t("common.branch", "Branch")}</span>
                     <select
@@ -1926,6 +1935,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                       ))}
                     </select>
                   </label>
+                  )}
                 </div>
 
                 <label>
@@ -1999,7 +2009,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
                     ?
                   </p>
                   <p className="muted small" style={{ margin: "0.5rem 0 0 0" }}>
-                    This will remove the expense from branch ledgers and record it in the TOP Admin deleted audit trail.
+                    This will remove the expense from ledgers and record it in the TOP Admin deleted audit trail.
                   </p>
                 </div>
 

@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from "react";
+import { isSingleBranchStaff } from "../utils/roles.js";
 import { api } from "../api.js";
 import { SectionCard } from "../components/SectionCard.jsx";
 import { BarChart, DonutChart } from "../components/Charts.jsx";
@@ -43,7 +44,11 @@ export function normalizeReportSubPage(subPage) {
 }
 
 export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
-  const [activeTab, setActiveTab] = useState(() => normalizeReportSubPage(activeSubPage));
+  const isStaff = context?.isSingleBranchStaff ?? isSingleBranchStaff(context?.session);
+  const [activeTab, setActiveTab] = useState(() => {
+    const initial = normalizeReportSubPage(activeSubPage);
+    return isStaff && initial === "dividends" ? "pnl" : initial;
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -53,7 +58,8 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
   // Sync activeTab with activeSubPage from sidebar
   useEffect(() => {
     if (activeSubPage) {
-      const target = normalizeReportSubPage(activeSubPage);
+      const normalized = normalizeReportSubPage(activeSubPage);
+      const target = isStaff && normalized === "dividends" ? "pnl" : normalized;
       if (target !== activeTab) {
         setActiveTab(target);
       }
@@ -61,6 +67,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
   }, [activeSubPage]);
 
   function handleTabChange(tabKey) {
+    if (isStaff && tabKey === "dividends") tabKey = "pnl";
     setSearch("");
     setActiveTab(tabKey);
     if (onNavigateSubPage) {
@@ -131,6 +138,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
   const exportMeta = {
     companyName,
     branchName: activeBranchName,
+    omitBranch: isStaff,
     softwareName,
     reportTitle:
       activeTab === "pnl"
@@ -176,7 +184,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
         const data = await api.reportPnL(`?${q.toString()}`);
         if (loadSeq !== loadSeqRef.current) return;
         setPnlData(data);
-      } else if (activeTab === "dividends") {
+      } else if (activeTab === "dividends" && !isStaff) {
         const data = await api.reportDividends(`?${q.toString()}`);
         if (loadSeq !== loadSeqRef.current) return;
         setDividendData(data);
@@ -432,9 +440,9 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
       {/* 2. Streamlined Accounting Filter & Action Bar */}
       <div className="accounting-filter-toolbar no-print">
         <div className="accounting-filter-controls">
-          {/* Store / Branch Selector. Balance Sheet: Company Admin only —
-              Manager/employee are linked to one branch, no selection. */}
-          {!(activeTab === "balance_sheet" && !["business_super_admin", "admin"].includes(context?.session?.role_name || context?.session?.roleName)) && (
+          {/* Store / Branch Selector: Company Admin only — staff are
+              linked to one branch, no selection on any tab (incl. Balance Sheet). */}
+          {!isStaff && (
           <label className="accounting-filter-label">
             <span>Store:</span>
             <select
@@ -662,7 +670,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
 
           {/* Detailed Accounting Income Statement */}
           <SectionCard
-            title={`Profit & Loss Statement — ${pnlData?.branch?.name || activeBranchName}`}
+            title={isStaff ? "Profit & Loss Statement" : `Profit & Loss Statement — ${pnlData?.branch?.name || activeBranchName}`}
             subtitle={`Official Income Statement covering ${pnlData?.period?.label || "Period"}.`}
             action={
               <div style={{ display: "flex", gap: "8px" }} className="no-print">
@@ -881,7 +889,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
               <label style={{ flex: 1, minWidth: "200px" }}>
                 <input
                   type="text"
-                  placeholder="Search expense title, notes, or branch..."
+                  placeholder={isStaff ? "Search expense title or notes..." : "Search expense title, notes, or branch..."}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="accounting-filter-input"
@@ -916,7 +924,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                   {filteredExpenses.length === 0 ? (
                     <tr>
                       <td colSpan={4} style={{ textAlign: "center", padding: "2rem", color: "var(--text-muted)" }}>
-                        No operating expenses found for this branch and period filter.
+                        No operating expenses found for this period filter.
                       </td>
                     </tr>
                   ) : (
@@ -976,7 +984,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
       {/* ======================================================== */}
       {/* TAB 3: BRANCH DIVIDEND PAYOUT & PROFIT DISTRIBUTION */}
       {/* ======================================================== */}
-      {activeTab === "dividends" && (
+      {!isStaff && activeTab === "dividends" && (
         <PartnerDividendsPanel
           data={dividendData}
           branchId={reportBranchId}
@@ -1079,7 +1087,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             <div className="report-search-bar no-print">
               <input
                 type="text"
-                placeholder="Filter by brand, model, or branch..."
+                placeholder={isStaff ? "Filter by brand or model..." : "Filter by brand, model, or branch..."}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid var(--border)" }}
@@ -1090,7 +1098,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
               <table className="accounting-data-table">
                 <thead>
                   <tr>
-                    <th style={{ width: "20%" }}>Branch Outlet</th>
+                    {!isStaff && <th style={{ width: "20%" }}>Branch Outlet</th>}
                     <th style={{ width: "20%" }}>Brand / Category</th>
                     <th style={{ width: "35%" }}>Model / Product</th>
                     <th style={{ width: "10%", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>In-Stock Qty</th>
@@ -1100,7 +1108,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 <tbody>
                   {filteredInventory.map((row, idx) => (
                       <tr key={idx}>
-                        <td>{row.branch_name || "Main Branch"}</td>
+                        {!isStaff && <td>{row.branch_name || "Main Branch"}</td>}
                         <td style={{ fontWeight: 600 }}>{row.company}</td>
                         <td>{row.model_name}</td>
                         <td className="num-cell" style={{ fontWeight: "600" }}>{row.quantity}</td>
@@ -1112,7 +1120,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </tbody>
                 <tfoot>
                   <tr className="accounting-grand-total-row">
-                    <td colSpan={3} style={{ fontWeight: 600 }}>
+                    <td colSpan={isStaff ? 2 : 3} style={{ fontWeight: 600 }}>
                       GRAND TOTAL INVENTORY ASSET VALUATION
                     </td>
                     <td className="num-cell" style={{ fontWeight: 600 }}>
@@ -1670,7 +1678,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                     <th style={{ minWidth: "110px", whiteSpace: "nowrap" }}>Salary Month</th>
                     <th style={{ minWidth: "150px", whiteSpace: "nowrap" }}>Employee Staff</th>
                     <th style={{ minWidth: "120px", whiteSpace: "nowrap" }}>Designation</th>
-                    <th style={{ minWidth: "120px", whiteSpace: "nowrap" }}>Branch Outlet</th>
+                    {!isStaff && <th style={{ minWidth: "120px", whiteSpace: "nowrap" }}>Branch Outlet</th>}
                     <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Base Salary</th>
                     <th style={{ minWidth: "100px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Bonus (+)</th>
                     <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Advance (-)</th>
@@ -1684,13 +1692,13 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 <tbody>
                   {loading ? (
                     <tr>
-                      <td colSpan="14" style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
+                      <td colSpan={isStaff ? 13 : 14} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
                         <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Loading disbursed salary audit records...
                       </td>
                     </tr>
                   ) : filteredSalaryReport.length === 0 ? (
                     <tr>
-                      <td colSpan="14" style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
+                      <td colSpan={isStaff ? 13 : 14} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
                         <div style={{ fontWeight: 600, fontSize: "1rem", color: "var(--text-primary)" }}>
                           {salaryTimeScope === "month"
                             ? `No Salary Records Found For ${salaryMonthFilter}`
@@ -1725,7 +1733,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                           <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>ID: #{s.employee_id}</span>
                         </td>
                         <td>{s.designation}</td>
-                        <td>{s.branch_name}</td>
+                        {!isStaff && <td>{s.branch_name}</td>}
                         <td className="num-cell">Rs. {Number(s.base_salary || 0).toLocaleString()}</td>
                         <td className="num-cell positive-amount">
                           {Number(s.bonus || 0) > 0 ? `+Rs. ${Number(s.bonus).toLocaleString()}` : "Rs. 0"}
@@ -1766,7 +1774,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                 </tbody>
                 <tfoot>
                   <tr className="accounting-grand-total-row">
-                    <td colSpan={6} style={{ fontWeight: 600 }}>
+                    <td colSpan={isStaff ? 5 : 6} style={{ fontWeight: 600 }}>
                       GRAND TOTAL PAYROLL DISBURSEMENT ({filteredSalaryReport.length} Staff)
                     </td>
                     <td className="num-cell" style={{ fontWeight: 600 }}>

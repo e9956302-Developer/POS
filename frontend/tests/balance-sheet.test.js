@@ -36,11 +36,10 @@ test("panel has as-of and comparison dates, drill-down, difference, CSV and prin
 });
 
 test("manager gets no branch selector and no branch label on Balance Sheet", () => {
-  // Reports toolbar branch selector is hidden for non-admin on this tab.
-  assert.match(
-    reportsPage,
-    /activeTab === "balance_sheet" && !\["business_super_admin", "admin"\]/
-  );
+  // Reports toolbar branch selector is hidden for staff on every tab
+  // (single-branch staff cleanup), including Balance Sheet.
+  assert.match(reportsPage, /\{!isStaff && \(/);
+  assert.match(reportsPage, /const isStaff = context\?\.isSingleBranchStaff/);
   // Panel sends no branchId for non-admin and titles carry no branch name.
   assert.match(panel, /if \(!isCompanyAdmin\) return "";/);
   assert.match(panel, /data\.showBranchLabel/);
