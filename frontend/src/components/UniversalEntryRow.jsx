@@ -1547,11 +1547,8 @@ export function UniversalEntryRow({
                     setHighlightedIndex(0);
                   }
                 } else if (e.key === "Escape") {
-                  if (isScanDropdownOpen) {
-                    e.preventDefault();
-                    setIsScanDropdownOpen(false);
-                    return;
-                  }
+                  e.preventDefault();
+                  setIsScanDropdownOpen(false);
                   if (awaitingPhoneModel) {
                     setAwaitingPhoneModel(null);
                   }
@@ -1791,6 +1788,12 @@ export function UniversalEntryRow({
                 } else if (e.key === "Escape") {
                   e.preventDefault();
                   setIsDropdownOpen(false);
+                  setSelectedEntryItem(null);
+                  setDropdownQuery("");
+                  setAwaitingPhoneModel(null);
+                  setEntryQuantity("1");
+                  setPurchaseRate("");
+                  clearError();
                 }
               }}
               autoComplete="off"

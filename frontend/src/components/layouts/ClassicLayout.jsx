@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Bell,
   BellOff,
@@ -94,6 +94,22 @@ export function ClassicLayout({
   const onToggleTheme = handleToggleTheme || handleCycleTheme;
   const ExpandIcon = isRtl ? ChevronLeft : ChevronRight;
   const CollapseIcon = isRtl ? ChevronRight : ChevronLeft;
+
+  // Esc closes an open header/sidebar menu before the shared handler
+  // clears a field or closes a popup.
+  useEffect(() => {
+    if (!notifDropdownOpen && !userDropdownOpen && !mobileMenuOpen && !reportMenuOpen) return;
+    function handleKeyDown(e) {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      if (notifDropdownOpen) setNotifDropdownOpen(false);
+      else if (userDropdownOpen) setUserDropdownOpen(false);
+      else if (reportMenuOpen) setReportMenuOpen(false);
+      else if (mobileMenuOpen) setMobileMenuOpen(false);
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [notifDropdownOpen, userDropdownOpen, mobileMenuOpen, reportMenuOpen, setNotifDropdownOpen, setUserDropdownOpen]);
 
   function toggleSidebar() {
     setIsCollapsed(!isCollapsed);
