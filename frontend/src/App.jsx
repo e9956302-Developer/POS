@@ -392,6 +392,12 @@ export const SUB_ENTITY_MAP = {
   attendance: "employees",
   advances: "employees",
   commissions: "employees",
+  employees_attendance: "employees",
+  employees_advances: "employees",
+  employees_payroll: "employees",
+  employees_batch_salary: "employees",
+  employees_staff: "employees",
+  employees_daily: "employees",
   pnl: "reports",
   profit: "reports",
   reports_profit: "reports",
@@ -444,10 +450,22 @@ export function canUse(user, pageKey, actionKey = "view") {
   } else if (pageKey.startsWith("inventory_")) {
     targetPage = "inventory";
     targetAction = "view";
+  } else if (pageKey.startsWith("employees_")) {
+    // Salaries & Payroll subpage routes (employees_attendance,
+    // employees_payroll, ...) are gated on the parent "employees"
+    // right/package module, same as inventory_* subpages.
+    targetPage = "employees";
+    targetAction = "view";
   }
 
   if (role === "top_admin") {
     return targetPage.startsWith("top_") || targetPage === "admin";
+  }
+
+  // Salaries & Payroll is Manager-only among staff roles; explicit
+  // Cashier/Technician route blocks stay even with stray saved grants.
+  if ((role === "cashier" || role === "technician") && targetPage === "employees") {
+    return false;
   }
 
   // Enforce branch subscription plan package entitlements if configured
@@ -477,7 +495,12 @@ export function canUse(user, pageKey, actionKey = "view") {
           ["business_super_admin", "admin"].includes(role);
       } else if (targetPage === "branches") {
         isPackageAllowed = allowedPages.includes("admin") || ["business_super_admin", "admin"].includes(role);
-      } else if (targetPage === "employees") {
+      } else if (
+        targetPage === "employees" ||
+        ["attendance", "advances", "salaries", "commissions"].includes(targetPage)
+      ) {
+        // Mirror backend isPackagePageAllowed employee/payroll alias:
+        // employees / salaries / payroll / admin in the package.
         isPackageAllowed =
           allowedPages.includes("employees") ||
           allowedPages.includes("salaries") ||
