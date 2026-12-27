@@ -3,7 +3,7 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import { query } from "../../db/pool.js";
 import { todayString, badRequest } from "../../utils/http.js";
 import { assertBranchAccess, businessScopeCondition, businessScopeParams, isBusinessAdmin, resolveBranchForUser } from "../../middleware/auth.js";
-import { countedCondition } from "../../services/voidEffects.js";
+import { countedCondition, visibleNotificationCondition } from "../../services/voidEffects.js";
 import { computeBranchProfitBreakdown, round2 } from "../../services/partnerEquity.js";
 
 export const dashboardRouter = Router();
@@ -150,6 +150,7 @@ dashboardRouter.get(
          FROM notifications n
          JOIN branches b ON b.id = n.branch_id
          WHERE n.is_read = 0
+           AND ${visibleNotificationCondition("n")}
            AND ${businessScopeCondition(req.user, "b")}${branchFilter}
          ORDER BY n.created_at DESC LIMIT 10`,
         params

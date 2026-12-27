@@ -1,8 +1,9 @@
 import { query } from "../db/pool.js";
+import { countedCondition } from "./voidEffects.js";
 
 let started = false;
 
-async function createReminderNotifications() {
+export async function createReminderNotifications() {
   await query(
     `INSERT INTO notifications (branch_id, notification_type, reference_type, reference_id, title, message, due_date)
      SELECT r.branch_id,
@@ -19,6 +20,7 @@ async function createReminderNotifications() {
             CONCAT('Sale receivable for ', COALESCE(p.name, 'customer'), ' is pending. Balance: PKR ', r.balance_amount),
             r.due_date
      FROM receivables r
+     JOIN sale_orders so ON so.id = r.sale_order_id AND ${countedCondition("so")}
      JOIN branch_subscriptions bs ON bs.branch_id = r.branch_id
      LEFT JOIN parties p ON p.id = r.party_id
      LEFT JOIN notifications n
@@ -50,6 +52,7 @@ async function createReminderNotifications() {
             CONCAT('Purchase payable for ', COALESCE(pt.name, 'vendor'), ' is pending. Balance: PKR ', pbl.balance_amount),
             pbl.due_date
      FROM payables pbl
+     JOIN purchase_orders po ON po.id = pbl.purchase_order_id AND ${countedCondition("po")}
      JOIN branch_subscriptions bs ON bs.branch_id = pbl.branch_id
      LEFT JOIN parties pt ON pt.id = pbl.party_id
      LEFT JOIN notifications n
