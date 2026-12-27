@@ -134,6 +134,13 @@ export async function runMigrations() {
     console.error("Contact messages migration failed:", err);
     throw err;
   }
+  try {
+    const { migrateBalanceSheet } = await import("./migrateBalanceSheet.js");
+    await migrateBalanceSheet();
+  } catch (err) {
+    console.error("Balance sheet migration failed:", err);
+    throw err;
+  }
 
   // 3. Scan migrations directory
   const migrationsDir = path.join(__dirname, "migrations");

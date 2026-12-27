@@ -251,6 +251,10 @@ export const api = {
     request(`/reports/payables${branchId && branchId !== "all" ? `?branchId=${encodeURIComponent(branchId)}` : ""}`),
   reportDividends: (query = "") => request(`/reports/dividends${query}`),
   reportPnL: (query = "") => request(`/reports/pnl${query}`),
+  reportBalanceSheet: (query = "") => request(`/reports/balance-sheet${query}`),
+  accountOpeningBalances: (query = "") => request(`/reports/balance-sheet/opening-balances${query}`),
+  saveAccountOpeningBalance: (body) =>
+    request(`/reports/balance-sheet/opening-balances`, { method: "PUT", body: JSON.stringify(body) }),
   createBranch: (payload) => request("/branches", { method: "POST", body: JSON.stringify(payload) }),
   updateBranch: (id, payload) => request(`/branches/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   deleteBranch: (id) => request(`/branches/${id}`, { method: "DELETE" }),

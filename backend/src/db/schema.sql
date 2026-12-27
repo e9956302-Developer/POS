@@ -937,3 +937,21 @@ CREATE TABLE IF NOT EXISTS contact_messages (
   INDEX idx_contact_messages_created (created_at),
   FOREIGN KEY (handled_by) REFERENCES users(id) ON DELETE SET NULL
 );
+
+CREATE TABLE IF NOT EXISTS account_opening_balances (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  business_id INT NOT NULL,
+  branch_id INT NOT NULL,
+  account VARCHAR(50) NOT NULL DEFAULT 'cash',
+  opening_amount DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+  balance_date DATE NOT NULL,
+  notes VARCHAR(255) NULL,
+  created_by INT NULL,
+  updated_by INT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_account_opening (business_id, branch_id, account),
+  INDEX idx_account_opening_branch (business_id, branch_id),
+  FOREIGN KEY (business_id) REFERENCES businesses(id),
+  FOREIGN KEY (branch_id) REFERENCES branches(id)
+);

@@ -21,11 +21,13 @@ import {
 } from "../utils/reportFilters.js";
 import { SalaryVoucherModal } from "../components/SalaryVoucherModal.jsx";
 import { PartnerDividendsPanel } from "../components/PartnerDividendsPanel.jsx";
+import { BalanceSheetPanel } from "../components/BalanceSheetPanel.jsx";
 import { ReportLetterhead, AccountingSummaryRibbon, ReportSignatures } from "../components/ReportTemplate.jsx";
-import { Banknote, BarChart3, Coins, CreditCard, Download, Globe, Handshake, Hourglass, Package, TrendingDown, TrendingUp, TriangleAlert, Truck } from "lucide-react";
+import { Banknote, BarChart3, Coins, CreditCard, Download, Globe, Handshake, Hourglass, Package, Scale, TrendingDown, TrendingUp, TriangleAlert, Truck } from "lucide-react";
 
 export const REPORT_TABS = [
   { key: "pnl", subKey: "pnl", label: "Profit & Loss", icon: <BarChart3 size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, subtitle: "Official Income Statement & Margins" },
+  { key: "balance_sheet", subKey: "balance_sheet", label: "Balance Sheet", icon: <Scale size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, subtitle: "Assets, Liabilities & Equity" },
   { key: "sales", subKey: "sales", label: "Sales & Turnover", icon: <TrendingUp size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, subtitle: "Daily Turnover & Sales Trajectory" },
   { key: "expenses", subKey: "expenses", label: "Operating Expenses", icon: <TrendingDown size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, subtitle: "Shop Overheads & Itemized Ledger" },
   { key: "inventory", subKey: "inventory", label: "Inventory Valuation", icon: <Package size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />, subtitle: "Physical Stock Asset Audit" },
@@ -168,7 +170,9 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
       if (resolvedPeriod === "custom" && startDate) q.append("startDate", startDate);
       if (resolvedPeriod === "custom" && endDate) q.append("endDate", endDate);
 
-      if (activeTab === "pnl") {
+      if (activeTab === "balance_sheet") {
+        // BalanceSheetPanel loads itself (as-of/comparison dates).
+      } else if (activeTab === "pnl") {
         const data = await api.reportPnL(`?${q.toString()}`);
         if (loadSeq !== loadSeqRef.current) return;
         setPnlData(data);
@@ -428,7 +432,9 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
       {/* 2. Streamlined Accounting Filter & Action Bar */}
       <div className="accounting-filter-toolbar no-print">
         <div className="accounting-filter-controls">
-          {/* Store / Branch Selector */}
+          {/* Store / Branch Selector. Balance Sheet: Company Admin only —
+              Manager/employee are linked to one branch, no selection. */}
+          {!(activeTab === "balance_sheet" && !["business_super_admin", "admin"].includes(context?.session?.role_name || context?.session?.roleName)) && (
           <label className="accounting-filter-label">
             <span>Store:</span>
             <select
@@ -444,6 +450,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
               ))}
             </select>
           </label>
+          )}
 
           {/* Period Selector for P&L, Expenses, Dividends, Sales */}
           {["pnl", "expenses", "dividends", "sales"].includes(activeTab) && (
@@ -558,6 +565,8 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             ? "STATEMENT OF PROFIT & LOSS / COMPREHENSIVE INCOME"
             : activeTab === "expenses"
             ? "OPERATING EXPENSES & OVERHEADS AUDIT LEDGER"
+            : activeTab === "balance_sheet"
+            ? "BALANCE SHEET"
             : activeTab === "dividends"
             ? "BRANCH EQUITY & PARTNER DIVIDEND DISTRIBUTION"
             : activeTab === "inventory"
@@ -575,6 +584,8 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
             ? "Official Audited Income Statement & Profit Margins"
             : activeTab === "expenses"
             ? "Detailed Chronological Audit of Operating Costs & Overhead Expenses"
+            : activeTab === "balance_sheet"
+            ? "Assets, Liabilities & Equity As Of Date"
             : activeTab === "dividends"
             ? "Partner Dividend Allocations Computed From Certified Net Profit"
             : activeTab === "inventory"
@@ -590,6 +601,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
         docRef={
           activeTab === "pnl" ? `REP-PNL-${(reportPeriod || "CUR").toUpperCase()}` :
           activeTab === "salaries" ? `REP-PAYROLL-${salaryTimeScope === "month" ? salaryMonthFilter.replace("-", "") : "ALL"}` :
+          activeTab === "balance_sheet" ? "REP-BALANCE-SHEET" :
           activeTab === "dividends" ? `REP-DIV-${reportBranchId}` :
           activeTab === "inventory" ? "REP-INV-ASSETS" :
           activeTab === "receivables" ? "REP-AR-AGING" :
@@ -1784,6 +1796,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
 
           <ReportSignatures docType="Staff Salaries & Payroll Disbursement Audit" />
         </>
+      )}
+
+      {activeTab === "balance_sheet" && (
+        <BalanceSheetPanel context={context} branchId={reportBranchId} />
       )}
 
       {/* Official Printable Salary Voucher Slip Modal */}

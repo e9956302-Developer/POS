@@ -58,7 +58,12 @@ router.use("/payments", (req, res, next) => {
   return requirePermission("invoices", "payment")(req, res, next);
 }, paymentsRouter);
 router.use("/purchases", requirePermission("purchases"), purchasesRouter);
-router.use("/reports", requirePermission("reports"), reportsRouter);
+// Balance Sheet carries its own permission (reports_balance_sheet);
+// every other report stays under the reports permission.
+router.use("/reports", (req, res, next) => {
+  if (req.path.startsWith("/balance-sheet")) return next();
+  return requirePermission("reports")(req, res, next);
+}, reportsRouter);
 router.use("/sales", requirePermission("sales"), salesRouter);
 router.use("/products", productsRouter);
 router.use("/partners", requirePermission("admin"), partnersRouter);

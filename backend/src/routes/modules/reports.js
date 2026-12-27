@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
-import { query } from "../../db/pool.js";
-import { assertBranchAccess, businessScopeCondition, businessScopeParams, dateValue, isBusinessAdmin } from "../../middleware/auth.js";
+import { pool, query } from "../../db/pool.js";
+import { assertBranchAccess, businessScopeCondition, businessScopeParams, dateValue, isBusinessAdmin, requirePermission } from "../../middleware/auth.js";
 import { badRequest } from "../../utils/http.js";
 import { countedCondition } from "../../services/voidEffects.js";
 import {
@@ -12,6 +12,13 @@ import {
   computeBranchProfitBreakdown
 } from "../../services/partnerEquity.js";
 import { resolvePeriod } from "../../utils/period.js";
+import {
+  computeBalanceSheet,
+  listAccountOpeningBalances,
+  normalizeAccount,
+  BALANCE_SHEET_ACCOUNTS
+} from "../../services/balanceSheet.js";
+import { createAuditLog } from "../../services/audit.js";
 
 export const reportsRouter = Router();
 
@@ -415,5 +422,174 @@ reportsRouter.get(
         isProfitable: breakdown.netProfit > 0
       }
     });
+  })
+);
+
+// =========================================================================
+// 6. BALANCE SHEET (owner-approved 27 Dec 2026)
+// Company Admin: one branch or all branches. Manager/employee: own branch
+// only, no branch selection and no branch label in the response.
+// Own permission: reports_balance_sheet (view; edit for opening balances).
+// =========================================================================
+
+function validDate(value) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+}
+
+async function resolveBalanceSheetScope(req, requested) {
+  if (req.user.role_name === "top_admin") {
+    const error = new Error("Top admin cannot access tenant branch data");
+    error.status = 403;
+    throw error;
+  }
+  if (isBusinessAdmin(req.user)) {
+    if (!requested || requested === "all") {
+      return { branchId: null, branch: null, scope: "all", showBranchLabel: true };
+    }
+    await assertBranchAccess(req.user, requested, null, { allowExpiredForAdmin: true });
+    const [branch] = await query(
+      "SELECT id, name, code, address FROM branches WHERE id = ? AND business_id = ?",
+      [requested, req.user.business_id]
+    );
+    if (!branch) throw badRequest("Branch not found");
+    return { branchId: Number(requested), branch, scope: "branch", showBranchLabel: true };
+  }
+  // Staff are linked to one branch only: another branch is refused, and
+  // "all" simply means their own branch, with no branch label shown.
+  if (requested && requested !== "all" && Number(requested) !== Number(req.user.branch_id)) {
+    const error = new Error("You do not have access to this branch");
+    error.status = 403;
+    throw error;
+  }
+  if (!req.user.branch_id) throw badRequest("No branch is linked to your account");
+  return { branchId: Number(req.user.branch_id), branch: null, scope: "branch", showBranchLabel: false };
+}
+
+reportsRouter.get(
+  "/balance-sheet",
+  requirePermission("reports_balance_sheet", "view"),
+  asyncHandler(async (req, res) => {
+    const asOf = req.query.asOf || req.query.as_of || new Date().toISOString().slice(0, 10);
+    const comparisonDate = req.query.comparisonDate || req.query.comparison_date || null;
+    if (!validDate(asOf)) throw badRequest("asOf must be a valid date (YYYY-MM-DD)");
+    if (comparisonDate && !validDate(comparisonDate)) {
+      throw badRequest("comparisonDate must be a valid date (YYYY-MM-DD)");
+    }
+    const scope = await resolveBalanceSheetScope(req, requestedBranchId(req) ?? req.query.branchId);
+    const sheet = await computeBalanceSheet(req.user.business_id, scope.branchId, asOf);
+    let comparison = null;
+    if (comparisonDate) {
+      comparison = await computeBalanceSheet(req.user.business_id, scope.branchId, comparisonDate);
+      for (const section of ["assets", "liabilities", "equity"]) {
+        for (const lineItem of sheet.sections[section].lines) {
+          const other = comparison.sections[section].lines.find((l) => l.key === lineItem.key);
+          lineItem.comparisonAmount = other ? other.amount : 0;
+          lineItem.change = Math.round((lineItem.amount - lineItem.comparisonAmount) * 100) / 100;
+        }
+      }
+    }
+    res.json({
+      asOf,
+      comparisonDate,
+      scope: scope.scope,
+      showBranchLabel: scope.showBranchLabel,
+      branch: scope.showBranchLabel ? scope.branch : null,
+      sections: sheet.sections,
+      totals: sheet.totals,
+      accounts: sheet.accounts,
+      notes: sheet.notes,
+      comparison: comparison
+        ? { asOf: comparisonDate, sections: comparison.sections, totals: comparison.totals }
+        : null
+    });
+  })
+);
+
+reportsRouter.get(
+  "/balance-sheet/opening-balances",
+  requirePermission("reports_balance_sheet", "view"),
+  asyncHandler(async (req, res) => {
+    const scope = await resolveBalanceSheetScope(req, requestedBranchId(req) ?? req.query.branchId);
+    const rows = await listAccountOpeningBalances(req.user.business_id, scope.branchId);
+    res.json({
+      scope: scope.scope,
+      showBranchLabel: scope.showBranchLabel,
+      accounts: BALANCE_SHEET_ACCOUNTS,
+      openingBalances: scope.showBranchLabel
+        ? rows
+        : rows.map(({ branch_name, ...row }) => row)
+    });
+  })
+);
+
+reportsRouter.put(
+  "/balance-sheet/opening-balances",
+  requirePermission("reports_balance_sheet", "edit"),
+  asyncHandler(async (req, res) => {
+    const { account, openingAmount, balanceDate, notes } = req.body || {};
+    const normalizedAccount = normalizeAccount(account);
+    if (!BALANCE_SHEET_ACCOUNTS.includes(normalizedAccount)) {
+      throw badRequest(`account must be one of: ${BALANCE_SHEET_ACCOUNTS.join(", ")}`);
+    }
+    const amount = Number(openingAmount);
+    if (!Number.isFinite(amount)) throw badRequest("openingAmount must be a number");
+    if (!validDate(balanceDate)) throw badRequest("balanceDate must be a valid date (YYYY-MM-DD)");
+
+    let branchId;
+    if (isBusinessAdmin(req.user)) {
+      branchId = req.body.branchId ?? req.body.branch_id;
+      if (!branchId || branchId === "all") {
+        throw badRequest("Select a branch for the opening balance");
+      }
+      await assertBranchAccess(req.user, branchId, null, { allowExpiredForAdmin: true });
+      branchId = Number(branchId);
+    } else {
+      const requested = req.body.branchId ?? req.body.branch_id;
+      if (requested && requested !== "all" && Number(requested) !== Number(req.user.branch_id)) {
+        const error = new Error("You do not have access to this branch");
+        error.status = 403;
+        throw error;
+      }
+      branchId = Number(req.user.branch_id);
+    }
+
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      await connection.execute(
+        `INSERT INTO account_opening_balances
+           (business_id, branch_id, account, opening_amount, balance_date, notes, created_by, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           opening_amount = VALUES(opening_amount),
+           balance_date = VALUES(balance_date),
+           notes = VALUES(notes),
+           updated_by = VALUES(updated_by)`,
+        [req.user.business_id, branchId, normalizedAccount, amount, balanceDate,
+         notes ? String(notes).slice(0, 255) : null, req.user.id, req.user.id]
+      );
+      const [rows] = await connection.execute(
+        `SELECT id FROM account_opening_balances
+         WHERE business_id = ? AND branch_id = ? AND account = ?`,
+        [req.user.business_id, branchId, normalizedAccount]
+      );
+      await createAuditLog(connection, {
+        userId: req.user.id,
+        actionType: "set_account_opening_balance",
+        entityType: "account_opening_balance",
+        entityId: rows[0]?.id || null,
+        details: { branchId, account: normalizedAccount, openingAmount: amount, balanceDate }
+      });
+      await connection.commit();
+    } catch (err) {
+      await connection.rollback();
+      throw err;
+    } finally {
+      connection.release();
+    }
+
+    const rows = await listAccountOpeningBalances(req.user.business_id, branchId);
+    res.json({ openingBalances: rows });
   })
 );

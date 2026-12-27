@@ -34,6 +34,8 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     { pageKey: "invoices", actionKey: "payment", isAllowed: 1 },
     { pageKey: "invoices", actionKey: "delete", isAllowed: 1 },
     { pageKey: "reports", actionKey: "view", isAllowed: 1 },
+    { pageKey: "reports_balance_sheet", actionKey: "view", isAllowed: 1 },
+    { pageKey: "reports_balance_sheet", actionKey: "edit", isAllowed: 0 },
     { pageKey: "branches", actionKey: "view", isAllowed: 1 },
     { pageKey: "branches", actionKey: "create", isAllowed: 1 },
     { pageKey: "branches", actionKey: "edit", isAllowed: 1 },
@@ -75,6 +77,8 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     { pageKey: "parties", actionKey: "create", isAllowed: 1 },
     { pageKey: "parties", actionKey: "edit", isAllowed: 0 },
     { pageKey: "parties", actionKey: "delete", isAllowed: 0 },
+    { pageKey: "reports", actionKey: "view", isAllowed: 0 },
+    { pageKey: "reports_balance_sheet", actionKey: "view", isAllowed: 0 },
     { pageKey: "branches", actionKey: "view", isAllowed: 1 },
     { pageKey: "branches", actionKey: "create", isAllowed: 0 },
     { pageKey: "branches", actionKey: "edit", isAllowed: 0 },
@@ -124,6 +128,7 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     { pageKey: "employees", actionKey: "edit", isAllowed: 0 },
     { pageKey: "employees", actionKey: "delete", isAllowed: 0 },
     { pageKey: "reports", actionKey: "view", isAllowed: 0 },
+    { pageKey: "reports_balance_sheet", actionKey: "view", isAllowed: 0 },
     { pageKey: "admin", actionKey: "view", isAllowed: 0 }
   ]
 };
@@ -171,9 +176,10 @@ export function isPackagePageAllowed(pageKey, allowedPages) {
     );
   }
   // Reports
-  if (pageKey === "reports" || pageKey === "pnl") {
+  if (pageKey === "reports" || pageKey === "pnl" || pageKey === "reports_balance_sheet") {
     return (
       allowedPages.includes("reports") ||
+      allowedPages.includes("reports_balance_sheet") ||
       allowedPages.includes("reports_inventory") ||
       allowedPages.includes("reports_receivables") ||
       allowedPages.includes("reports_payables")
@@ -670,6 +676,7 @@ export const SUB_ENTITY_TO_MODULE_MAP = {
   reports_expenses: "reports",
   reports_payroll: "reports",
   reports_dividends: "reports",
+  reports_balance_sheet: "reports",
   inventory_valuation: "reports",
   receivables: "reports",
   payables: "reports",
@@ -715,9 +722,10 @@ export function hasPermission(user, pageKey, actionKey = "view") {
           user.allowedPages.includes("sales") ||
           user.allowedPages.includes("admin") ||
           ["business_super_admin", "admin"].includes(user.role_name);
-      } else if (pageKey === "reports") {
+      } else if (pageKey === "reports" || pageKey === "reports_balance_sheet") {
         isPackageAllowed =
           user.allowedPages.includes("reports") ||
+          user.allowedPages.includes("reports_balance_sheet") ||
           user.allowedPages.includes("reports_inventory") ||
           user.allowedPages.includes("reports_receivables") ||
           user.allowedPages.includes("reports_payables") ||
