@@ -7,6 +7,7 @@ import { SectionCard } from "../components/SectionCard.jsx";
 import { PhoneQRTagModal } from "../components/PhoneQRTagModal.jsx";
 import { SearchableSelect } from "../components/SearchableSelect.jsx";
 import { PaginationBar } from "../components/PaginationBar.jsx";
+import { SortableTh, useTableSort } from "../components/SortableTh.jsx";
 import { QuickAddProductModal } from "../components/QuickAddProductModal.jsx";
 import { QuickAddModelModal } from "../components/QuickAddModelModal.jsx";
 import { ReceiptModal } from "../components/ReceiptModal.jsx";
@@ -1536,11 +1537,27 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
     });
   }, [purchasesList, branchFilter, statusFilter, search]);
 
-  const totalPages = Math.ceil(filteredPurchases.length / pageSize) || 1;
+  const purchaseSortAccessors = useMemo(() => ({
+    invoice_number: (row) => row.invoice_number || "",
+    purchase_date: (row) => row.purchase_date || "",
+    vendor_name: (row) => row.vendor_name || row.purchaser_name || "Walk-in Vendor",
+    branch_name: (row) => row.branch_name || "",
+    total_amount: (row) => Number(row.total_amount || 0),
+    paid_amount: (row) => Number(row.paid_amount || 0),
+    balance_amount: (row) => Math.max(0, Number(row.total_amount || 0) - Number(row.paid_amount || 0)),
+    status: (row) => {
+      const balance = Math.max(0, Number(row.total_amount || 0) - Number(row.paid_amount || 0));
+      return row.is_deleted ? "Voided" : balance <= 0 ? "Paid" : Number(row.paid_amount || 0) > 0 ? "Partially Paid" : "Unpaid";
+    }
+  }), []);
+  const { sortedRows: sortedPurchases, sort: purchaseSort, toggleSort: togglePurchaseSort } =
+    useTableSort(filteredPurchases, purchaseSortAccessors, () => setPage(1));
+
+  const totalPages = Math.ceil(sortedPurchases.length / pageSize) || 1;
   const paginatedPurchases = useMemo(() => {
     const start = (page - 1) * pageSize;
-    return filteredPurchases.slice(start, start + pageSize);
-  }, [filteredPurchases, page, pageSize]);
+    return sortedPurchases.slice(start, start + pageSize);
+  }, [sortedPurchases, page, pageSize]);
 
   // KPI Metrics Calculation (Matching SalesPage pattern)
   const purchaseMetrics = useMemo(() => {
@@ -2405,14 +2422,14 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
             <table style={{ minWidth: "900px", width: "100%" }}>
               <thead>
                 <tr>
-                  <th style={{ minWidth: "110px", whiteSpace: "nowrap" }}>Invoice #</th>
-                  <th style={{ minWidth: "95px", whiteSpace: "nowrap" }}>Date</th>
-                  <th style={{ minWidth: "170px", whiteSpace: "nowrap" }}>Vendor / Purchaser</th>
-                  {!isStaff && <th style={{ minWidth: "110px", whiteSpace: "nowrap" }}>Branch</th>}
-                  <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Net Amount</th>
-                  <th style={{ minWidth: "100px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Paid</th>
-                  <th style={{ minWidth: "100px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Balance</th>
-                  <th style={{ minWidth: "90px", textAlign: "center", whiteSpace: "nowrap" }}>Status</th>
+                  <SortableTh label="Invoice #" sortKey="invoice_number" sort={purchaseSort} onSort={togglePurchaseSort} style={{ minWidth: "110px", whiteSpace: "nowrap" }} />
+                  <SortableTh label="Date" sortKey="purchase_date" sort={purchaseSort} onSort={togglePurchaseSort} style={{ minWidth: "95px", whiteSpace: "nowrap" }} />
+                  <SortableTh label="Vendor / Purchaser" sortKey="vendor_name" sort={purchaseSort} onSort={togglePurchaseSort} style={{ minWidth: "170px", whiteSpace: "nowrap" }} />
+                  {!isStaff && <SortableTh label="Branch" sortKey="branch_name" sort={purchaseSort} onSort={togglePurchaseSort} style={{ minWidth: "110px", whiteSpace: "nowrap" }} />}
+                  <SortableTh label="Net Amount" sortKey="total_amount" sort={purchaseSort} onSort={togglePurchaseSort} align="right" style={{ minWidth: "110px", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }} />
+                  <SortableTh label="Paid" sortKey="paid_amount" sort={purchaseSort} onSort={togglePurchaseSort} align="right" style={{ minWidth: "100px", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }} />
+                  <SortableTh label="Balance" sortKey="balance_amount" sort={purchaseSort} onSort={togglePurchaseSort} align="right" style={{ minWidth: "100px", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }} />
+                  <SortableTh label="Status" sortKey="status" sort={purchaseSort} onSort={togglePurchaseSort} align="center" style={{ minWidth: "90px", whiteSpace: "nowrap" }} />
                   <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Actions</th>
                 </tr>
               </thead>

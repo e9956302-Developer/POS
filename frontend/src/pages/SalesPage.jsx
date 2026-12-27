@@ -7,6 +7,7 @@ import { SectionCard } from "../components/SectionCard.jsx";
 import { SearchableSelect } from "../components/SearchableSelect.jsx";
 import { AdaptiveTable } from "../components/AdaptiveTable.jsx";
 import { PaginationBar } from "../components/PaginationBar.jsx";
+import { useTableSort } from "../components/SortableTh.jsx";
 import { QuickAddProductModal } from "../components/QuickAddProductModal.jsx";
 import { ReturnOrderModal } from "../components/ReturnOrderModal.jsx";
 import { PartyPaymentModal } from "../components/PartyPaymentModal.jsx";
@@ -1293,10 +1294,26 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
     });
   }, [salesList, paymentFilter]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredSales.length / pageSize));
+  const salesSortAccessors = useMemo(() => ({
+    invoice_number: (row) => row.invoice_number || "",
+    sale_date: (row) => row.sale_date || "",
+    customer_name: (row) => row.customer_name || "Walk-in Customer",
+    branch_name: (row) => row.branch_name || `Branch #${row.branch_id}`,
+    total_items: (row) => Number(row.total_items || 1),
+    total_amount: (row) => Number(row.total_amount || 0),
+    paid_amount: (row) => Number(row.paid_amount || 0),
+    balance_amount: (row) => [
+      row.is_deleted ? "Voided" : Number(row.balance_amount || 0) <= 0 ? "Paid" : Number(row.paid_amount || 0) > 0 ? "Partially Paid" : "Unpaid",
+      Number(row.balance_amount || 0)
+    ]
+  }), []);
+  const { sortedRows: sortedSales, sort: salesSort, toggleSort: toggleSalesSort } =
+    useTableSort(filteredSales, salesSortAccessors, () => setPage(1));
+
+  const totalPages = Math.max(1, Math.ceil(sortedSales.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const startIdx = (currentPage - 1) * pageSize;
-  const paginatedSales = filteredSales.slice(startIdx, startIdx + pageSize);
+  const paginatedSales = sortedSales.slice(startIdx, startIdx + pageSize);
 
   // KPI Metrics Calculation
   const metrics = useMemo(() => {
@@ -1491,7 +1508,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
 
   // Export to CSV
   function handleExportSales() {
-    const exportData = filteredSales.map((s) => ({
+    const exportData = sortedSales.map((s) => ({
       invoice_number: s.invoice_number,
       sale_date: s.sale_date,
       customer_name: s.customer_name || "Walk-in Customer",
@@ -2836,6 +2853,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 {
                   key: "invoice_number",
                   label: "Invoice #",
+                  sortable: true,
                   priority: 1,
                   render: (val, row) => (
                     <span style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}>
@@ -2851,12 +2869,14 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 {
                   key: "sale_date",
                   label: "Date",
+                  sortable: true,
                   priority: 2,
                   render: (val) => <span className="muted small">{val ? String(val).slice(0, 10) : "—"}</span>
                 },
                 {
                   key: "customer_name",
                   label: "Customer",
+                  sortable: true,
                   priority: 2,
                   truncate: true,
                   tooltip: (row) => row.customer_name || "Walk-in Customer",
@@ -2865,6 +2885,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 ...(!isStaff ? [{
                   key: "branch_name",
                   label: "Branch",
+                  sortable: true,
                   priority: 3,
                   truncate: true,
                   render: (val, row) => val || `Branch #${row.branch_id}`
@@ -2872,6 +2893,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 {
                   key: "total_items",
                   label: "Items",
+                  sortable: true,
                   priority: 3,
                   align: "center",
                   render: (val) => <span className="status-pill">{val || 1}</span>
@@ -2879,6 +2901,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 {
                   key: "total_amount",
                   label: "Total",
+                  sortable: true,
                   priority: 1,
                   align: "right",
                   render: (val) => <strong>PKR {Number(val || 0).toLocaleString()}</strong>
@@ -2886,6 +2909,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 {
                   key: "paid_amount",
                   label: "Paid",
+                  sortable: true,
                   priority: 2,
                   align: "right",
                   render: (val) => <span style={{ color: "var(--positive)", fontWeight: "600" }}>PKR {Number(val || 0).toLocaleString()}</span>
@@ -2893,6 +2917,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 {
                   key: "balance_amount",
                   label: "Status / Balance",
+                  sortable: true,
                   priority: 2,
                   align: "right",
                   render: (val, row) => {
@@ -2921,6 +2946,8 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 }
               ]}
               data={paginatedSales}
+              sort={salesSort}
+              onSort={toggleSalesSort}
               keyField="id"
               emptyMessage={loadingList ? "Loading sales orders..." : "No sales orders found matching your search criteria."}
               actions={(row) => (

@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo, useRef } from "react";
 import { isSingleBranchStaff } from "../utils/roles.js";
 import { api } from "../api.js";
 import { PaginationBar } from "../components/PaginationBar.jsx";
+import { SortableTh, useTableSort } from "../components/SortableTh.jsx";
 import { SectionCard } from "../components/SectionCard.jsx";
 import { exportToCSV } from "../utils/export.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
@@ -820,10 +821,20 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
     });
   }, [expenses, categoryFilter, dateFilter, searchQuery]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredExpenses.length / pageSize));
+  const expenseSortAccessors = useMemo(() => ({
+    expense_date: (row) => row.expense_date || "",
+    category: (row) => CATEGORY_LABELS[row.category] || row.category || "",
+    title: (row) => row.title || "",
+    branch_name: (row) => (context.branches || []).find((b) => Number(b.id) === Number(row.branch_id))?.name || `Branch #${row.branch_id}`,
+    amount: (row) => Number(row.amount || 0)
+  }), [context.branches]);
+  const { sortedRows: sortedExpenses, sort: expenseSort, toggleSort: toggleExpenseSort } =
+    useTableSort(filteredExpenses, expenseSortAccessors, () => setPage(1));
+
+  const totalPages = Math.max(1, Math.ceil(sortedExpenses.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const start = (currentPage - 1) * pageSize;
-  const paginatedExpenses = filteredExpenses.slice(start, start + pageSize);
+  const paginatedExpenses = sortedExpenses.slice(start, start + pageSize);
 
   // Running total & stats of filled rows (Rule 14)
   const bulkBatchStats = useMemo(() => {
@@ -1583,7 +1594,7 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
             <button
               type="button"
               className="ghost-btn btn-sm"
-              onClick={() => exportToCSV(isStaff ? "Expenses" : "Branch_Expenses", filteredExpenses, [], { omitBranch: isStaff })}
+              onClick={() => exportToCSV(isStaff ? "Expenses" : "Branch_Expenses", sortedExpenses, [], { omitBranch: isStaff })}
               title="Download CSV export of currently filtered expenses"
             >
               {t("common.export_csv", "Export CSV")}
@@ -1722,13 +1733,11 @@ export function ExpensesPage({ context, initialMode = "single", activeSubPage, o
             <table style={{ minWidth: "780px", width: "100%" }}>
               <thead>
                 <tr>
-                  <th style={{ width: "110px", minWidth: "110px", whiteSpace: "nowrap" }}>{t("common.date", "Date")}</th>
-                  <th style={{ width: "130px", minWidth: "130px", whiteSpace: "nowrap" }}>{t("expenses.category", "Category")}</th>
-                  <th style={{ minWidth: "180px", whiteSpace: "nowrap" }}>{t("expenses.title_label", "Title / Item Description")}</th>
-                  {!isStaff && <th style={{ width: "120px", minWidth: "120px", whiteSpace: "nowrap" }}>{t("common.branch", "Branch")}</th>}
-                  <th style={{ width: "135px", minWidth: "135px", textAlign: isRtl ? "left" : "right", whiteSpace: "nowrap" }}>
-                    {t("expenses.amount", "Amount (PKR)")}
-                  </th>
+                  <SortableTh label={t("common.date", "Date")} sortKey="expense_date" sort={expenseSort} onSort={toggleExpenseSort} style={{ width: "110px", minWidth: "110px", whiteSpace: "nowrap" }} />
+                  <SortableTh label={t("expenses.category", "Category")} sortKey="category" sort={expenseSort} onSort={toggleExpenseSort} style={{ width: "130px", minWidth: "130px", whiteSpace: "nowrap" }} />
+                  <SortableTh label={t("expenses.title_label", "Title / Item Description")} sortKey="title" sort={expenseSort} onSort={toggleExpenseSort} style={{ minWidth: "180px", whiteSpace: "nowrap" }} />
+                  {!isStaff && <SortableTh label={t("common.branch", "Branch")} sortKey="branch_name" sort={expenseSort} onSort={toggleExpenseSort} style={{ width: "120px", minWidth: "120px", whiteSpace: "nowrap" }} />}
+                  <SortableTh label={t("expenses.amount", "Amount (PKR)")} sortKey="amount" sort={expenseSort} onSort={toggleExpenseSort} align={isRtl ? "left" : "right"} style={{ width: "135px", minWidth: "135px", whiteSpace: "nowrap" }} />
                   <th style={{ width: "100px", minWidth: "100px", textAlign: "center", whiteSpace: "nowrap" }}>{t("common.actions", "Actions")}</th>
                 </tr>
               </thead>

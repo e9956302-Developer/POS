@@ -10,6 +10,7 @@ import { exportToCSV } from "../utils/export.js";
 import { openWhatsAppReminder } from "../utils/whatsapp.js";
 import { smoothScrollTo } from "../utils/scroll.js";
 import { AdaptiveTable } from "../components/AdaptiveTable.jsx";
+import { useTableSort } from "../components/SortableTh.jsx";
 import { ReceiptModal } from "../components/ReceiptModal.jsx";
 import { PartyPaymentModal } from "../components/PartyPaymentModal.jsx";
 import { PaymentDetailModal } from "../components/PaymentDetailModal.jsx";
@@ -39,14 +40,30 @@ export function InvoicesPage({ context }) {
   const [message, setMessage] = useState("");
 
   // Invoice directory list state
-  const [invoicesList, setInvoicesList] = useState([]);
   const [filteredInvoicesList, setFilteredInvoicesList] = useState([]);
   const [loadingList, setLoadingList] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  const invoiceSortAccessors = useMemo(() => ({
+    invoice_number: (row) => row.invoice_number || `#${row.id}`,
+    party: (row) => row.customer_name || row.vendor_name || row.purchaser_name || row.party_name || "Walk-in / N/A",
+    total_amount: (row) => Number(row.total_amount || 0),
+    payment_status: (row) => row.payment_status || "",
+    balance_amount: (row) => Number(row.balance_amount || 0),
+    date: (row) => row.sale_date || row.purchase_date || "",
+    branch_name: (row) => row.branch_name || `Branch #${row.branch_id}`,
+    paid_amount: (row) => Number(row.paid_amount || 0)
+  }), []);
+  const { sortedRows: sortedInvoices, sort: invoiceSort, toggleSort: toggleInvoiceSort } =
+    useTableSort(filteredInvoicesList, invoiceSortAccessors, () => setPage(1));
+  const invoiceTotalPages = Math.max(1, Math.ceil(sortedInvoices.length / limit));
+  const invoiceCurrentPage = Math.min(page, invoiceTotalPages);
+  const paginatedInvoices = sortedInvoices.slice(
+    (invoiceCurrentPage - 1) * limit,
+    invoiceCurrentPage * limit
+  );
   const isFirstSearchMount = useRef(true);
 
   // Return modal state
@@ -201,7 +218,6 @@ export function InvoicesPage({ context }) {
     setLoadingList(true);
     try {
       const effectiveSearch = (searchOverride !== null ? searchOverride : search).trim();
-      const effectivePage = pageOverride !== null ? pageOverride : page;
       const effectiveStatus = statusOverride !== null ? statusOverride : statusFilter;
 
       const qParams = new URLSearchParams();
@@ -246,22 +262,12 @@ export function InvoicesPage({ context }) {
           })
         : normalizedRows;
 
-      if (res?.pagination) {
-        setFilteredInvoicesList(searchMatchedRows);
-        setInvoicesList(searchMatchedRows);
-        setPagination(res.pagination);
-      } else {
-        const filtered = effectiveStatus && effectiveStatus !== "all"
-          ? searchMatchedRows.filter((row) => row.payment_status === effectiveStatus)
-          : searchMatchedRows;
-        const total = filtered.length;
-        const totalPages = Math.max(1, Math.ceil(total / limit));
-        const safePage = Math.min(effectivePage, totalPages);
-        const startIdx = (safePage - 1) * limit;
-        setFilteredInvoicesList(filtered);
-        setInvoicesList(filtered.slice(startIdx, startIdx + limit));
-        setPagination({ page: safePage, limit, total, totalPages });
-      }
+      // Full filtered set stays in memory; sorting and pagination are
+      // client-side, so page changes never refetch.
+      const filtered = effectiveStatus && effectiveStatus !== "all"
+        ? searchMatchedRows.filter((row) => row.payment_status === effectiveStatus)
+        : searchMatchedRows;
+      setFilteredInvoicesList(filtered);
     } catch (e) {
       console.error("Failed to load invoice directory:", e);
       setError(e.message || "Failed to load invoice directory");
@@ -272,7 +278,7 @@ export function InvoicesPage({ context }) {
 
   useEffect(() => {
     fetchInvoiceDirectory();
-  }, [type, page, limit, statusFilter]);
+  }, [type, statusFilter]);
 
   useEffect(() => {
     if (isFirstSearchMount.current) {
@@ -647,7 +653,7 @@ export function InvoicesPage({ context }) {
             <button
               type="button"
               className="ghost-btn"
-              onClick={() => exportToCSV(`${type}_invoices`, filteredInvoicesList.length ? filteredInvoicesList : invoicesList, [], { omitBranch: isStaff })}
+              onClick={() => exportToCSV(`${type}_invoices`, sortedInvoices, [], { omitBranch: isStaff })}
             >
               {t("invoices.export_csv", "Export CSV")}
             </button>
@@ -698,7 +704,7 @@ export function InvoicesPage({ context }) {
 
         {loadingList ? (
           <div className="empty-state" style={{ padding: "1.5rem" }}>Loading invoices...</div>
-        ) : invoicesList.length === 0 ? (
+        ) : filteredInvoicesList.length === 0 ? (
           <div className="empty-state" style={{ padding: "1.5rem" }}>
             No {type === "sale" ? "sale invoices" : "purchase bills"} found matching your filters.
           </div>
@@ -708,6 +714,7 @@ export function InvoicesPage({ context }) {
               {
                 key: "invoice_number",
                 label: "Invoice #",
+                sortable: true,
                 priority: 1,
                 truncate: true,
                 tooltip: (row) => row.invoice_number || `#${row.id}`,
@@ -725,6 +732,7 @@ export function InvoicesPage({ context }) {
               {
                 key: "party",
                 label: "Party",
+                sortable: true,
                 priority: 2,
                 truncate: true,
                 tooltip: (row) => row.customer_name || row.vendor_name || row.purchaser_name || row.party_name || "Walk-in / N/A",
@@ -733,6 +741,7 @@ export function InvoicesPage({ context }) {
               {
                 key: "total_amount",
                 label: "Total",
+                sortable: true,
                 priority: 1,
                 align: "right",
                 render: (val) => <strong>PKR {Number(val || 0).toLocaleString()}</strong>
@@ -740,6 +749,7 @@ export function InvoicesPage({ context }) {
               {
                 key: "payment_status",
                 label: "Status",
+                sortable: true,
                 priority: 2,
                 width: "1%",
                 render: (val) => (
@@ -767,6 +777,7 @@ export function InvoicesPage({ context }) {
               {
                 key: "balance_amount",
                 label: "Balance",
+                sortable: true,
                 priority: 2,
                 align: "right",
                 render: (val) => (
@@ -778,6 +789,7 @@ export function InvoicesPage({ context }) {
               {
                 key: "date",
                 label: "Date",
+                sortable: true,
                 priority: 3,
                 render: (_, row) => (
                   <span className="muted small">
@@ -788,6 +800,7 @@ export function InvoicesPage({ context }) {
               ...(!isStaff ? [{
                 key: "branch_name",
                 label: "Branch",
+                sortable: true,
                 priority: 3,
                 truncate: true,
                 render: (val, row) => val || `Branch #${row.branch_id}`
@@ -795,12 +808,15 @@ export function InvoicesPage({ context }) {
               {
                 key: "paid_amount",
                 label: "Paid",
+                sortable: true,
                 priority: 4,
                 align: "right",
                 render: (val) => <span style={{ color: "var(--positive)" }}>PKR {Number(val || 0).toLocaleString()}</span>
               }
             ]}
-            data={invoicesList}
+            data={paginatedInvoices}
+            sort={invoiceSort}
+            onSort={toggleInvoiceSort}
             keyField="id"
             selectedId={invoice?.id}
             onRowClick={(row) => loadInvoiceById(row.id)}
@@ -904,10 +920,10 @@ export function InvoicesPage({ context }) {
         )}
 
         <PaginationBar
-          page={pagination.page || page}
-          pageSize={pagination.limit || limit}
-          total={pagination.total || 0}
-          totalPages={pagination.totalPages || 1}
+          page={invoiceCurrentPage}
+          pageSize={limit}
+          total={sortedInvoices.length}
+          totalPages={invoiceTotalPages}
           onPageChange={(p) => setPage(p)}
           onPageSizeChange={(s) => {
             setLimit(s);

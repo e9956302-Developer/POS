@@ -160,7 +160,7 @@ test("catalog page admin: branch selector + print letterhead branch shown", () =
 
 test("wiring: export/print use filtered set, not the paginated page", () => {
   const page = read("src/pages/InventoryPage.jsx");
-  assert.ok(page.includes("buildCatalogRows(filteredProducts"));
+  assert.ok(page.includes("buildCatalogRows(sortedProducts"));
   assert.ok(page.includes("rows: catalogRows"));
   assert.ok(page.includes("catalogRows.map((row, index)"));
   // Type column gone from the catalog section only (Returns keeps its Type).

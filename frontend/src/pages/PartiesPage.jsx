@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo, useRef } from "react";
 import { isSingleBranchStaff } from "../utils/roles.js";
 import { api } from "../api.js";
 import { PaginationBar } from "../components/PaginationBar.jsx";
+import { SortableTh, useTableSort } from "../components/SortableTh.jsx";
 import { SectionCard } from "../components/SectionCard.jsx";
 import { exportToCSV } from "../utils/export.js";
 import { openWhatsAppReminder } from "../utils/whatsapp.js";
@@ -207,12 +208,29 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
     });
   }, [list, searchQuery, typeFilter]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredParties.length / pageSize));
+  const partySortAccessors = useMemo(() => ({
+    name: (row) => row.name || "",
+    contact_person: (row) => row.contact_person || row.contactPerson || "",
+    party_type: (row) => row.party_type || "",
+    phone: (row) => row.phone || "",
+    cnic: (row) => row.cnic || "",
+    branch_name: (row) => {
+      if (!row.branch_id) return "Common / All Branches";
+      const branch = (context.branches || []).find((item) => String(item.id) === String(row.branch_id));
+      return branch ? branch.name : `Branch #${row.branch_id}`;
+    },
+    opening_balance: (row) => Number(row.opening_balance || 0),
+    address: (row) => row.address || ""
+  }), [context.branches]);
+  const { sortedRows: sortedParties, sort: partySort, toggleSort: togglePartySort } =
+    useTableSort(filteredParties, partySortAccessors, () => setPage(1));
+
+  const totalPages = Math.max(1, Math.ceil(sortedParties.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const paginatedParties = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
-    return filteredParties.slice(start, start + pageSize);
-  }, [filteredParties, currentPage, pageSize]);
+    return sortedParties.slice(start, start + pageSize);
+  }, [sortedParties, currentPage, pageSize]);
 
   // Statistics
   const stats = useMemo(() => {
@@ -592,14 +610,14 @@ export function PartiesPage({ context, activeSubPage, onNavigateSubPage }) {
               <table className="data-table" style={{ width: "100%", minWidth: "870px", borderCollapse: "collapse" }}>
                 <thead>
                   <tr>
-                    <th style={{ minWidth: "160px", whiteSpace: "nowrap" }}>{t("parties.party_name_label", "Party Name")}</th>
-                    <th style={{ minWidth: "130px", whiteSpace: "nowrap" }}>{t("parties.contact_person", "Contact Person")}</th>
-                    <th style={{ minWidth: "95px", whiteSpace: "nowrap" }}>{t("parties.party_type", "Type")}</th>
-                    <th style={{ minWidth: "130px", whiteSpace: "nowrap" }}>{t("parties.phone", "Contact Phone")}</th>
-                    <th style={{ minWidth: "130px", whiteSpace: "nowrap" }}>{t("parties.cnic", "CNIC / ID")}</th>
-                    {!isStaff && <th style={{ minWidth: "110px", whiteSpace: "nowrap" }}>{t("common.branch", "Branch")}</th>}
-                    <th style={{ minWidth: "140px", whiteSpace: "nowrap" }}>{t("parties.opening_balance", "Opening Balance")}</th>
-                    <th style={{ minWidth: "160px" }}>{t("parties.address", "Address")}</th>
+                    <SortableTh label={t("parties.party_name_label", "Party Name")} sortKey="name" sort={partySort} onSort={togglePartySort} style={{ minWidth: "160px", whiteSpace: "nowrap" }} />
+                    <SortableTh label={t("parties.contact_person", "Contact Person")} sortKey="contact_person" sort={partySort} onSort={togglePartySort} style={{ minWidth: "130px", whiteSpace: "nowrap" }} />
+                    <SortableTh label={t("parties.party_type", "Type")} sortKey="party_type" sort={partySort} onSort={togglePartySort} style={{ minWidth: "95px", whiteSpace: "nowrap" }} />
+                    <SortableTh label={t("parties.phone", "Contact Phone")} sortKey="phone" sort={partySort} onSort={togglePartySort} style={{ minWidth: "130px", whiteSpace: "nowrap" }} />
+                    <SortableTh label={t("parties.cnic", "CNIC / ID")} sortKey="cnic" sort={partySort} onSort={togglePartySort} style={{ minWidth: "130px", whiteSpace: "nowrap" }} />
+                    {!isStaff && <SortableTh label={t("common.branch", "Branch")} sortKey="branch_name" sort={partySort} onSort={togglePartySort} style={{ minWidth: "110px", whiteSpace: "nowrap" }} />}
+                    <SortableTh label={t("parties.opening_balance", "Opening Balance")} sortKey="opening_balance" sort={partySort} onSort={togglePartySort} style={{ minWidth: "140px", whiteSpace: "nowrap" }} />
+                    <SortableTh label={t("parties.address", "Address")} sortKey="address" sort={partySort} onSort={togglePartySort} style={{ minWidth: "160px" }} />
                     <th style={{ width: "90px", minWidth: "90px", maxWidth: "96px", textAlign: isRtl ? "left" : "right", whiteSpace: "nowrap" }}>{t("common.actions", "Actions")}</th>
                   </tr>
                 </thead>
