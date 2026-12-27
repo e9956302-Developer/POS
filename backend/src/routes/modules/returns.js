@@ -2,7 +2,7 @@ import { Router } from "express";
 import { query, withTransaction } from "../../db/pool.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest } from "../../utils/http.js";
-import { assertBranchAccess, isBusinessAdmin, requirePermission, hasPermission } from "../../middleware/auth.js";
+import { assertBranchAccess, isBusinessAdmin, requirePermission, hasPermission, resolveBranchForUser } from "../../middleware/auth.js";
 import { buildInvoiceNumber } from "../../utils/invoice.js";
 import { landedUnitRate, stockInAtRate, stockRemoveAtRate, refreshLastPurchaseRate } from "../../services/avgCost.js";
 
@@ -11,7 +11,8 @@ export const returnsRouter = Router();
 returnsRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    const { branchId, returnType, search } = req.query;
+    const { returnType, search } = req.query;
+    const branchId = resolveBranchForUser(req.user, req.query.branchId);
     let sql = `
       SELECT r.*,
              b.name AS branch_name,
@@ -95,7 +96,7 @@ returnsRouter.post(
   "/",
   asyncHandler(async (req, res) => {
     const {
-      branchId,
+      branchId: requestedBranchId,
       returnType = "customer_return",
       referenceId,
       partyId,
@@ -105,6 +106,7 @@ returnsRouter.post(
       notes,
       items = []
     } = req.body;
+    const branchId = resolveBranchForUser(req.user, requestedBranchId);
 
     const requiredPage = returnType === "vendor_return" ? "purchases" : "sales";
     if (!hasPermission(req.user, requiredPage, "create") && !hasPermission(req.user, returnType, "create")) {

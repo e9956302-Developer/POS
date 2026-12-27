@@ -2,7 +2,7 @@ import { Router } from "express";
 import { query, withTransaction } from "../../db/pool.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest } from "../../utils/http.js";
-import { assertBranchAccess, requirePermission } from "../../middleware/auth.js";
+import { assertBranchAccess, isSingleBranchStaff, requirePermission } from "../../middleware/auth.js";
 import { stockInAtRate, stockRemoveAtRate } from "../../services/avgCost.js";
 
 export const productsRouter = Router();
@@ -27,7 +27,7 @@ async function resolveBranchId(req, explicitBranchId) {
 productsRouter.get(
   "/categories",
   asyncHandler(async (req, res) => {
-    const { branchId } = req.query;
+    const branchId = isSingleBranchStaff(req.user) ? req.user.branch_id : req.query.branchId;
     let sql = `
       SELECT c.*, b.name AS branch_name
       FROM categories c
@@ -154,7 +154,8 @@ productsRouter.delete(
 productsRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    const { categoryId, itemType, search, branchId, filterBranchOnly } = req.query;
+    const { categoryId, itemType, search, filterBranchOnly } = req.query;
+    const branchId = isSingleBranchStaff(req.user) ? req.user.branch_id : req.query.branchId;
     const currentBranchId = branchId || req.user.branch_id;
 
     let sql = `
@@ -178,7 +179,7 @@ productsRouter.get(
       stockBranchId: currentBranchId || 1
     };
 
-    if (filterBranchOnly && branchId && branchId !== "all") {
+    if ((filterBranchOnly || isSingleBranchStaff(req.user)) && branchId && branchId !== "all") {
       sql += " AND (p.branch_id = :branchId OR p.branch_id IS NULL)";
       params.branchId = branchId;
     }
@@ -454,7 +455,8 @@ productsRouter.post(
   "/stocks/adjust",
   requirePermission("inventory", "edit"),
   asyncHandler(async (req, res) => {
-    const { branchId, productId, adjustmentType, quantity, quantityDelta, notes } = req.body;
+    const { productId, adjustmentType, quantity, quantityDelta, notes } = req.body;
+    const branchId = isSingleBranchStaff(req.user) ? req.user.branch_id : req.body.branchId;
     const effectiveQty = quantity !== undefined ? Number(quantity) : Math.abs(Number(quantityDelta || 0));
     const effectiveType = adjustmentType || (Number(quantityDelta) < 0 ? "out" : "in");
 
@@ -511,7 +513,7 @@ productsRouter.post(
 productsRouter.get(
   "/stocks",
   asyncHandler(async (req, res) => {
-    const { branchId } = req.query;
+    const branchId = isSingleBranchStaff(req.user) ? req.user.branch_id : req.query.branchId;
     if (!branchId) {
       throw badRequest("branchId query parameter is required");
     }

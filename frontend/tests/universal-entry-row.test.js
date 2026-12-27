@@ -213,28 +213,28 @@ test("S3: Sale phone locks Quantity at 1", () => {
   assert.match(componentSource, /value=\{selectedEntryItem\?\.itemType === ["']handset["'] \? ["']1["'] : entryQuantity\}/, "Quantity locked at 1");
 });
 
-test("S4: Sale stock check at Add time rejects over-stock with '<Product Name> — only <N> available at this branch'", () => {
+test("S4: Sale stock check at Add time rejects over-stock with '<Product Name> — only <N> available here' (staff) / at this branch (admin)", () => {
   const componentSource = fs.readFileSync(universalEntryRowPath, "utf8");
 
   // Check over-stock error message
   assert.match(
     componentSource,
-    /\$\{selectedEntryItem\.name\} — only \$\{.*\} available at this branch/,
-    "Rejects over-stock with '<Product Name> — only <N> available at this branch'"
+    /\$\{selectedEntryItem\.name\} — only \$\{.*\} available \$\{hereLabel\}/,
+    "Rejects over-stock with '<Product Name> — only <N> available here' (staff) / at this branch (admin)"
   );
 
   // Check 0 stock error message
   assert.match(
     componentSource,
-    /\$\{selectedEntryItem\.name\} — no stock available at this branch/,
-    "Rejects zero-stock with '<Product Name> — no stock available at this branch'"
+    /\$\{selectedEntryItem\.name\} — no stock available \$\{hereLabel\}/,
+    "Rejects zero-stock with '<Product Name> — no stock available here' (staff) / at this branch (admin)"
   );
 
   // Focus and highlight kept on Quantity field on stock error
   assert.match(componentSource, /qtyFieldRef\.current(?:\?\.|\.)focus\(\);\s*qtyFieldRef\.current(?:\?\.|\.)select\?\.\(\);/, "Keeps focus and highlights quantity on stock rejection");
 });
 
-test("S5: Sale duplicate IMEI rejected with '<Model Name> (IMEI ...2019) is already in this sale', already-sold with '...already sold', other-branch with '...not in stock at this branch'", () => {
+test("S5: Sale duplicate IMEI rejected with '<Model Name> (IMEI ...2019) is already in this sale', already-sold with '...already sold', other-branch with '...not in stock here'", () => {
   const componentSource = fs.readFileSync(universalEntryRowPath, "utf8");
 
   // Duplicate in sale
@@ -254,8 +254,8 @@ test("S5: Sale duplicate IMEI rejected with '<Model Name> (IMEI ...2019) is alre
   // Not in stock at this branch
   assert.match(
     componentSource,
-    /\$\{.*\} \(IMEI \.\.\.\$\{last4\}\) — not in stock at this branch/,
-    "Other branch unit rejected with '<Model Name> (IMEI ...2019) — not in stock at this branch'"
+    /\$\{.*\} \(IMEI \.\.\.\$\{last4\}\) — not in stock \$\{hereLabel\}/,
+    "Other branch unit rejected with '<Model Name> (IMEI ...2019) — not in stock here'"
   );
 });
 

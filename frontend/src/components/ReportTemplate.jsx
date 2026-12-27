@@ -1,4 +1,5 @@
 import React from "react";
+import { isSingleBranchStaff } from "../utils/roles.js";
 
 /**
  * ReportLetterhead - Executive Corporate Header for Reports & PDF Export
@@ -24,6 +25,7 @@ export function ReportLetterhead({
   const branchAddress = activeBranch?.address || "Main Commercial Avenue, Commercial Zone";
   const branchPhone = activeBranch?.phone || "+92 (300) 123-4567";
   const branchCode = activeBranch?.code ? `BR-${activeBranch.code}` : "HQ-001";
+  const hideBranchBadge = context?.isSingleBranchStaff ?? isSingleBranchStaff(context?.session);
 
   const today = new Date().toLocaleDateString("en-US", {
     year: "numeric",
@@ -70,9 +72,11 @@ export function ReportLetterhead({
               <span>{branchPhone}</span>
             </div>
             <div className="report-pdf-branch-badge-row">
+              {!hideBranchBadge && (
               <span className="report-pdf-branch-badge">
                 {branchName} ({branchCode})
               </span>
+              )}
               <span className="report-pdf-software-badge">
                 {softwareName}
               </span>

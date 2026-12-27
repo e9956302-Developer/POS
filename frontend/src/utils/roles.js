@@ -16,3 +16,22 @@ export function formatRoleName(role) {
   const key = String(role).trim().toLowerCase();
   return ROLE_LABELS[key] || role;
 }
+
+export function roleKey(userOrRole) {
+  if (!userOrRole) return "";
+  if (typeof userOrRole === "string") return userOrRole.trim().toLowerCase();
+  return String(userOrRole.role_name || userOrRole.roleName || userOrRole.role || "").trim().toLowerCase();
+}
+
+export function isCompanyAdminRole(userOrRole) {
+  return ["business_super_admin", "admin"].includes(roleKey(userOrRole));
+}
+
+export function isSingleBranchStaff(userOrRole) {
+  const role = roleKey(userOrRole);
+  return Boolean(role) && role !== "top_admin" && !isCompanyAdminRole(role);
+}
+
+export function ownBranchId(user) {
+  return user?.branch_id || user?.branchId || null;
+}

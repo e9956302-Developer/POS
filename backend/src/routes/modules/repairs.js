@@ -8,7 +8,8 @@ import {
   assertBranchAccess,
   businessScopeCondition,
   businessScopeParams,
-  requirePermission
+  requirePermission,
+  resolveBranchForUser
 } from "../../middleware/auth.js";
 
 export const repairsRouter = Router();
@@ -22,7 +23,8 @@ function generateTicketNumber() {
 repairsRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    const { branchId, status, search, from, to } = req.query;
+    const { status, search, from, to } = req.query;
+    const branchId = resolveBranchForUser(req.user, req.query.branchId);
     let sql = `
       SELECT rt.*, b.name AS branch_name
       FROM repair_tickets rt
@@ -92,7 +94,7 @@ repairsRouter.post(
   requirePermission("repairs", "create"),
   asyncHandler(async (req, res) => {
     const {
-      branchId,
+      branchId: requestedBranchId,
       customerId = null,
       customerName,
       customerPhone = null,
@@ -106,6 +108,7 @@ repairsRouter.post(
       technicianName = null,
       receivedDate = new Date().toISOString().slice(0, 10)
     } = req.body;
+    const branchId = resolveBranchForUser(req.user, requestedBranchId);
 
     if (!branchId || !customerName || !modelName || !issueDescription) {
       throw badRequest("branchId, customerName, modelName, and issueDescription are required");

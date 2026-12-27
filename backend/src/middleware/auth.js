@@ -896,7 +896,7 @@ export async function getBranchSubscriptionStatus(branchId, businessId = null, r
   if (!branchId) return null;
 
   const sql = `
-    SELECT b.id AS branch_id, b.name AS branch_name, b.code AS branch_code, b.business_id,
+    SELECT b.id AS branch_id, b.name AS branch_name, b.code AS branch_code, b.business_id, b.is_active AS branch_is_active,
            bs.id AS subscription_id, bs.status AS subscription_status,
            bs.current_period_ends_on, bs.trial_ends_on, bs.grace_ends_on,
            sp.id AS plan_id, sp.name AS plan_name
@@ -911,7 +911,7 @@ export async function getBranchSubscriptionStatus(branchId, businessId = null, r
   const rows = runner
     ? (await runner.execute(sql, params))[0]
     : await query(
-        `SELECT b.id AS branch_id, b.name AS branch_name, b.code AS branch_code, b.business_id,
+        `SELECT b.id AS branch_id, b.name AS branch_name, b.code AS branch_code, b.business_id, b.is_active AS branch_is_active,
                 bs.id AS subscription_id, bs.status AS subscription_status,
                 bs.current_period_ends_on, bs.trial_ends_on, bs.grace_ends_on,
                 sp.id AS plan_id, sp.name AS plan_name
@@ -940,7 +940,8 @@ export async function getBranchSubscriptionStatus(branchId, businessId = null, r
   const branchObj = {
     id: row.branch_id,
     name: row.branch_name,
-    code: row.branch_code
+    code: row.branch_code,
+    is_active: row.branch_is_active
   };
 
   // Edge case: Branch with NO subscription record at all = treated as Expired (blocked), never as Active.
@@ -958,8 +959,8 @@ export async function getBranchSubscriptionStatus(branchId, businessId = null, r
   }
 
   const todayStr = getTodayDateString();
-  const endDate = dateValue(row.current_period_ends_on || row.trial_ends_on);
   const status = row.subscription_status || "expired";
+  const endDate = dateValue(status === "grace" ? (row.grace_ends_on || row.current_period_ends_on || row.trial_ends_on) : (row.current_period_ends_on || row.trial_ends_on));
 
   let daysLeft = null;
   if (endDate) {
@@ -1038,7 +1039,53 @@ export function subscriptionIsUsable(subscription) {
 }
 
 export function isBusinessAdmin(user) {
-  return ["business_super_admin", "admin"].includes(user.role_name);
+  return ["business_super_admin", "admin"].includes(user?.role_name);
+}
+
+export function isSingleBranchStaff(user) {
+  return Boolean(user?.role_name) && user.role_name !== "top_admin" && !isBusinessAdmin(user);
+}
+
+const STAFF_BRANCH_FIELDS = new Set(["branchId", "branch_id", "fromBranchId", "from_branch_id", "sourceBranchId", "source_branch_id"]);
+const TRANSFER_DESTINATION_FIELDS = new Set(["toBranchId", "to_branch_id", "destinationBranchId", "destination_branch_id"]);
+
+export function assertStaffBranchSelection(user, payload) {
+  if (!isSingleBranchStaff(user) || payload == null) return;
+  const seen = new Set();
+  const visit = (value) => {
+    if (!value || typeof value !== "object" || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+    for (const [key, child] of Object.entries(value)) {
+      if (TRANSFER_DESTINATION_FIELDS.has(key)) continue;
+      if (STAFF_BRANCH_FIELDS.has(key) && child !== undefined && child !== null && child !== "") {
+        if (String(child).toLowerCase() === "all" || String(child).toLowerCase() === "common" || Number(child) !== Number(user.branch_id)) {
+          throw forbidden("Staff can only access their assigned branch");
+        }
+      }
+      visit(child);
+    }
+  };
+  visit(payload);
+}
+
+export function resolveBranchForUser(user, explicitBranchId) {
+  return isSingleBranchStaff(user) ? user.branch_id : explicitBranchId;
+}
+
+export async function assertTransferDestinationAccess(user, branchId, runner = null) {
+  if (!branchId) throw forbidden("Destination branch is required");
+  if (user.role_name === "top_admin") throw forbidden("Top admin cannot access tenant branch data");
+  if (isSingleBranchStaff(user) && Number(branchId) === Number(user.branch_id)) {
+    throw forbidden("Destination branch must be different from your branch");
+  }
+  const subStatus = await getBranchSubscriptionStatus(branchId, user.business_id, runner);
+  if (!subStatus || !subStatus.branchExists || Number(subStatus.branch?.is_active ?? 1) === 0) throw forbidden("Destination branch is not available");
+  if (subStatus.isExpired) throw subscriptionExpiredError(subStatus.branch, subStatus.expiredOn);
+  return subStatus.branch;
 }
 
 export function businessScopeCondition(user, branchAlias = "b") {
@@ -1125,7 +1172,26 @@ export async function branchSubscriptionGuard(req, res, next) {
       return next();
     }
 
-    // Branch-assigned staff (manager, cashier, etc.)
+    // Branch-assigned staff (manager, cashier, etc.) may omit branch
+    // (backend derives their own) or repeat their own id. "All", common,
+    // and every other branch are rejected centrally. Transfer destination
+    // fields are the one narrow exception and are validated by that route.
+    // Balance Sheet is the second narrow exception: for staff its handler
+    // treats branchId=all as their own branch (no label), so only that
+    // exact value is let through to it; other branches still reject here.
+    const isBalanceSheet = (req.originalUrl || "").includes("/reports/balance-sheet");
+    const stripBalanceAll = (payload) => {
+      if (!isBalanceSheet || !payload || typeof payload !== "object") return payload;
+      const copy = { ...payload };
+      if (String(copy.branchId).toLowerCase() === "all") delete copy.branchId;
+      if (String(copy.branch_id).toLowerCase() === "all") delete copy.branch_id;
+      return copy;
+    };
+    assertStaffBranchSelection(user, stripBalanceAll(req.query));
+    assertStaffBranchSelection(user, stripBalanceAll(req.body));
+    if (req.headers["x-branch-id"]) {
+      assertStaffBranchSelection(user, { branchId: req.headers["x-branch-id"] });
+    }
     const branchId = user.branch_id;
     if (!branchId) {
       return next();

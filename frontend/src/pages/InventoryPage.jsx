@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef, useCallback } from "react";
+import { isSingleBranchStaff } from "../utils/roles.js";
 import { api } from "../api.js";
 import { PaginationBar } from "../components/PaginationBar.jsx";
 import { SectionCard } from "../components/SectionCard.jsx";
@@ -32,6 +33,7 @@ function highlightMatch(text, query) {
 }
 
 export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPage }) {
+  const isStaff = context?.isSingleBranchStaff ?? isSingleBranchStaff(context?.session);
   const { t, isRtl, language } = useLanguage();
   const isUrdu = language === "ur" || isRtl;
   const [activeTab, setActiveTab] = useState(activeSubPage || "imei"); // "imei" | "products" | "transfers" | "returns"
@@ -119,6 +121,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
   const [productDropdownHighlightedIndex, setProductDropdownHighlightedIndex] = useState(0);
 
   const [transferBranchUnits, setTransferBranchUnits] = useState([]);
+  const [transferDestinations, setTransferDestinations] = useState([]);
   const [isLoadingTransferUnits, setIsLoadingTransferUnits] = useState(false);
 
   const transferScannerInputRef = useRef(null);
@@ -197,6 +200,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
     } else if (activeTab === "transfers") {
       loadTransfers();
       loadCatalog();
+      api.transferDestinations().then((rows) => setTransferDestinations(Array.isArray(rows) ? rows : [])).catch(() => setTransferDestinations([]));
     } else if (activeTab === "returns") {
       loadReturns();
       loadCatalog();
@@ -643,7 +647,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
           const lookup = await api.imeiLookup(imeiCandidate);
           if (lookup && lookup.id) {
             if (lookup.current_status !== "in_stock" || String(lookup.branch_id) !== String(transferForm.fromBranchId)) {
-              setTransferInlineError(`${transferAwaitingPhoneModel.name} — no stock available at this branch`);
+              setTransferInlineError(`${transferAwaitingPhoneModel.name} — no stock available here`);
               setTimeout(() => transferScannerInputRef.current?.focus(), 50);
               return;
             }
@@ -721,7 +725,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
           if (lookup && lookup.id) {
             if (lookup.current_status !== "in_stock" || String(lookup.branch_id) !== String(transferForm.fromBranchId)) {
               const name = `${lookup.company || ""} ${lookup.model_name || ""}`.trim() || "Handset";
-              setTransferInlineError(`${name} — no stock available at this branch`);
+              setTransferInlineError(`${name} — no stock available here`);
               setTimeout(() => transferScannerInputRef.current?.focus(), 50);
               return;
             }
@@ -777,7 +781,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
     if (matchedProduct) {
       const stock = Number(matchedProduct.stock_quantity ?? 0);
       if (stock <= 0) {
-        setTransferInlineError(`${matchedProduct.name} — no stock available at this branch`);
+        setTransferInlineError(`${matchedProduct.name} — no stock available here`);
         setTimeout(() => transferScannerInputRef.current?.focus(), 50);
         return;
       }
@@ -814,7 +818,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
     if (matchedByName) {
       const stock = Number(matchedByName.stock_quantity ?? 0);
       if (stock <= 0) {
-        setTransferInlineError(`${matchedByName.name} — no stock available at this branch`);
+        setTransferInlineError(`${matchedByName.name} — no stock available here`);
         setTimeout(() => transferScannerInputRef.current?.focus(), 50);
         return;
       }
@@ -959,7 +963,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
 
       const availableStock = selectedEntryItem.stock;
       if (availableStock <= 0) {
-        setTransferInlineError(`${selectedEntryItem.name} — no stock available at this branch`);
+        setTransferInlineError(`${selectedEntryItem.name} — no stock available here`);
         return;
       }
 
@@ -975,7 +979,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
       const totalNewQty = existingQty + qtyToAdd;
 
       if (totalNewQty > availableStock) {
-        setTransferInlineError(`${selectedEntryItem.name} — only ${availableStock} available at this branch`);
+        setTransferInlineError(`${selectedEntryItem.name} — only ${availableStock} available here`);
         quantityInputRef.current?.focus();
         return;
       }
@@ -1026,7 +1030,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
         const prod = (availableProducts || []).find((p) => String(p.id) === String(item.productId));
         const stock = prod ? Number(prod.stock_quantity ?? 0) : 9999;
         if (qty > stock) {
-          setTransferInlineError(`"${item.name}" — only ${stock} available at this branch`);
+          setTransferInlineError(`"${item.name}" — only ${stock} available here`);
           return;
         }
       }
@@ -1056,7 +1060,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
     setMessage("");
 
     if (!transferForm.fromBranchId) {
-      setError("Please select the Source Branch (From)");
+      setError(isStaff ? "Your branch is not available" : "Please select the Source Branch (From)");
       return;
     }
     if (!transferForm.toBranchId) {
@@ -1064,7 +1068,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
       return;
     }
     if (String(transferForm.fromBranchId) === String(transferForm.toBranchId)) {
-      setError("Source Branch and Destination Branch cannot be the same");
+      setError("Destination branch cannot be the same");
       return;
     }
 
@@ -1234,9 +1238,10 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
         <>
           <SectionCard
             title={t("inventory.filter_units", "Filter Serialized Units")}
-            subtitle={t("inventory.filter_units_subtitle", "Search handsets by IMEI, branch, and status.")}
+            subtitle={isStaff ? "Search handsets by IMEI and status." : t("inventory.filter_units_subtitle", "Search handsets by IMEI, branch, and status.")}
           >
             <div className="form-grid">
+              {!isStaff && (
               <label>
                 {t("common.branch", "Branch")}
                 <select
@@ -1251,6 +1256,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                   ))}
                 </select>
               </label>
+              )}
               <label>
                 {t("inventory.status", "Status")}
                 <select
@@ -1305,7 +1311,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                 <button
                   type="button"
                   className="ghost-btn btn-sm"
-                  onClick={() => exportToCSV("IMEI_Inventory", units)}
+                  onClick={() => exportToCSV("IMEI_Inventory", units, [], { omitBranch: isStaff })}
                 >
                   Export CSV
                 </button>
@@ -1338,13 +1344,13 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         tooltip: (unit) => `${unit.company || ""} ${unit.model_name || ""}`.trim(),
                         render: (_, unit) => `${unit.company || ""} ${unit.model_name || ""}`.trim()
                       },
-                      {
+                      ...(!isStaff ? [{
                         key: "branch_name",
                         label: "Branch",
                         priority: 3,
                         truncate: true,
                         render: (val) => val || "—"
-                      },
+                      }] : []),
                       {
                         key: "current_status",
                         label: "Status",
@@ -1405,7 +1411,8 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                 <div>
                   <h4>Unit Details</h4>
                   <p><strong>Model:</strong> {trace.company} {trace.model_name}</p>
-                  <p><strong>Current Branch:</strong> {trace.branch_name}</p>
+                  {!isStaff && <p><strong>Current Branch:</strong> {trace.branch_name}</p>}
+                  {isStaff && trace.branch_id && String(trace.branch_id) !== String(context.session?.branch_id || context.session?.branchId) && <p><strong>Location:</strong> {trace.branch_name}</p>}
                   <p><strong>Current Status:</strong> {trace.current_status}</p>
                   <p><strong>Cost Price:</strong> PKR {Number(trace.cost_price || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
                   <p><strong>Sale Price:</strong> PKR {Number(trace.sale_price || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
@@ -1521,6 +1528,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                     style={{ direction: "ltr", unicodeBidi: "isolate" }}
                   />
                 </label>
+                {!isStaff && (
                 <label>
                   {t("inventory.branch_opening_stock", "Branch for Opening Stock")}
                   <select
@@ -1533,6 +1541,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                     ))}
                   </select>
                 </label>
+                )}
                 {!canCreate && (
                   <div className="alert info full-span" style={{ fontSize: "0.85rem" }}>
                     <Info size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> <strong>{language === "ur" ? "اختیار محدود ہے:" : "Creation Restricted:"}</strong> {language === "ur" ? "آپ کے پاس نیا پروڈکٹ یا اسٹاک شامل کرنے کے اختیارات نہیں ہیں۔" : "Your account does not have permission to add new products or inventory."}
@@ -1603,7 +1612,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       <thead>
                         <tr style={{ background: "var(--surface-strong)", borderBottom: "1px solid var(--border)" }}>
                           <th style={{ padding: "4px 8px", textAlign: "left", fontSize: "0.74rem", color: "var(--muted)", fontWeight: "600" }}>Category Name</th>
-                          <th style={{ padding: "4px 8px", textAlign: "left", fontSize: "0.74rem", color: "var(--muted)", fontWeight: "600" }}>Branch</th>
+                          {!isStaff && <th style={{ padding: "4px 8px", textAlign: "left", fontSize: "0.74rem", color: "var(--muted)", fontWeight: "600" }}>Branch</th>}
                           <th style={{ padding: "4px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontSize: "0.74rem", color: "var(--muted)", fontWeight: "600", width: "130px" }}>Actions</th>
                         </tr>
                       </thead>
@@ -1619,9 +1628,11 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                             <td style={{ padding: "4px 8px", fontWeight: "600", color: "var(--text)" }}>
                               {c.name}
                             </td>
+                            {!isStaff && (
                             <td style={{ padding: "4px 8px", color: "var(--muted)", fontSize: "0.78rem" }}>
                               {c.branch_name || "All Branches"}
                             </td>
+                            )}
                             <td style={{ padding: "4px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
                               <div style={{ display: "flex", gap: "0.25rem", justifyContent: "flex-end" }}>
                                 <button
@@ -1661,7 +1672,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
             </SectionCard>
           </div>
 
-          <SectionCard title="Product Catalog & Branch Stock Levels" subtitle="Current non-serialized inventory.">
+          <SectionCard title={isStaff ? "Product Catalog & Stock Levels" : "Product Catalog & Branch Stock Levels"} subtitle="Current non-serialized inventory.">
             <div className="form-grid" style={{ marginBottom: "1rem" }}>
               <label>
                 Search Products
@@ -1674,6 +1685,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                   placeholder="Search name, SKU, or category..."
                 />
               </label>
+              {!isStaff && (
               <label>
                 View Stock at Branch
                 <select value={productBranchId} onChange={(e) => setProductBranchId(e.target.value)}>
@@ -1683,6 +1695,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                   ))}
                 </select>
               </label>
+              )}
               <label>
                 Filter Category
                 <select value={selectedCategoryFilter} onChange={(e) => setSelectedCategoryFilter(e.target.value)}>
@@ -1786,7 +1799,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       },
                       {
                         key: "stock_quantity",
-                        label: "Branch Stock",
+                        label: isStaff ? "Stock" : "Branch Stock",
                         priority: 2,
                         render: (val, p) =>
                           productBranchId ? (
@@ -1799,7 +1812,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                               {val} units
                             </span>
                           ) : (
-                            <span className="muted">Select branch</span>
+                            <span className="muted">{isStaff ? "—" : "Select branch"}</span>
                           )
                       }
                     ]}
@@ -2030,10 +2043,11 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
         <div className="page-stack">
           <SectionCard
             title={isUrdu ? "اسٹاک ٹرانسفر بھیجیں" : "Dispatch Stock Transfer"}
-            subtitle={isUrdu ? "برانچز کے درمیان ہینڈ سیٹس اور سامان محفوظ طریقے سے ٹرانسفر کریں۔" : "Safely transfer handsets and accessories between branches with live scanning and search."}
+            subtitle={isStaff ? "Safely transfer handsets and accessories to another branch with live scanning and search." : (isUrdu ? "برانچز کے درمیان ہینڈ سیٹس اور سامان محفوظ طریقے سے ٹرانسفر کریں۔" : "Safely transfer handsets and accessories between branches with live scanning and search.")}
           >
             <form className="form-grid" onSubmit={handleCreateTransfer}>
               {/* Branch Selection Controls */}
+              {!isStaff && (
               <label>
                 {isUrdu ? "سورس برانچ (جہاں سے جائے گا)" : "Source Branch (From)"}
                 <select
@@ -2055,6 +2069,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                   ))}
                 </select>
               </label>
+              )}
 
               <label>
                 {isUrdu ? "منزل برانچ (جہاں جائے گا)" : "Destination Branch (To)"}
@@ -2064,9 +2079,9 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                   required
                 >
                   <option value="">{isUrdu ? "منزل برانچ منتخب کریں" : "Select destination branch"}</option>
-                  {(context.branches || []).map((b) => (
+                  {(transferDestinations.length ? transferDestinations : (isStaff ? [] : (context.branches || []))).map((b) => (
                     <option key={b.id} value={b.id} disabled={String(b.id) === String(transferForm.fromBranchId)}>
-                      {b.name} {String(b.id) === String(transferForm.fromBranchId) ? (isUrdu ? "(سورس برانچ)" : "(Source)") : ""}
+                      {b.name} {!isStaff && String(b.id) === String(transferForm.fromBranchId) ? (isUrdu ? "(سورس برانچ)" : "(Source)") : ""}
                     </option>
                   ))}
                 </select>
@@ -2086,7 +2101,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                   <span><Store size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span>
                   <span>
-                    {isUrdu ? "منتخب سورس برانچ انوینٹری:" : "Source Branch Inventory:"}
+                    {isStaff ? "Available inventory:" : (isUrdu ? "منتخب سورس برانچ انوینٹری:" : isStaff ? "Available inventory:" : "Source Branch Inventory:")}
                   </span>
                   {isLoadingTransferUnits ? (
                     <span className="muted">{isUrdu ? "لوڈ ہو رہا ہے..." : "Loading units..."}</span>
@@ -2097,7 +2112,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                   )}
                 </div>
                 <span className="muted small">
-                  {isUrdu ? "صرف سورس برانچ کے دستیاب فون اور اشیاء ٹرانسفر ہو سکتی ہیں" : "Only in-stock items from source branch can be dispatched"}
+                  {isStaff ? "Only in-stock items can be dispatched" : isUrdu ? "صرف سورس برانچ کے دستیاب فون اور اشیاء ٹرانسفر ہو سکتی ہیں" : "Only in-stock items from source branch can be dispatched"}
                 </span>
               </div>
 
@@ -2428,7 +2443,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                           <div style={{ padding: "0.75rem 1rem", textAlign: "center", color: "var(--text-muted)", fontSize: "0.88rem" }}>
                             {productDropdownQuery
                               ? (isUrdu ? `کوئی پروڈکٹ '${productDropdownQuery}' سے مطابقت نہیں رکھتا` : `No products match '${productDropdownQuery}'`)
-                              : (isUrdu ? "کوئی آئٹم دستیاب نہیں ہے" : "No items available at this branch")}
+                              : (isUrdu ? "کوئی آئٹم دستیاب نہیں ہے" : isStaff ? "No items available here" : "No items available at this branch")}
                           </div>
                         ) : (
                           productDropdownItems.map((item, idx) => (
@@ -2775,7 +2790,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                     setTransferSearch(e.target.value);
                     setTransferPage(1);
                   }}
-                  placeholder="Search transfer #, branch, or staff..."
+                  placeholder={isStaff ? "Search transfer # or staff..." : "Search transfer #, branch, or staff..."}
                 />
               </label>
               <label>
@@ -2824,8 +2839,12 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         label: "Route",
                         priority: 1,
                         truncate: true,
-                        tooltip: (t) => `${t.from_branch_name} ${t.to_branch_name}`,
-                        render: (_, t) => `${t.from_branch_name} ${t.to_branch_name}`
+                        tooltip: (t) => isStaff
+                          ? (String(t.from_branch_id) === String(context.session?.branch_id || context.session?.branchId) ? `To ${t.to_branch_name}` : `From ${t.from_branch_name}`)
+                          : `${t.from_branch_name} → ${t.to_branch_name}`,
+                        render: (_, t) => isStaff
+                          ? (String(t.from_branch_id) === String(context.session?.branch_id || context.session?.branchId) ? `→ ${t.to_branch_name}` : `← ${t.from_branch_name}`)
+                          : `${t.from_branch_name} → ${t.to_branch_name}`
                       },
                       {
                         key: "status",
@@ -2921,7 +2940,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                   <h4>Transfer Details: {selectedTransfer.transfer_number}</h4>
                   <button className="ghost-btn" onClick={() => setSelectedTransfer(null)}>Close</button>
                 </div>
-                <p><strong>Route:</strong> {selectedTransfer.from_branch_name} {selectedTransfer.to_branch_name}</p>
+                <p><strong>Route:</strong> {isStaff ? (String(selectedTransfer.from_branch_id) === String(context.session?.branch_id || context.session?.branchId) ? `→ ${selectedTransfer.to_branch_name}` : `← ${selectedTransfer.from_branch_name}`) : `${selectedTransfer.from_branch_name} → ${selectedTransfer.to_branch_name}`}</p>
                 <p><strong>Notes:</strong> {selectedTransfer.notes || "None"}</p>
                 <div className="table-wrap" style={{ overflowX: "auto", width: "100%" }}>
                   <table style={{ minWidth: "520px", width: "100%" }}>
@@ -2956,6 +2975,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
         <div className="page-stack">
           <SectionCard title="Process Return / RMA" subtitle="Handle customer returns and vendor supplier returns.">
             <form className="form-grid" onSubmit={handleCreateReturn}>
+              {!isStaff && (
               <label>
                 Branch
                 <select
@@ -2969,6 +2989,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                   ))}
                 </select>
               </label>
+              )}
 
               <label>
                 Return Type
@@ -3192,7 +3213,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                     setReturnSearch(e.target.value);
                     setReturnPage(1);
                   }}
-                  placeholder="Search return #, branch, staff, reason..."
+                  placeholder={isStaff ? "Search return #, staff, reason..." : "Search return #, branch, staff, reason..."}
                 />
               </label>
               <label>
@@ -3257,13 +3278,13 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         tooltip: (r) => r.reason,
                         render: (val) => val || "—"
                       },
-                      {
+                      ...(!isStaff ? [{
                         key: "branch_name",
                         label: "Branch",
                         priority: 3,
                         truncate: true,
                         render: (val) => val || "—"
-                      },
+                      }] : []),
                       {
                         key: "return_date",
                         label: "Date",
@@ -3334,7 +3355,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
       <ConfirmModal
         isOpen={Boolean(transferToReceive)}
         title="Receive Transfer"
-        message="Confirm receiving all items in this transfer? Stock will be credited to destination branch."
+        message="Confirm receiving all items in this transfer? Stock will be credited here."
         confirmLabel="Receive Transfer"
         onConfirm={confirmReceiveTransfer}
         onCancel={() => setTransferToReceive(null)}
@@ -3345,7 +3366,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
       <ConfirmModal
         isOpen={Boolean(transferToCancel)}
         title="Cancel Transfer"
-        message="Cancel this transfer and restore stock to source branch?"
+        message="Cancel this transfer and restore stock?"
         confirmLabel="Cancel Transfer"
         onConfirm={confirmCancelTransfer}
         onCancel={() => setTransferToCancel(null)}

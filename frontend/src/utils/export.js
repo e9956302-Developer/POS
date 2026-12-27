@@ -15,7 +15,7 @@ export function exportToCSV(filename, rows, columns = [], meta = {}) {
   if (meta.companyName) {
     metaLines.push(`"Company:","${String(meta.companyName).replace(/"/g, '""')}"`);
   }
-  if (meta.branchName) {
+  if (meta.branchName && !meta.omitBranch) {
     metaLines.push(`"Branch:","${String(meta.branchName).replace(/"/g, '""')}"`);
   }
   if (meta.softwareName) {
@@ -30,9 +30,11 @@ export function exportToCSV(filename, rows, columns = [], meta = {}) {
   }
 
   // If columns are not specified, derive from first object keys
-  const cols = columns.length > 0 
-    ? columns 
-    : Object.keys(rows[0]).map((key) => ({ key, label: key.replace(/_/g, " ").toUpperCase() }));
+  const branchKeys = new Set(["branch_id", "branch_name", "branch_code", "branchId", "branchName", "branchCode"]);
+  const cols = (columns.length > 0
+    ? columns
+    : Object.keys(rows[0]).map((key) => ({ key, label: key.replace(/_/g, " ").toUpperCase() })))
+    .filter((col) => !meta.omitBranch || !branchKeys.has(col.key));
 
   const headers = cols.map((col) => `"${String(col.label || col.key).replace(/"/g, '""')}"`).join(",");
 

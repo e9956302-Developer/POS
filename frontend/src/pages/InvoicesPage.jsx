@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from "react";
+import { isSingleBranchStaff } from "../utils/roles.js";
 import { api } from "../api.js";
 import { PaginationBar } from "../components/PaginationBar.jsx";
 import { SectionCard } from "../components/SectionCard.jsx";
@@ -29,6 +30,7 @@ function formatCnic(value) {
 const CNIC_REGEX = /^(\d{5}-\d{7}-\d{1}|\d{13})$/;
 
 export function InvoicesPage({ context }) {
+  const isStaff = context?.isSingleBranchStaff ?? isSingleBranchStaff(context?.session);
   const { t, isRtl, formatCurrency } = useLanguage();
   const [type, setType] = useState("sale");
   const [id, setId] = useState("");
@@ -645,7 +647,7 @@ export function InvoicesPage({ context }) {
             <button
               type="button"
               className="ghost-btn"
-              onClick={() => exportToCSV(`${type}_invoices`, filteredInvoicesList.length ? filteredInvoicesList : invoicesList)}
+              onClick={() => exportToCSV(`${type}_invoices`, filteredInvoicesList.length ? filteredInvoicesList : invoicesList, [], { omitBranch: isStaff })}
             >
               {t("invoices.export_csv", "Export CSV")}
             </button>
@@ -783,13 +785,13 @@ export function InvoicesPage({ context }) {
                   </span>
                 )
               },
-              {
+              ...(!isStaff ? [{
                 key: "branch_name",
                 label: "Branch",
                 priority: 3,
                 truncate: true,
                 render: (val, row) => val || `Branch #${row.branch_id}`
-              },
+              }] : []),
               {
                 key: "paid_amount",
                 label: "Paid",
@@ -955,7 +957,7 @@ export function InvoicesPage({ context }) {
                   <div>
                     <h2 style={{ margin: "0 0 2px" }}>{context?.session?.business_name || invoice.business_name || "DigitalMarkaz360"}</h2>
                     <div style={{ fontSize: "0.85rem", color: "var(--primary)", fontWeight: "600" }}>
-                      Branch: {invoice.branch_name || context?.session?.branch_name || "Main Outlet"}
+                      {invoice.branch_name || context?.session?.branch_name || "Main Outlet"}
                     </div>
                     <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
                       Software: {context?.session?.business_software_name || context?.session?.software_name || "DigitalMarkaz360"}
@@ -1721,6 +1723,7 @@ export function InvoicesPage({ context }) {
       {/* SHARED PARTY PAYMENT MODAL */}
       {partyPaymentState.isOpen && (
         <PartyPaymentModal
+          hideBranchSelection={isStaff}
           isOpen={partyPaymentState.isOpen}
           onClose={() => setPartyPaymentState({ isOpen: false, partyId: null, direction: "in", initialTransaction: null })}
           parties={context?.parties || []}
@@ -1743,6 +1746,7 @@ export function InvoicesPage({ context }) {
       )}
 
       <PaymentDetailModal
+        hideBranch={isStaff}
         isOpen={Boolean(detailPaymentId)}
         paymentId={detailPaymentId}
         onClose={() => setDetailPaymentId(null)}
