@@ -10,10 +10,10 @@ import { Check, Package, ScanLine, Smartphone, TriangleAlert, X } from "lucide-r
  * Implements:
  * - Unified detection pipeline: QR tag -> IMEI digits -> Barcode/SKU exact match -> Product name exact match -> Attached name search dropdown.
  * - Keyboard navigation:
- *     ENTER: Scan Field -> Product Dropdown -> Quantity -> (Purchase Rate if purchase mode) -> Add Button -> Resets row, focus back to Scan Field.
- *     LEFT ARROW: Add Button -> (Purchase Rate if purchase mode) -> Quantity -> Product Dropdown -> Scan Field (cursor preserved).
+ *     ENTER: Scan Field -> Product Dropdown -> (Price if sale mode) -> Quantity -> (Purchase Rate if purchase mode) -> Add Button -> Resets row, focus back to Scan Field.
+ *     LEFT ARROW: Add Button -> (Purchase Rate if purchase mode) -> Quantity -> (Price if sale mode) -> Product Dropdown -> Scan Field (cursor preserved).
  *     TAB: Disabled across all controls (tab navigation trapped inside deliberate entry flow).
- * - Deliberate rhythm: Scanning a code identifies item, Product Dropdown displays name, focus jumps to Quantity (prefilled 1 and highlighted).
+ * - Deliberate rhythm: Scanning a code identifies item, Product Dropdown displays name, focus jumps to Price in sale mode (prefilled sale price, editable) then Quantity (prefilled 1 and highlighted); other modes jump straight to Quantity.
  * - Handsets: Quantity locked at 1, readOnly, aria-disabled.
  * - Named product error messages (never internal IDs).
  */
@@ -37,6 +37,7 @@ export function UniversalEntryRow({
   scannerInputRef: propScannerInputRef,
   productDropdownInputRef: propProductDropdownInputRef,
   quantityInputRef: propQuantityInputRef,
+  priceInputRef: propPriceInputRef,
   rateInputRef: propRateInputRef,
   addButtonRef: propAddButtonRef,
   comboboxContainerRef: propComboboxContainerRef,
@@ -49,6 +50,7 @@ export function UniversalEntryRow({
   const internalScannerInputRef = useRef(null);
   const internalProductDropdownInputRef = useRef(null);
   const internalQuantityInputRef = useRef(null);
+  const internalPriceInputRef = useRef(null);
   const internalRateInputRef = useRef(null);
   const internalAddButtonRef = useRef(null);
   const internalComboboxContainerRef = useRef(null);
@@ -56,6 +58,7 @@ export function UniversalEntryRow({
   const transferScannerInputRef = propTransferScannerInputRef || propScannerInputRef || internalScannerInputRef;
   const productDropdownInputRef = propProductDropdownInputRef || internalProductDropdownInputRef;
   const quantityInputRef = propQuantityInputRef || internalQuantityInputRef;
+  const priceInputRef = propPriceInputRef || internalPriceInputRef;
   const rateInputRef = propRateInputRef || internalRateInputRef;
   const addButtonRef = propAddButtonRef || internalAddButtonRef;
   const comboboxContainerRef = propComboboxContainerRef || internalComboboxContainerRef;
@@ -63,6 +66,7 @@ export function UniversalEntryRow({
   const scanFieldRef = transferScannerInputRef;
   const dropdownFieldRef = productDropdownInputRef;
   const qtyFieldRef = quantityInputRef;
+  const priceFieldRef = priceInputRef;
   const purchaseRateFieldRef = rateInputRef;
   const addBtnRef = addButtonRef;
   const containerRef = comboboxContainerRef;
@@ -99,6 +103,7 @@ export function UniversalEntryRow({
   const [selectedEntryItem, setSelectedEntryItem] = useState(null);
   const [entryQuantity, setEntryQuantity] = useState("1");
   const [purchaseRate, setPurchaseRate] = useState("");
+  const [salePrice, setSalePrice] = useState("");
   const [inlineError, setInlineError] = useState("");
   const [awaitingPhoneModel, setAwaitingPhoneModel] = useState(null);
 
@@ -133,6 +138,29 @@ export function UniversalEntryRow({
     if (onClearExternalInlineError) onClearExternalInlineError();
   }
 
+  // Numeric sale price from a raw value or a formatted "PKR 1,200" label
+  function numericSalePrice(value) {
+    if (value === null || value === undefined || value === "") return 0;
+    const num = Number(String(value).replace(/[^0-9.]/g, ""));
+    return Number.isFinite(num) ? num : 0;
+  }
+
+  function focusPriceField() {
+    setTimeout(() => {
+      if (priceFieldRef.current) {
+        priceFieldRef.current.focus();
+        priceFieldRef.current.select?.();
+      }
+    }, 50);
+  }
+
+  // Edited Price field value in sale mode; null when untouched/empty
+  function editedSalePrice() {
+    if (mode !== "sale" || salePrice === "") return null;
+    const num = Number(salePrice);
+    return Number.isFinite(num) && num >= 0 ? num : null;
+  }
+
   // Handle staged item loaded by parent (e.g. Quick Add New Model)
   useEffect(() => {
     if (stagedItem) {
@@ -160,6 +188,7 @@ export function UniversalEntryRow({
     }
     setSelectedEntryItem(null);
     setPurchaseRate("");
+    setSalePrice("");
     setEntryQuantity("1");
     setScanInput("");
     setDropdownQuery("");
@@ -341,7 +370,7 @@ export function UniversalEntryRow({
             imei: unit.imei,
             quantity: 1,
             unitCost: unit.cost_price,
-            unitPrice: unit.sale_price || 0,
+            unitPrice: unit.sale_price || unit.retail_price || unit.cost_price || 0,
             rawItem: unit
           });
         } else {
@@ -411,14 +440,20 @@ export function UniversalEntryRow({
           id: `prod-${p.id}`,
           itemType: "product",
           name,
-          secondaryText: [
-            sku ? `SKU: ${sku}` : null,
-            barcode ? `Barcode: ${barcode}` : null,
-            p.category_name || (isUrdu ? "سامان" : "Accessory")
-          ]
-            .filter(Boolean)
-            .join(" • "),
+          secondaryText:
+            mode === "sale"
+              ? [sku ? `SKU: ${sku}` : null, barcode ? `Barcode: ${barcode}` : null]
+                  .filter(Boolean)
+                  .join(" • ")
+              : [
+                  sku ? `SKU: ${sku}` : null,
+                  barcode ? `Barcode: ${barcode}` : null,
+                  p.category_name || (isUrdu ? "سامان" : "Accessory")
+                ]
+                  .filter(Boolean)
+                  .join(" • "),
           salePrice: salePrice > 0 ? `PKR ${salePrice.toLocaleString()}` : "",
+          salePriceValue: salePrice,
           costPrice,
           stock,
           inStock,
@@ -508,10 +543,14 @@ export function UniversalEntryRow({
           id: `phone-model-${m.id}`,
           itemType: "phone_model",
           name: fullName,
-          secondaryText: isUrdu
-            ? "موبائل فون ماڈل (IMEI درکار ہے)"
-            : "Mobile Phone Model (Requires IMEI scan)",
+          secondaryText:
+            mode === "sale"
+              ? ""
+              : isUrdu
+              ? "موبائل فون ماڈل (IMEI درکار ہے)"
+              : "Mobile Phone Model (Requires IMEI scan)",
           salePrice: price > 0 ? `PKR ${price.toLocaleString()}` : "",
+          salePriceValue: price,
           costPrice: cost,
           stock,
           inStock,
@@ -685,7 +724,7 @@ export function UniversalEntryRow({
           imei: unit.imei,
           quantity: 1,
           unitCost: unit.cost_price,
-          unitPrice: unit.sale_price || awaitingPhoneModel.salePrice || 0,
+          unitPrice: editedSalePrice() ?? (unit.sale_price || numericSalePrice(awaitingPhoneModel.salePrice) || 0),
           rawItem: unit
         });
         return;
@@ -884,7 +923,7 @@ export function UniversalEntryRow({
           imei: unit.imei,
           quantity: 1,
           unitCost: unit.cost_price,
-          unitPrice: unit.sale_price || 0,
+          unitPrice: unit.sale_price || unit.retail_price || unit.cost_price || 0,
           rawItem: unit
         });
         return;
@@ -1126,7 +1165,7 @@ export function UniversalEntryRow({
         barcode: p.barcode || "",
         categoryName: p.category_name || "Accessory",
         stock: item.stock,
-        salePrice: item.salePrice,
+        salePrice: item.salePriceValue ?? numericSalePrice(item.salePrice),
         costPrice: defaultRate,
         rawItem: p
       });
@@ -1134,17 +1173,25 @@ export function UniversalEntryRow({
       if (mode === "purchase") {
         setPurchaseRate(String(defaultRate));
       }
+      if (mode === "sale") {
+        setSalePrice(String(stripTrailingZeros(item.salePriceValue ?? numericSalePrice(item.salePrice))));
+      }
       setDropdownQuery("");
       setIsDropdownOpen(false);
       setHighlightedIndex(0);
 
-      // Focus jumps to Quantity field, prefilled 1 and highlighted
-      setTimeout(() => {
-        if (qtyFieldRef.current) {
-          qtyFieldRef.current.focus();
-          qtyFieldRef.current.select?.();
-        }
-      }, 50);
+      if (mode === "sale") {
+        // Focus jumps to Price field, prefilled sale price and highlighted for editing
+        focusPriceField();
+      } else {
+        // Focus jumps to Quantity field, prefilled 1 and highlighted
+        setTimeout(() => {
+          if (qtyFieldRef.current) {
+            qtyFieldRef.current.focus();
+            qtyFieldRef.current.select?.();
+          }
+        }, 50);
+      }
     } else if (item.itemType === "phone_model") {
       if (mode === "purchase") {
         const m = item.rawItem;
@@ -1186,6 +1233,9 @@ export function UniversalEntryRow({
         rawItem: item.rawItem
       });
       setSelectedEntryItem(null);
+      if (mode === "sale") {
+        setSalePrice(String(stripTrailingZeros(item.salePriceValue ?? numericSalePrice(item.salePrice))));
+      }
       setDropdownQuery("");
       setIsDropdownOpen(false);
       setHighlightedIndex(0);
@@ -1250,7 +1300,7 @@ export function UniversalEntryRow({
           modelTitle: selectedEntryItem.name,
           quantity: selectedEntryItem.imei ? 1 : qtyToAdd,
           unitCost: rateVal,
-          unitPrice: selectedEntryItem.salePrice || 0,
+          unitPrice: editedSalePrice() ?? numericSalePrice(selectedEntryItem.salePrice),
           rawItem: selectedEntryItem.rawItem
         });
       }
@@ -1259,6 +1309,7 @@ export function UniversalEntryRow({
       setSelectedEntryItem(null);
       setEntryQuantity("1");
       setPurchaseRate("");
+      setSalePrice("");
       setScanInput("");
       setDropdownQuery("");
       setAwaitingPhoneModel(null);
@@ -1315,6 +1366,17 @@ export function UniversalEntryRow({
             : Number(selectedEntryItem.costPrice || 0)
           : undefined;
 
+      let priceVal = numericSalePrice(selectedEntryItem.salePrice);
+      if (mode === "sale") {
+        if (salePrice === "" || !Number.isFinite(Number(salePrice)) || Number(salePrice) < 0) {
+          setInlineError(isUrdu ? "قیمت 0 یا اس سے زیادہ ہونی چاہیے" : "Price must be 0 or more");
+          priceFieldRef.current?.focus();
+          priceFieldRef.current?.select?.();
+          return;
+        }
+        priceVal = Number(salePrice);
+      }
+
       if (onAddItem) {
         onAddItem({
           itemType: "product",
@@ -1326,7 +1388,7 @@ export function UniversalEntryRow({
           categoryName: selectedEntryItem.categoryName || "Accessory",
           quantity: qtyToAdd,
           unitCost: rateVal,
-          unitPrice: selectedEntryItem.salePrice,
+          unitPrice: priceVal,
           rawItem: selectedEntryItem.rawItem
         });
       }
@@ -1335,6 +1397,7 @@ export function UniversalEntryRow({
       setSelectedEntryItem(null);
       setEntryQuantity("1");
       setPurchaseRate("");
+      setSalePrice("");
       setScanInput("");
       setDropdownQuery("");
       setAwaitingPhoneModel(null);
@@ -1389,6 +1452,7 @@ export function UniversalEntryRow({
             className="ghost-btn btn-sm"
             onClick={() => {
               setAwaitingPhoneModel(null);
+              setSalePrice("");
               setTimeout(() => scanFieldRef.current?.focus(), 50);
             }}
             style={{ padding: "2px 8px", fontSize: "0.8rem", color: "var(--danger)" }}
@@ -1654,7 +1718,7 @@ export function UniversalEntryRow({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    padding: "0.5rem 0.75rem",
+                    padding: mode === "sale" ? "0.3rem 0.6rem" : "0.5rem 0.75rem",
                     borderBottom: idx < scanSuggestions.length - 1 ? "1px solid var(--border)" : "none",
                     background: idx === scanHighlightedIndex ? "var(--primary-subtle)" : "transparent",
                     cursor: item.inStock || mode === "purchase" ? "pointer" : "not-allowed",
@@ -1670,8 +1734,10 @@ export function UniversalEntryRow({
                 >
                   <div style={{ display: "flex", flexDirection: "column", gap: "2px", overflow: "hidden", paddingRight: "0.5rem" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-                      <span style={{ fontSize: "0.9rem" }}>{item.itemType === "phone_model" ? <Smartphone size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <Package size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}</span>
-                      <strong style={{ fontSize: "0.86rem", color: item.inStock || mode === "purchase" ? "var(--text)" : "var(--text-muted)" }}>
+                      {mode !== "sale" && (
+                        <span style={{ fontSize: "0.9rem" }}>{item.itemType === "phone_model" ? <Smartphone size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <Package size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}</span>
+                      )}
+                      <strong style={{ fontSize: mode === "sale" ? "0.84rem" : "0.86rem", color: item.inStock || mode === "purchase" ? "var(--text)" : "var(--text-muted)" }}>
                         {highlightMatch(item.name, scanInput)}
                       </strong>
                     </div>
@@ -1780,7 +1846,9 @@ export function UniversalEntryRow({
                     }
                   } else if (selectedEntryItem) {
                     setIsDropdownOpen(false);
-                    if (qtyFieldRef.current) {
+                    if (mode === "sale") {
+                      focusPriceField();
+                    } else if (qtyFieldRef.current) {
                       qtyFieldRef.current.focus();
                       qtyFieldRef.current.select?.();
                     }
@@ -1793,6 +1861,7 @@ export function UniversalEntryRow({
                   setAwaitingPhoneModel(null);
                   setEntryQuantity("1");
                   setPurchaseRate("");
+                  setSalePrice("");
                   clearError();
                 }
               }}
@@ -1806,6 +1875,7 @@ export function UniversalEntryRow({
                 onClick={() => {
                   setSelectedEntryItem(null);
                   setDropdownQuery("");
+                  setSalePrice("");
                   setIsDropdownOpen(false);
                   dropdownFieldRef.current?.focus();
                 }}
@@ -1876,7 +1946,7 @@ export function UniversalEntryRow({
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
-                      padding: "0.5rem 0.75rem",
+                      padding: mode === "sale" ? "0.3rem 0.6rem" : "0.5rem 0.75rem",
                       borderBottom:
                         idx < productDropdownItems.length - 1
                           ? "1px solid var(--border)"
@@ -1912,13 +1982,15 @@ export function UniversalEntryRow({
                           flexWrap: "wrap"
                         }}
                       >
-                        <span style={{ fontSize: "0.95rem" }}>
-                          {item.itemType === "phone_model" ? <Smartphone size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <Package size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
-                        </span>
+                        {mode !== "sale" && (
+                          <span style={{ fontSize: "0.95rem" }}>
+                            {item.itemType === "phone_model" ? <Smartphone size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> : <Package size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
+                          </span>
+                        )}
                         <span
                           style={{
                             fontWeight: 600,
-                            fontSize: "0.9rem",
+                            fontSize: mode === "sale" ? "0.85rem" : "0.9rem",
                             color:
                               item.inStock || mode === "purchase"
                                 ? "var(--text)"
@@ -1942,24 +2014,26 @@ export function UniversalEntryRow({
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                        {item.secondaryText}
-                      </div>
+                      {item.secondaryText && (
+                        <div style={{ fontSize: mode === "sale" ? "0.72rem" : "0.78rem", color: "var(--text-muted)" }}>
+                          {item.secondaryText}
+                        </div>
+                      )}
                     </div>
 
                     <div
                       style={{
                         display: "flex",
-                        flexDirection: "column",
-                        alignItems: "flex-end",
-                        gap: "2px",
+                        flexDirection: mode === "sale" ? "row" : "column",
+                        alignItems: mode === "sale" ? "center" : "flex-end",
+                        gap: mode === "sale" ? "0.5rem" : "2px",
                         whiteSpace: "nowrap"
                       }}
                     >
                       {item.salePrice && (
                         <span
                           style={{
-                            fontSize: "0.88rem",
+                            fontSize: mode === "sale" ? "0.82rem" : "0.88rem",
                             fontWeight: 600,
                             color: "var(--primary)"
                           }}
@@ -1977,7 +2051,7 @@ export function UniversalEntryRow({
                       >
                         {item.stockLabel}
                       </span>
-                      {(item.inStock || mode === "purchase") && (
+                      {mode !== "sale" && (item.inStock || mode === "purchase") && (
                         <span style={{ fontSize: "0.72rem", color: "var(--primary)" }}>
                           {item.itemType === "phone_model"
                             ? isUrdu
@@ -1996,7 +2070,67 @@ export function UniversalEntryRow({
           )}
         </div>
 
-        {/* 3. Quantity */}
+        {/* 3. Price (ONLY for mode === "sale", before Quantity) */}
+        {mode === "sale" && (
+          <div style={{ width: "clamp(6rem, 9%, 8rem)", flex: "0 0 clamp(6rem, 9%, 8rem)", position: "relative" }}>
+            <input
+              ref={priceInputRef}
+              tabIndex={3}
+              type="number"
+              min="0"
+              step="1"
+              className="pos-scanner-input"
+              aria-label={isUrdu ? "قیمت" : "Price"}
+              title={isUrdu ? "قیمت" : "Price"}
+              placeholder={isUrdu ? "قیمت" : "Price"}
+              style={{
+                width: "100%",
+                height: "36px",
+                boxSizing: "border-box",
+                textAlign: "right",
+                padding: "0 0.5rem",
+                fontWeight: 600,
+                color: "var(--primary)"
+              }}
+              value={salePrice}
+              onFocus={(e) => {
+                e.target.select?.();
+              }}
+              onChange={(e) => {
+                // Whole rupees only
+                setSalePrice(e.target.value.replace(/[^0-9]/g, ""));
+                clearError();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Tab") {
+                  e.preventDefault();
+                } else if (e.key === "ArrowLeft") {
+                  e.preventDefault();
+                  dropdownFieldRef.current?.focus();
+                  if (productDropdownInputRef?.current) productDropdownInputRef.current?.focus();
+                } else if (e.key === "Enter") {
+                  e.preventDefault();
+                  if (salePrice === "" || !Number.isFinite(Number(salePrice)) || Number(salePrice) < 0) {
+                    setInlineError(isUrdu ? "قیمت 0 یا اس سے زیادہ ہونی چاہیے" : "Price must be 0 or more");
+                    priceFieldRef.current?.select?.();
+                    return;
+                  }
+                  clearError();
+                  if (selectedEntryItem?.itemType === "handset") {
+                    addBtnRef.current?.focus();
+                  } else if (qtyFieldRef.current) {
+                    qtyFieldRef.current.focus();
+                    qtyFieldRef.current.select?.();
+                  }
+                }
+                // Escape: shared Esc handler clears this field only
+              }}
+              disabled={disabled}
+            />
+          </div>
+        )}
+
+        {/* 4. Quantity */}
         <div
           style={
             mode === "sale"
@@ -2013,7 +2147,7 @@ export function UniversalEntryRow({
           )}
           <input
             ref={quantityInputRef}
-            tabIndex={3}
+            tabIndex={mode === "sale" ? 4 : 3}
             type="number"
             min="1"
             className="pos-scanner-input"
@@ -2048,9 +2182,14 @@ export function UniversalEntryRow({
                 e.preventDefault();
               } else if (e.key === "ArrowLeft") {
                 e.preventDefault();
-                dropdownFieldRef.current?.focus();
-                if (productDropdownInputRef?.current) productDropdownInputRef.current?.focus();
-                setIsDropdownOpen(true);
+                if (mode === "sale") {
+                  priceFieldRef.current?.focus();
+                  priceFieldRef.current?.select?.();
+                } else {
+                  dropdownFieldRef.current?.focus();
+                  if (productDropdownInputRef?.current) productDropdownInputRef.current?.focus();
+                  setIsDropdownOpen(true);
+                }
               } else if (e.key === "Enter") {
                 e.preventDefault();
                 if (mode === "purchase") {
@@ -2122,7 +2261,7 @@ export function UniversalEntryRow({
         <div style={mode === "sale" ? { flex: "0 0 auto", minWidth: "4.5rem" } : mode === "purchase" ? { flex: "0 0 auto", minWidth: "4.5rem" } : undefined}>
           <button
             ref={addButtonRef}
-            tabIndex={4}
+            tabIndex={mode === "sale" ? 5 : 4}
             type="button"
             className="primary-btn"
             style={{
