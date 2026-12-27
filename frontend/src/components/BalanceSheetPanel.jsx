@@ -5,11 +5,15 @@ import { exportToCSV } from "../utils/export.js";
 import { getTodayDateStringPK } from "../utils/date.js";
 import { Scale } from "lucide-react";
 
-// Balance Sheet (owner-approved 27 Dec 2026; drill-down 28 Dec 2026):
-// as-of + comparison date, Assets = Liabilities + Equity, difference shown
-// plainly. Every consolidated head is clickable (whole row) and expands
-// inline to the structured records behind it, with comparison/change,
-// search, sorting, pagination and a plain reconciliation difference.
+// Balance Sheet (owner-approved 27 Dec 2026; drill-down + main heads
+// first 28 Dec 2026): as-of + comparison date, Assets = Liabilities +
+// Equity, difference shown plainly. Initially only the main heads
+// (ASSETS / LIABILITIES / EQUITY) with their amounts are visible, plus
+// Liabilities + Equity and Difference. Clicking a main head expands its
+// consolidated lines; clicking a line expands inline to the structured
+// records behind it, with comparison/change, search, sorting, pagination
+// and a plain reconciliation difference. Print follows what is visible:
+// collapsed prints main heads only, expanded prints the visible lines.
 // Company Admin chooses branch/all (branchId prop from Reports toolbar);
 // Manager/employee always own branch — no selector, no branch label.
 
@@ -229,6 +233,9 @@ export function BalanceSheetPanel({ context, branchId, onOpenItemHistory }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  // Main heads first: every section starts collapsed, showing only
+  // ASSETS / LIABILITIES / EQUITY with their amounts.
+  const [openSections, setOpenSections] = useState({});
   const [openLines, setOpenLines] = useState({});
   const [detailStates, setDetailStates] = useState({});
   const [differenceOpen, setDifferenceOpen] = useState(false);
@@ -375,17 +382,17 @@ export function BalanceSheetPanel({ context, branchId, onOpenItemHistory }) {
   }
 
   function toggleSection(sectionKey) {
-    const lineKeys = data.sections[sectionKey].lines.map((line) => line.key);
-    const opening = lineKeys.some((key) => !openLines[key]);
-    setLinesOpen(lineKeys, opening);
+    setOpenSections((prev) => ({ ...prev, [sectionKey]: !prev[sectionKey] }));
   }
 
   function expandAll() {
+    setOpenSections(Object.fromEntries(SECTIONS.map(([key]) => [key, true])));
     setLinesOpen(SECTIONS.flatMap(([key]) => data.sections[key].lines.map((line) => line.key)), true);
     setDifferenceOpen(true);
   }
 
   function collapseAll() {
+    setOpenSections({});
     setOpenLines({});
     setDifferenceOpen(false);
   }
@@ -553,7 +560,7 @@ export function BalanceSheetPanel({ context, branchId, onOpenItemHistory }) {
           title={data.showBranchLabel
             ? `Balance Sheet — ${data.branch?.name || "All Store Outlets"}`
             : "Balance Sheet"}
-          subtitle={`As of ${data.asOf}, compared with ${data.comparisonDate || "—"}. Assets = Liabilities + Equity. Click a head for its details.`}
+          subtitle={`As of ${data.asOf}, compared with ${data.comparisonDate || "—"}. Assets = Liabilities + Equity. Click a main head for its lines, then a line for its details.`}
         >
           <div className="table-responsive">
             <table className="accounting-data-table">
@@ -569,20 +576,23 @@ export function BalanceSheetPanel({ context, branchId, onOpenItemHistory }) {
                 {SECTIONS.map(([sectionKey, sectionLabel]) => (
                   <Fragment key={sectionKey}>
                     <tr key={`${sectionKey}-head`}
-                      style={{ background: "var(--info-bg)", fontWeight: 600, cursor: "pointer" }}
+                      style={{ background: "var(--info-bg)", fontWeight: 700, cursor: "pointer" }}
                       tabIndex={0} role="button"
-                      aria-expanded={data.sections[sectionKey].lines.every((line) => openLines[line.key])}
-                      title={`Show or hide all ${sectionLabel.toLowerCase()} details`}
+                      aria-expanded={Boolean(openSections[sectionKey])}
+                      title={`Show or hide ${sectionLabel.toLowerCase()} lines`}
                       onClick={() => toggleSection(sectionKey)}
                       onKeyDown={rowKeyboard(() => toggleSection(sectionKey))}>
-                      <td colSpan={4}>
+                      <td>
                         <span className="no-print" aria-hidden="true">
-                          {data.sections[sectionKey].lines.every((line) => openLines[line.key]) ? "▾ " : "▸ "}
+                          {openSections[sectionKey] ? "▾ " : "▸ "}
                         </span>
                         {sectionLabel}
                       </td>
+                      <td className="num-cell">{money(data.sections[sectionKey].total)}</td>
+                      <td className="num-cell">{money(data.comparison?.sections?.[sectionKey]?.total || 0)}</td>
+                      <td className="num-cell">{money(data.sections[sectionKey].total - (data.comparison?.sections?.[sectionKey]?.total || 0))}</td>
                     </tr>
-                    {data.sections[sectionKey].lines.map((lineItem) => (
+                    {openSections[sectionKey] && data.sections[sectionKey].lines.map((lineItem) => (
                       <Fragment key={lineItem.key}>
                         <tr key={lineItem.key}
                           style={{ cursor: "pointer" }}
@@ -592,7 +602,7 @@ export function BalanceSheetPanel({ context, branchId, onOpenItemHistory }) {
                           title={`Show details behind ${lineItem.label}`}
                           onClick={() => toggleLine(lineItem.key)}
                           onKeyDown={rowKeyboard(() => toggleLine(lineItem.key))}>
-                          <td>
+                          <td className="accounting-indent-1">
                             <span className="no-print" aria-hidden="true">
                               {openLines[lineItem.key] ? "▾ " : "▸ "}
                             </span>
@@ -623,11 +633,12 @@ export function BalanceSheetPanel({ context, branchId, onOpenItemHistory }) {
                         )}
                       </Fragment>
                     ))}
+                    {openSections[sectionKey] && (
                     <tr key={`${sectionKey}-total`} className="accounting-subtotal-row"
                       style={{ cursor: "pointer" }}
                       tabIndex={0} role="button"
-                      aria-expanded={data.sections[sectionKey].lines.every((line) => openLines[line.key])}
-                      title={`Show or hide all ${sectionLabel.toLowerCase()} details`}
+                      aria-expanded={Boolean(openSections[sectionKey])}
+                      title={`Hide ${sectionLabel.toLowerCase()} lines`}
                       onClick={() => toggleSection(sectionKey)}
                       onKeyDown={rowKeyboard(() => toggleSection(sectionKey))}>
                       <td>Total {sectionLabel.toLowerCase()}</td>
@@ -635,6 +646,7 @@ export function BalanceSheetPanel({ context, branchId, onOpenItemHistory }) {
                       <td className="num-cell">{money(data.comparison?.sections?.[sectionKey]?.total || 0)}</td>
                       <td className="num-cell">{money(data.sections[sectionKey].total - (data.comparison?.sections?.[sectionKey]?.total || 0))}</td>
                     </tr>
+                    )}
                   </Fragment>
                 ))}
                 <tr className="accounting-subtotal-row">

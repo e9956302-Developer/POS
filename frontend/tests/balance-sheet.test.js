@@ -82,3 +82,21 @@ test("every consolidated head expands whole-row to structured details", () => {
   assert.match(panel, /row\.itemHistory && onOpenItemHistory/);
   assert.match(reportsPage, /<BalanceSheetPanel[^>]*onOpenItemHistory=\{onOpenItemHistory\}/);
 });
+
+test("main heads first: only ASSETS/LIABILITIES/EQUITY amounts until clicked", () => {
+  // Sections start collapsed; consolidated lines render only when their
+  // main head is open, so collapsed print shows main heads only.
+  assert.match(panel, /const \[openSections, setOpenSections\] = useState\(\{\}\);/);
+  assert.match(panel, /aria-expanded=\{Boolean\(openSections\[sectionKey\]\)\}/);
+  assert.match(panel, /\{openSections\[sectionKey\] && data\.sections\[sectionKey\]\.lines\.map/);
+  assert.match(panel, /\{openSections\[sectionKey\] && \(/);
+  // Main head row itself carries total + comparison + change amounts.
+  assert.match(panel, /\{sectionLabel\}[\s\S]{0,400}money\(data\.sections\[sectionKey\]\.total\)/);
+  assert.doesNotMatch(panel, /<td colSpan=\{4\}>\s*<span className="no-print" aria-hidden="true">\s*\{data\.sections/);
+  // Expand all opens sections and lines; Collapse all returns to main heads.
+  assert.match(panel, /setOpenSections\(Object\.fromEntries\(SECTIONS\.map/);
+  assert.match(panel, /function collapseAll\(\) \{\s*setOpenSections\(\{\}\);\s*setOpenLines\(\{\}\);/);
+  // Liabilities + Equity and Difference stay visible while collapsed.
+  assert.match(panel, /Liabilities \+ Equity/);
+  assert.match(panel, /totals\.balanced \? " — Balanced"/);
+});
