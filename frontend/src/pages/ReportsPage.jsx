@@ -1817,7 +1817,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage, onOpenI
       )}
 
       {activeTab === "balance_sheet" && (
-        <BalanceSheetPanel context={context} branchId={reportBranchId} />
+        <BalanceSheetPanel context={context} branchId={reportBranchId} onOpenItemHistory={onOpenItemHistory} />
       )}
 
       {/* Official Printable Salary Voucher Slip Modal */}
