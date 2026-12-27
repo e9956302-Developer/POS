@@ -5,7 +5,7 @@ import { PaginationBar } from "../components/PaginationBar.jsx";
 import { SectionCard } from "../components/SectionCard.jsx";
 import { PhoneQRTagModal } from "../components/PhoneQRTagModal.jsx";
 import { exportToCSV, exportToExcel } from "../utils/export.js";
-import { buildCatalogRows, catalogColumns, catalogMetaLines, catalogTotals } from "../utils/catalogExport.js";
+import { buildCatalogRows, catalogColumns, catalogMetaLines, catalogStockStatus, catalogSummary, catalogTotals } from "../utils/catalogExport.js";
 import { formatReportDateTime } from "../utils/date.js";
 import { smoothScrollTo } from "../utils/scroll.js";
 import { AdaptiveTable } from "../components/AdaptiveTable.jsx";
@@ -63,6 +63,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
   const [productBranchId, setProductBranchId] = useState(context.session.branch_id || context.session.branchId || "");
   const [productSearch, setProductSearch] = useState("");
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState("");
+  const [stockStatusFilter, setStockStatusFilter] = useState(""); // "" | "out" | "low"
   const [productPage, setProductPage] = useState(1);
   const [productPageSize, setProductPageSize] = useState(15);
 
@@ -73,9 +74,12 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
   }, [products, context.products]);
 
   // Catalog filtered set: category/branch are applied server-side in
-  // loadCatalog, search is applied here. Screen table (paginated),
-  // Export Excel and Print PDF (all matching records) share this set.
-  const filteredProducts = useMemo(() => {
+  // loadCatalog, search is applied here. The dashboard summary reads
+  // this base set; clicking its Out/Low cards narrows the screen table
+  // (paginated), Export Excel and Print PDF (all matching records) to
+  // that stock status, while the cards keep showing the base figures
+  // so the other status stays one click away.
+  const catalogBaseProducts = useMemo(() => {
     if (!productSearch.trim()) return products;
     const q = productSearch.toLowerCase();
     return products.filter((p) =>
@@ -84,6 +88,21 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
       (p.item_type && p.item_type.toLowerCase().includes(q))
     );
   }, [products, productSearch]);
+
+  const filteredProducts = useMemo(() => {
+    if (!stockStatusFilter || !productBranchId) return catalogBaseProducts;
+    return catalogBaseProducts.filter((p) => catalogStockStatus(p) === stockStatusFilter);
+  }, [catalogBaseProducts, stockStatusFilter, productBranchId]);
+
+  const catalogDashboard = useMemo(
+    () => catalogSummary(catalogBaseProducts, { branchSelected: Boolean(productBranchId) }),
+    [catalogBaseProducts, productBranchId]
+  );
+
+  function toggleStockStatusFilter(status) {
+    setStockStatusFilter((current) => (current === status ? "" : status));
+    setProductPage(1);
+  }
 
   const catalogCols = useMemo(() => catalogColumns({ isStaff }), [isStaff]);
   const catalogRows = useMemo(
@@ -99,6 +118,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
     branchName: selectedBranchName,
     search: productSearch,
     categoryName: selectedCategoryName,
+    stockStatus: productBranchId ? stockStatusFilter : "",
     count: catalogTotal.count,
     dateLabel: formatReportDateTime(new Date())
   });
@@ -1749,6 +1769,69 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
               </div>
             )}
           >
+            {(() => {
+              const fmtQty = (value) => value === "" ? "Select branch" : Number(value).toLocaleString();
+              const fmtPkr = (value) => value === "" ? "Select branch" : `PKR ${Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+              const cards = [
+                { key: "products", label: "Products", value: Number(catalogDashboard.count).toLocaleString() },
+                { key: "stockQty", label: "Stock Qty", value: fmtQty(catalogDashboard.stockQty) },
+                { key: "stockValue", label: "Stock Value", value: fmtPkr(catalogDashboard.stockValue) },
+                { key: "retailValue", label: "Retail Value", value: fmtPkr(catalogDashboard.retailValue) },
+                { key: "out", label: "Out of Stock", value: fmtQty(catalogDashboard.outOfStock), status: "out", tone: "danger" },
+                { key: "low", label: "Low Stock", value: fmtQty(catalogDashboard.lowStock), status: "low", tone: "warning", hint: "At/below alert qty" },
+                { key: "openingQty", label: "Opening Qty", value: Number(catalogDashboard.openingQty).toLocaleString() }
+              ];
+              return (
+                <>
+                  <div
+                    className="catalog-dashboard"
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr))",
+                      gap: "0.625rem",
+                      marginBottom: "1rem"
+                    }}
+                  >
+                    {cards.map((card) => card.status ? (
+                      <button
+                        key={card.key}
+                        type="button"
+                        className={`stat-card ${card.tone}`}
+                        aria-pressed={stockStatusFilter === card.status}
+                        disabled={!productBranchId}
+                        onClick={() => toggleStockStatusFilter(card.status)}
+                        title={productBranchId ? `Show ${card.label.toLowerCase()} products` : "Select a branch first"}
+                        style={{
+                          textAlign: "left",
+                          font: "inherit",
+                          cursor: productBranchId ? "pointer" : "not-allowed",
+                          outline: stockStatusFilter === card.status ? "2px solid var(--primary)" : "none",
+                          outlineOffset: "-2px"
+                        }}
+                      >
+                        <span className="stat-card-label">{card.label}</span>
+                        <span className="stat-card-value">{card.value}</span>
+                        {card.hint ? <span className="muted small">{card.hint}</span> : null}
+                      </button>
+                    ) : (
+                      <div key={card.key} className="stat-card">
+                        <span className="stat-card-label">{card.label}</span>
+                        <span className="stat-card-value">{card.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                  {stockStatusFilter && productBranchId ? (
+                    <p className="muted small" style={{ margin: "-0.5rem 0 0.75rem" }}>
+                      Showing: {stockStatusFilter === "out" ? "Out of Stock" : "Low Stock"}{" "}
+                      <button type="button" className="link-btn" onClick={() => toggleStockStatusFilter(stockStatusFilter)}>
+                        Clear
+                      </button>
+                    </p>
+                  ) : null}
+                </>
+              );
+            })()}
+
             <div className="form-grid" style={{ marginBottom: "1rem" }}>
               <label>
                 Search Products
@@ -1764,7 +1847,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
               {!isStaff && (
               <label>
                 View Stock at Branch
-                <select value={productBranchId} onChange={(e) => setProductBranchId(e.target.value)}>
+                <select value={productBranchId} onChange={(e) => { setProductBranchId(e.target.value); setStockStatusFilter(""); setProductPage(1); }}>
                   <option value="">All Branches / Global</option>
                   {context.branches.map((b) => (
                     <option key={b.id} value={b.id}>{b.name}</option>
@@ -1782,13 +1865,6 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                 </select>
               </label>
             </div>
-
-            <p className="muted small" style={{ margin: "0 0 0.75rem" }}>
-              {catalogTotal.count} products
-              {catalogTotal.stockQty !== "" ? ` · Stock Qty ${Number(catalogTotal.stockQty).toLocaleString()}` : ""}
-              {` · Opening Qty ${Number(catalogTotal.openingQty).toLocaleString()}`}
-              {` · Stock Value PKR ${Number(catalogTotal.stockValue).toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
-            </p>
 
             {(() => {
               const filtered = filteredProducts;
