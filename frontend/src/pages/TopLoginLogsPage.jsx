@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import { api } from "../api.js";
 import { PaginationBar } from "../components/PaginationBar.jsx";
 import { SearchableSelect } from "../components/SearchableSelect.jsx";
-import { Bot, Check, Circle, CircleCheck, CircleX, Globe, Hourglass, Lock, Monitor, RefreshCw, Search, ShieldCheck, Smartphone, Tablet, TriangleAlert, Users, X } from "lucide-react";
+import { Bot, Check, Circle, CircleCheck, CircleX, ClipboardList, Globe, Hourglass, Lock, Monitor, RefreshCw, Search, ShieldCheck, Smartphone, Tablet, TriangleAlert, Users, X } from "lucide-react";
 
 function formatDate(val) {
   if (!val) return "N/A";
