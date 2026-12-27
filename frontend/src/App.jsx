@@ -7,7 +7,7 @@ import { LayoutProvider, useLayout } from "./context/LayoutContext.jsx";
 import {
   ArrowLeftRight, Banknote, BarChart3, Briefcase, Building2, CalendarDays,
   ClipboardList, CreditCard, Handshake, Inbox, Layers, LayoutDashboard,
-  LogOut, Package, Palette, Receipt, ScrollText, Settings, ShieldCheck,
+  LogOut, Package, PackagePlus, Palette, Receipt, ScrollText, Settings, ShieldCheck,
   Scale, ShoppingCart, Smartphone, Store, Trash2, Truck, TrendingDown, TrendingUp,
   TriangleAlert, Undo2, UserPlus, Users, Wallet, Wrench, X
 } from "lucide-react";
@@ -81,7 +81,8 @@ export const SALE_SUB_PAGES = [
 
 export const INVENTORY_SUB_PAGES = [
   { key: "inventory_imei", subKey: "imei", label: "Handsets & Serialized IMEIs", icon: Smartphone, permissionAction: "view" },
-  { key: "inventory_products", subKey: "products", label: "Accessories & Products Catalog", icon: Package, permissionAction: "view" },
+  { key: "inventory_add_product", subKey: "add_product", label: "Add Product / Accessory", icon: PackagePlus, permissionAction: "view" },
+  { key: "inventory_products", subKey: "products", label: "Product Catalog & Stock Levels", icon: Package, permissionAction: "view" },
   { key: "inventory_transfers", subKey: "transfers", label: "Inter-Branch Stock Transfers", icon: ArrowLeftRight, permissionAction: "view" },
   { key: "inventory_returns", subKey: "returns", label: "Returns & RMAs", icon: Undo2, permissionAction: "view" }
 ];
@@ -358,6 +359,7 @@ export const SUB_ENTITY_MAP = {
   sales_history: "sales",
   sales_checkout: "sales",
   inventory_imei: "inventory",
+  inventory_add_product: "inventory",
   inventory_products: "inventory",
   inventory_transfers: "inventory",
   inventory_returns: "inventory",
@@ -1435,7 +1437,9 @@ function AppContent() {
     : (canUse(session, "sales", "create") ? "new" : "history");
 
   const isInventoryActive = activeTab === "inventory" || activeTab.startsWith("inventory_");
-  const activeInventorySub = activeTab === "inventory_products"
+  const activeInventorySub = activeTab === "inventory_add_product"
+    ? "add_product"
+    : activeTab === "inventory_products"
     ? "products"
     : activeTab === "inventory_transfers"
     ? "transfers"

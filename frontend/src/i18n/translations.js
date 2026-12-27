@@ -73,7 +73,8 @@ export const translations = {
 
       // Inventory subpages
       inventory_imei: "Handsets & Serialized IMEIs",
-      inventory_products: "Accessories & Products Catalog",
+      inventory_add_product: "Add Product / Accessory",
+      inventory_products: "Product Catalog & Stock Levels",
       inventory_transfers: "Inter-Branch Stock Transfers",
       inventory_returns: "Returns & RMAs",
 
@@ -366,7 +367,8 @@ export const translations = {
     inventory: {
       title: "Inventory & Stock Valuation",
       tab_imei: "Handsets & Serialized IMEIs",
-      tab_products: "Accessories & Products Catalog",
+      tab_add_product: "Add Product / Accessory",
+      tab_products: "Product Catalog & Stock Levels",
       tab_transfers: "Inter-Branch Stock Transfers",
       tab_returns: "Returns & RMAs",
       add_product: "Add Product / Accessory",
@@ -644,7 +646,8 @@ export const translations = {
 
       // Inventory subpages
       inventory_imei: "موبائل فونز اور آئی ایم ای آئی",
-      inventory_products: "ایکسیسریز اور پروڈکٹ کیٹلاگ",
+      inventory_add_product: "پروڈکٹ / ایکسیسری شامل کریں",
+      inventory_products: "پروڈکٹ کیٹلاگ اور اسٹاک لیول",
       inventory_transfers: "برانچز کے درمیان اسٹاک ٹرانسفر",
       inventory_returns: "واپسی مال و ریٹرنز (RMA)",
 
@@ -937,7 +940,8 @@ export const translations = {
     inventory: {
       title: "اسٹاک و مالیت",
       tab_imei: "موبائل فونز اور آئی ایم ای آئی",
-      tab_products: "ایکسیسریز اور پروڈکٹ کیٹلاگ",
+      tab_add_product: "پروڈکٹ / ایکسیسری شامل کریں",
+      tab_products: "پروڈکٹ کیٹلاگ اور اسٹاک لیول",
       tab_transfers: "برانچز کے درمیان اسٹاک ٹرانسفر",
       tab_returns: "واپسی مال و ریٹرنز (RMA)",
       add_product: "نیا پروڈکٹ / ایکسیسری شامل کریں",

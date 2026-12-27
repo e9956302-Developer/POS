@@ -71,15 +71,17 @@ test("Inventory, Parties, and Expenses subpages configuration", () => {
   const { INVENTORY_SUB_PAGES, PARTIES_SUB_PAGES, EXPENSES_SUB_PAGES, tabs } = modules.app;
 
   // Inventory subpages
-  assert.equal(INVENTORY_SUB_PAGES.length, 4);
+  assert.equal(INVENTORY_SUB_PAGES.length, 5);
   assert.equal(INVENTORY_SUB_PAGES[0].label, "Handsets & Serialized IMEIs");
   assert.equal(INVENTORY_SUB_PAGES[0].key, "inventory_imei");
-  assert.equal(INVENTORY_SUB_PAGES[1].label, "Accessories & Products Catalog");
-  assert.equal(INVENTORY_SUB_PAGES[1].key, "inventory_products");
-  assert.equal(INVENTORY_SUB_PAGES[2].label, "Inter-Branch Stock Transfers");
-  assert.equal(INVENTORY_SUB_PAGES[2].key, "inventory_transfers");
-  assert.equal(INVENTORY_SUB_PAGES[3].label, "Returns & RMAs");
-  assert.equal(INVENTORY_SUB_PAGES[3].key, "inventory_returns");
+  assert.equal(INVENTORY_SUB_PAGES[1].label, "Add Product / Accessory");
+  assert.equal(INVENTORY_SUB_PAGES[1].key, "inventory_add_product");
+  assert.equal(INVENTORY_SUB_PAGES[2].label, "Product Catalog & Stock Levels");
+  assert.equal(INVENTORY_SUB_PAGES[2].key, "inventory_products");
+  assert.equal(INVENTORY_SUB_PAGES[3].label, "Inter-Branch Stock Transfers");
+  assert.equal(INVENTORY_SUB_PAGES[3].key, "inventory_transfers");
+  assert.equal(INVENTORY_SUB_PAGES[4].label, "Returns & RMAs");
+  assert.equal(INVENTORY_SUB_PAGES[4].key, "inventory_returns");
 
   // Parties subpages
   assert.equal(PARTIES_SUB_PAGES.length, 2);
