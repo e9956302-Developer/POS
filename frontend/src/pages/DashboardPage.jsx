@@ -131,7 +131,8 @@ export function DashboardPage({ context, onNavigate }) {
           subtitle="Current day sales, purchases, stock, dues, and reminders."
           action={
             <div className="toolbar">
-              <select value={branchId} onChange={(event) => setBranchId(event.target.value)}>
+              {isCompanyAdmin && (
+            <select value={branchId} onChange={(event) => setBranchId(event.target.value)}>
                 <option value="">All branches</option>
                 {context.branches?.map((branch) => {
                   const isExp = branch.is_expired || branch.isExpired || branch.effective_status === "expired" || branch.subscription_status === "expired";
@@ -142,6 +143,7 @@ export function DashboardPage({ context, onNavigate }) {
                   );
                 })}
               </select>
+              )}
               {!isCompanyAdmin && (
                 <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
               )}
@@ -226,6 +228,7 @@ export function DashboardPage({ context, onNavigate }) {
         subtitle="Current day sales, purchases, stock, dues, and reminders."
         action={
           <div className="toolbar">
+            {isCompanyAdmin && (
             <select value={branchId} onChange={(event) => setBranchId(event.target.value)}>
               <option value="">All branches</option>
               {context.branches?.map((branch) => {
@@ -237,13 +240,14 @@ export function DashboardPage({ context, onNavigate }) {
                 );
               })}
             </select>
+            )}
             {!isCompanyAdmin && (
               <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
             )}
           </div>
         }
       >
-        {isSelectedBranchExpired && (
+        {isCompanyAdmin && isSelectedBranchExpired && (
           <div
             className="alert-banner"
             style={{
@@ -531,7 +535,7 @@ export function DashboardPage({ context, onNavigate }) {
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "20px" }}>
         {/* Branch Subscription Health Card */}
-        {context.branches && context.branches.length > 0 && (
+        {isCompanyAdmin && context.branches && context.branches.length > 0 && (
           <SectionCard
             title="Branch Subscriptions Health"
             subtitle="Current SaaS license and renewal status per store location."
@@ -596,7 +600,7 @@ export function DashboardPage({ context, onNavigate }) {
           </SectionCard>
         )}
 
-        <SectionCard title="Unread Notifications" subtitle="Branch alerts, due dates, and reminders.">
+        <SectionCard title="Unread Notifications" subtitle={isCompanyAdmin ? "Branch alerts, due dates, and reminders." : "Alerts, due dates, and reminders."}>
           <div className="stack-list">
             {summary.notifications.length ? (
               summary.notifications.map((notification) => (
@@ -604,7 +608,7 @@ export function DashboardPage({ context, onNavigate }) {
                   <div>
                     <div style={{ display: "flex", alignItems: "center", gap: "4px", flexWrap: "wrap", marginBottom: "4px" }}>
                       <strong>{notification.title}</strong>
-                      {notification.branch_name && (
+                      {isCompanyAdmin && notification.branch_name && (
                         <span
                           className="badge"
                           style={{

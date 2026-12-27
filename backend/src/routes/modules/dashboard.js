@@ -2,7 +2,7 @@ import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { query } from "../../db/pool.js";
 import { todayString, badRequest } from "../../utils/http.js";
-import { assertBranchAccess, businessScopeCondition, businessScopeParams, isBusinessAdmin } from "../../middleware/auth.js";
+import { assertBranchAccess, businessScopeCondition, businessScopeParams, isBusinessAdmin, resolveBranchForUser } from "../../middleware/auth.js";
 import { countedCondition } from "../../services/voidEffects.js";
 import { computeBranchProfitBreakdown, round2 } from "../../services/partnerEquity.js";
 
@@ -24,7 +24,7 @@ dashboardRouter.get(
       throw badRequest("Date From cannot be after Date To");
     }
 
-    const branchId = req.query.branchId;
+    const branchId = resolveBranchForUser(req.user, req.query.branchId);
     if (branchId) {
       await assertBranchAccess(req.user, branchId, null, { allowExpiredForAdmin: true });
     }

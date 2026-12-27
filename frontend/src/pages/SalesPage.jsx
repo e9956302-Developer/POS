@@ -1,4 +1,5 @@
 import { useMemo, useState, useRef, useEffect, useCallback } from "react";
+import { isSingleBranchStaff } from "../utils/roles.js";
 import { api } from "../api.js";
 import { LineItemScanner } from "../components/LineItemScanner.jsx";
 import { UniversalEntryRow } from "../components/UniversalEntryRow.jsx";
@@ -58,6 +59,7 @@ function highlightMatch(text, query) {
 }
 
 export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
+  const isStaff = context?.isSingleBranchStaff ?? isSingleBranchStaff(context?.session);
   const { t, isRtl, language, formatCurrency } = useLanguage();
   const isUrdu = language === "ur";
   const defaultBranchId = context.session?.branch_id || context.session?.branchId || "";
@@ -168,7 +170,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
     direction: "in",
     initialTransaction: null
   });
-  const isBranchFixed = Boolean(context.session?.is_branch_locked || context.session?.branchLocked);
+  const isBranchFixed = isStaff || Boolean(context.session?.is_branch_locked || context.session?.branchLocked);
   const currentBranch = (context?.branches || []).find((b) => String(b.id) === String(form.branchId));
   const currentBranchName = currentBranch?.name || context?.session?.branch_name || (isUrdu ? "موجودہ برانچ" : "current branch");
 
@@ -918,7 +920,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
           setScannerError(
             isUrdu
               ? `برانچ ${currentBranchName} کے اسٹاک میں IMEI …${last4} والا کوئی ہینڈ سیٹ نہیں ملا — IMEI چیک کریں یا دوسرا یونٹ اسکین کریں۔`
-              : `No handset with IMEI …${last4} in stock at ${currentBranchName} — check the IMEI or scan another unit.`
+              : `No handset with IMEI …${last4} in stock here — check the IMEI or scan another unit.`
           );
           setUniversalScanInput("");
           setDebouncedQuery("");
@@ -948,7 +950,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
           setScannerError(
             isUrdu
               ? `ہینڈ سیٹ ${modelName} بمعہ IMEI …${last4} برانچ ${targetBranchName} پر ہے، ${currentBranchName} میں نہیں۔`
-              : `Handset ${modelName} with IMEI …${last4} is at ${targetBranchName}, not ${currentBranchName}.`
+              : `Handset ${modelName} with IMEI …${last4} is at ${targetBranchName}, not at your branch.`
           );
           setUniversalScanInput("");
           setDebouncedQuery("");
@@ -970,7 +972,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
         setScannerError(
           isUrdu
             ? `برانچ ${currentBranchName} کے اسٹاک میں IMEI …${last4} والا کوئی ہینڈ سیٹ نہیں ملا — IMEI چیک کریں یا دوسرا یونٹ اسکین کریں۔`
-            : `No handset with IMEI …${last4} in stock at ${currentBranchName} — check the IMEI or scan another unit.`
+            : `No handset with IMEI …${last4} in stock here — check the IMEI or scan another unit.`
         );
         setUniversalScanInput("");
         setDebouncedQuery("");
@@ -1033,7 +1035,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
           setScannerError(
             isUrdu
               ? `ہینڈ سیٹ ${modelName} بمعہ IMEI …${last4} برانچ ${targetBranchName} پر ہے، ${currentBranchName} میں نہیں۔`
-              : `Handset ${modelName} with IMEI …${last4} is at ${targetBranchName}, not ${currentBranchName}.`
+              : `Handset ${modelName} with IMEI …${last4} is at ${targetBranchName}, not at your branch.`
           );
           setUniversalScanInput("");
           setDebouncedQuery("");
@@ -1057,7 +1059,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
         setScannerError(
           isUrdu
             ? `برانچ ${currentBranchName} کے اسٹاک میں IMEI …${last4} والا کوئی ہینڈ سیٹ نہیں ملا — IMEI چیک کریں یا دوسرا یونٹ اسکین کریں۔`
-            : `No handset with IMEI …${last4} in stock at ${currentBranchName} — check the IMEI or scan another unit.`
+            : `No handset with IMEI …${last4} in stock here — check the IMEI or scan another unit.`
         );
         // Auto-clear input and refocus, cart/customer/payment untouched
         setUniversalScanInput("");
@@ -1488,7 +1490,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
       invoice_number: s.invoice_number,
       sale_date: s.sale_date,
       customer_name: s.customer_name || "Walk-in Customer",
-      branch_name: s.branch_name,
+      ...(isStaff ? {} : { branch_name: s.branch_name }),
       payment_method: s.payment_method,
       total_amount: s.total_amount,
       paid_amount: s.paid_amount,
@@ -1500,6 +1502,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
     exportToCSV(`Sales_Report_${new Date().toISOString().slice(0, 10)}.csv`, exportData, [], {
       companyName: shopName,
       branchName: context.session?.branch_name || "All Branches",
+      omitBranch: isStaff,
       softwareName: "Mobile POS & ERP",
       reportTitle: "Sales & POS Transaction Journal"
     });
@@ -1772,6 +1775,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
               </div>
 
               {/* Store Outlet - compact width matching Purchase Destination Outlet */}
+              {!isStaff && (
               <div
                 className="sale-row-item sale-field-outlet"
                 style={{
@@ -1855,6 +1859,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   )}
                 </div>
               </div>
+              )}
             </div>
 
             {/* ROW 2: Scanner row (universal scanner field + Add button) */}
@@ -1864,6 +1869,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
               style={{ position: "relative", width: "100%", maxHeight: "48px", marginBottom: "0.25rem" }}
             >
               <UniversalEntryRow
+                hideBranchMention={isStaff}
                 ref={scannerInputRef}
                 onClick={handleAddAction}
                 mode="sale"
@@ -2743,6 +2749,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 />
               </label>
 
+              {!isStaff && (
               <label>
                 Filter Branch
                 <select
@@ -2760,6 +2767,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   ))}
                 </select>
               </label>
+              )}
 
               <label>
                 Order Status
@@ -2849,13 +2857,13 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   tooltip: (row) => row.customer_name || "Walk-in Customer",
                   render: (val) => val || "Walk-in Customer"
                 },
-                {
+                ...(!isStaff ? [{
                   key: "branch_name",
                   label: "Branch",
                   priority: 3,
                   truncate: true,
                   render: (val, row) => val || `Branch #${row.branch_id}`
-                },
+                }] : []),
                 {
                   key: "total_items",
                   label: "Items",
@@ -3202,7 +3210,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   </p>
                   <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text)" }}>
                     Voiding this sale order will permanently mark it as deleted, restore all sold handsets back to
-                    <strong> in_stock</strong>, and return accessories/parts to branch inventory quantities.
+                    <strong> in_stock</strong>, and return accessories/parts to inventory quantities.
                   </p>
                 </div>
 
@@ -3317,7 +3325,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                         </div>
                       )}
                     </div>
-                    <div style={{ fontSize: "0.80rem", fontWeight: 600 }}>Branch: {receiptOrder.branch_name || "Outlet"}</div>
+                    <div style={{ fontSize: "0.80rem", fontWeight: 600 }}>{receiptOrder.branch_name || "Outlet"}</div>
                     <div style={{ fontSize: "0.72rem", color: "#555" }}>Mobile POS & Billing Counter</div>
                     <div style={{ margin: "4px 0", borderBottom: "1px dashed #000" }} />
                     <div style={{ fontWeight: 600 }}>*** {isUrdu ? "فروخت کی رسید / SALE RECEIPT" : "SALE RECEIPT"} ***</div>
@@ -3437,7 +3445,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                         )}
                       </div>
                       <div style={{ color: "var(--primary)", fontWeight: 600, fontSize: "0.90rem" }}>
-                        Branch: {receiptOrder.branch_name || "Main Branch"}
+                        {receiptOrder.branch_name || "Main Branch"}
                       </div>
                       <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>Retail Sales & Point of Sale Counter</div>
                     </div>
@@ -3614,6 +3622,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
       {/* SHARED PARTY PAYMENT MODAL */}
       {partyPaymentState.isOpen && (
         <PartyPaymentModal
+          hideBranchSelection={isStaff}
           isOpen={partyPaymentState.isOpen}
           onClose={() => setPartyPaymentState({ isOpen: false, partyId: null, direction: "in", initialTransaction: null })}
           parties={context.parties || []}

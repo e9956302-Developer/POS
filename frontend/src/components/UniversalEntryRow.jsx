@@ -26,6 +26,7 @@ export function UniversalEntryRow({
   onAddItem,
   branchId,
   currentBranchName,
+  hideBranchMention = false,
   isUrdu = false,
   t,
   api,
@@ -43,6 +44,7 @@ export function UniversalEntryRow({
   onClearExternalInlineError,
   stagedItem
 }) {
+  const hereLabel = hideBranchMention ? "here" : "at this branch";
   // Internal refs as fallbacks if not passed by parent
   const internalScannerInputRef = useRef(null);
   const internalProductDropdownInputRef = useRef(null);
@@ -257,7 +259,7 @@ export function UniversalEntryRow({
 
   function handleSelectScanSuggestion(item) {
     if (!item.inStock && mode !== "purchase") {
-      setInlineError(`${item.name} is out of stock at this branch`);
+      setInlineError(`${item.name} is out of stock ${hereLabel}`);
       setScanInput("");
       setIsScanDropdownOpen(false);
       setTimeout(() => scanFieldRef.current?.focus(), 50);
@@ -661,12 +663,12 @@ export function UniversalEntryRow({
             return;
           }
           if (branchId && unit.branch_id && String(unit.branch_id) !== String(branchId)) {
-            setInlineError(`${modelName} (IMEI ...${last4}) — not in stock at this branch`);
+            setInlineError(`${modelName} (IMEI ...${last4}) — not in stock ${hereLabel}`);
             setTimeout(() => scanFieldRef.current?.focus(), 50);
             return;
           }
         } else {
-          setInlineError(`${awaitingPhoneModel.name} (IMEI ...${last4}) — not in stock at this branch`);
+          setInlineError(`${awaitingPhoneModel.name} (IMEI ...${last4}) — not in stock ${hereLabel}`);
           setTimeout(() => scanFieldRef.current?.focus(), 50);
           return;
         }
@@ -698,7 +700,7 @@ export function UniversalEntryRow({
                 lookup.current_status !== "in_stock" ||
                 String(lookup.branch_id) !== String(branchId)
               ) {
-                setInlineError(`${awaitingPhoneModel.name} — no stock available at this branch`);
+                setInlineError(`${awaitingPhoneModel.name} — no stock available ${hereLabel}`);
                 setTimeout(() => scanFieldRef.current?.focus(), 50);
                 return;
               }
@@ -859,12 +861,12 @@ export function UniversalEntryRow({
             return;
           }
           if (branchId && unit.branch_id && String(unit.branch_id) !== String(branchId)) {
-            setInlineError(`${modelName} (IMEI ...${last4}) — not in stock at this branch`);
+            setInlineError(`${modelName} (IMEI ...${last4}) — not in stock ${hereLabel}`);
             setTimeout(() => scanFieldRef.current?.focus(), 50);
             return;
           }
         } else {
-          setInlineError(`No handset with IMEI …${last4} in stock at ${currentBranchName || "this branch"} — check the IMEI or scan another unit.`);
+          setInlineError(`No handset with IMEI …${last4} in stock ${hideBranchMention ? "here" : `at ${currentBranchName || "this branch"}`} — check the IMEI or scan another unit.`);
           setScanInput("");
           setTimeout(() => scanFieldRef.current?.focus(), 50);
           return;
@@ -898,7 +900,7 @@ export function UniversalEntryRow({
                 String(lookup.branch_id) !== String(branchId)
               ) {
                 const name = `${lookup.company || ""} ${lookup.model_name || ""}`.trim() || "Handset";
-                setInlineError(`${name} — no stock available at this branch`);
+                setInlineError(`${name} — no stock available ${hereLabel}`);
                 setTimeout(() => scanFieldRef.current?.focus(), 50);
                 return;
               }
@@ -958,7 +960,7 @@ export function UniversalEntryRow({
     if (matchedProduct) {
       const stock = Number(matchedProduct.stock_quantity ?? 0);
       if (mode !== "purchase" && stock <= 0) {
-        setInlineError(`${matchedProduct.name} — no stock available at this branch`);
+        setInlineError(`${matchedProduct.name} — no stock available ${hereLabel}`);
         setTimeout(() => scanFieldRef.current?.focus(), 50);
         return;
       }
@@ -971,7 +973,7 @@ export function UniversalEntryRow({
         );
         const existingQty = existingIndex >= 0 ? Number(currentItems[existingIndex].quantity || 0) : 0;
         if (existingQty + 1 > stock) {
-          setInlineError(`${matchedProduct.name} — only ${stock} available at this branch`);
+          setInlineError(`${matchedProduct.name} — only ${stock} available ${hereLabel}`);
           setTimeout(() => scanFieldRef.current?.focus(), 50);
           return;
         }
@@ -1032,7 +1034,7 @@ export function UniversalEntryRow({
     if (matchedByName) {
       const stock = Number(matchedByName.stock_quantity ?? 0);
       if (mode !== "purchase" && stock <= 0) {
-        setInlineError(`${matchedByName.name} — no stock available at this branch`);
+        setInlineError(`${matchedByName.name} — no stock available ${hereLabel}`);
         setTimeout(() => scanFieldRef.current?.focus(), 50);
         return;
       }
@@ -1045,7 +1047,7 @@ export function UniversalEntryRow({
         );
         const existingQty = existingIndex >= 0 ? Number(currentItems[existingIndex].quantity || 0) : 0;
         if (existingQty + 1 > stock) {
-          setInlineError(`${matchedByName.name} — only ${stock} available at this branch`);
+          setInlineError(`${matchedByName.name} — only ${stock} available ${hereLabel}`);
           setTimeout(() => scanFieldRef.current?.focus(), 50);
           return;
         }
@@ -1283,7 +1285,7 @@ export function UniversalEntryRow({
       if (mode === "sale" || mode === "transfer") {
         const availableStock = selectedEntryItem.stock;
         if (availableStock <= 0) {
-          setInlineError(`${selectedEntryItem.name} — no stock available at this branch`);
+          setInlineError(`${selectedEntryItem.name} — no stock available ${hereLabel}`);
           return;
         }
 
@@ -1300,7 +1302,7 @@ export function UniversalEntryRow({
         const totalNewQty = existingQty + qtyToAdd;
 
         if (totalNewQty > availableStock) {
-          setInlineError(`${selectedEntryItem.name} — only ${availableStock} available at this branch`);
+          setInlineError(`${selectedEntryItem.name} — only ${availableStock} available ${hereLabel}`);
           qtyFieldRef.current?.focus();
           return;
         }

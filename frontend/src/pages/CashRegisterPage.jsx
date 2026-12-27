@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { isSingleBranchStaff } from "../utils/roles.js";
 import { api } from "../api.js";
 import { SectionCard } from "../components/SectionCard.jsx";
 import { StatCard } from "../components/StatCard.jsx";
 import { useLanguage } from "../context/LanguageContext.jsx";
 
 export function CashRegisterPage({ context }) {
+  const isStaff = context?.isSingleBranchStaff ?? isSingleBranchStaff(context?.session);
   const { t, isRtl, language } = useLanguage();
   const defaultBranchId = context.session.branch_id || context.session.branchId || "";
   const [branchId, setBranchId] = useState(defaultBranchId);
@@ -83,7 +85,7 @@ export function CashRegisterPage({ context }) {
     <div className="page-grid">
       <SectionCard
         title={t("cash_register.closing_title", "Cash Register Closing")}
-        subtitle={t("cash_register.reconcile_subtitle", "Open, reconcile, close, and verify daily branch cash.")}
+        subtitle={isStaff ? "Open, reconcile, close, and verify daily cash." : t("cash_register.reconcile_subtitle", "Open, reconcile, close, and verify daily branch cash.")}
         action={
           <button className="primary-btn" type="button" onClick={loadSession}>
             {t("cash_register.refresh", "Refresh")}
@@ -91,6 +93,7 @@ export function CashRegisterPage({ context }) {
         }
       >
         <div className="form-grid">
+          {!isStaff && (
           <label>
             {t("common.branch", "Branch")}
             <select value={branchId} onChange={(event) => setBranchId(event.target.value)}>
@@ -102,6 +105,7 @@ export function CashRegisterPage({ context }) {
               ))}
             </select>
           </label>
+          )}
           <label>
             {t("common.date", "Date")}
             <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
@@ -132,7 +136,7 @@ export function CashRegisterPage({ context }) {
       <div className="page-grid two-column">
         <SectionCard
           title={t("cash_register.open_card_title", "Open Register")}
-          subtitle={t("cash_register.open_card_subtitle", "Set the starting cash for the selected branch and date.")}
+          subtitle={isStaff ? "Set the starting cash for the date." : t("cash_register.open_card_subtitle", "Set the starting cash for the selected branch and date.")}
         >
           <form className="form-grid" onSubmit={openSession}>
             <label>

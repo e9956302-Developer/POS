@@ -7,10 +7,25 @@ import {
   businessScopeCondition,
   businessScopeParams,
   isBusinessAdmin,
-  requirePermission
+  isSingleBranchStaff,
+  requirePermission,
+  resolveBranchForUser
 } from "../../middleware/auth.js";
 
 export const employeesRouter = Router();
+
+async function assertStaffAttendanceEmployees(user, branchId, records) {
+  if (!isSingleBranchStaff(user)) return;
+  const ids = [...new Set(records.map((r) => Number(r.employeeId)).filter(Boolean))];
+  if (!ids.length) return;
+  const placeholders = ids.map(() => "?").join(",");
+  const rows = await query(
+    `SELECT id FROM employees WHERE business_id = ? AND branch_id = ? AND id IN (${placeholders})`,
+    [user.business_id, branchId, ...ids]
+  );
+  if (rows.length !== ids.length) throw badRequest("Attendance can only be recorded for your staff");
+}
+
 
 // Enforce strict access control: Cashier and Technician are forbidden from all employee & payroll endpoints
 employeesRouter.use((req, res, next) => {
@@ -169,6 +184,11 @@ employeesRouter.put(
       throw err;
     }
 
+    if (isSingleBranchStaff(req.user) && Number(existing.branch_id) !== Number(req.user.branch_id)) {
+      const err = new Error("Employee not found");
+      err.status = 404;
+      throw err;
+    }
     if (branchId && Number(branchId) !== Number(existing.branch_id)) {
       await assertBranchAccess(req.user, Number(branchId));
     }
@@ -187,7 +207,7 @@ employeesRouter.put(
       {
         id: req.params.id,
         businessId: req.user.business_id,
-        branchId: branchId ? Number(branchId) : existing.branch_id,
+        branchId: isSingleBranchStaff(req.user) ? Number(req.user.branch_id) : (branchId ? Number(branchId) : existing.branch_id),
         fullName: fullName !== undefined ? String(fullName).trim() : existing.full_name,
         phone: phone !== undefined ? (phone ? String(phone).trim() : null) : existing.phone,
         cnic: cnic !== undefined ? (cnic ? String(cnic).trim() : null) : existing.cnic,
@@ -247,13 +267,15 @@ employeesRouter.post(
   "/attendance/batch",
   requirePermission("employees", "create"),
   asyncHandler(async (req, res) => {
-    const { branchId, attendanceDate, records } = req.body;
+    const { attendanceDate, records } = req.body;
+    const branchId = resolveBranchForUser(req.user, req.body.branchId);
 
     if (!branchId || !attendanceDate || !Array.isArray(records) || records.length === 0) {
       throw badRequest("branchId, attendanceDate, and records array are required");
     }
 
     await assertBranchAccess(req.user, branchId);
+    await assertStaffAttendanceEmployees(req.user, branchId, records);
 
     await withTransaction(async (conn) => {
       for (const rec of records) {
@@ -951,6 +973,10 @@ employeesRouter.post(
         validationErrors.push(`Row #${i + 1}: Employee ID ${d.employeeId} not found or unauthorized.`);
         continue;
       }
+      if (isSingleBranchStaff(req.user) && Number(emp.branch_id) !== Number(req.user.branch_id)) {
+        validationErrors.push(`Row #${i + 1} (${emp.full_name}): Employee not found or unauthorized.`);
+        continue;
+      }
 
       // Check base salary > 0
       const effectiveBase = Number(d.baseSalary !== undefined && d.baseSalary !== null ? d.baseSalary : emp.monthly_salary || 0);
@@ -1000,7 +1026,7 @@ employeesRouter.post(
 
         totalNetDisbursed += finalNet;
 
-        const rowBranchId = Number(d.branchId || branchId || emp.branch_id || req.user.branch_id);
+        const rowBranchId = isSingleBranchStaff(req.user) ? Number(req.user.branch_id) : Number(d.branchId || branchId || emp.branch_id || req.user.branch_id);
         const serializedOverrides = JSON.stringify(Array.isArray(d.overriddenFields) ? d.overriddenFields : []);
         const rowNotes = d.notes ? `${notes ? `${notes} — ` : ""}${d.notes}` : notes || null;
 
@@ -1157,6 +1183,7 @@ employeesRouter.post(
     }
 
     await assertBranchAccess(req.user, targetBranchId);
+    await assertStaffAttendanceEmployees(req.user, targetBranchId, records);
 
     await withTransaction(async (conn) => {
       for (const rec of records) {

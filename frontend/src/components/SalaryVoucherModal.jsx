@@ -68,7 +68,7 @@ export function SalaryVoucherModal({ voucher, onClose, shopName: propShopName = 
                 )}
               </div>
               <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#4b5563" }}>
-                Branch: {voucher.branch_name || "Main Branch"}
+                {voucher.branch_name || "Main Branch"}
               </div>
               <div style={{ marginTop: "6px", display: "inline-block", background: "#f3f4f6", padding: "3px 12px", borderRadius: "12px", fontSize: "0.8rem", fontWeight: 600, color: "#374151" }}>
                 OFFICIAL SALARY DISBURSEMENT VOUCHER

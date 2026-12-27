@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { api } from "../api.js";
 import { exportToCSV } from "../utils/export.js";
+import { isSingleBranchStaff } from "../utils/roles.js";
 import { SalaryVoucherModal } from "./SalaryVoucherModal.jsx";
 import { StatCard } from "./StatCard.jsx";
 import { SectionCard } from "./SectionCard.jsx";
@@ -45,6 +46,7 @@ export function BatchMonthlySalaryForm({
   const [successMessage, setSuccessMessage] = useState("");
 
   const canCreate = context?.can ? context.can("employees", "create") : true;
+  const isStaff = context?.isSingleBranchStaff ?? isSingleBranchStaff(context?.session);
 
   // Bulk action inputs
   const [bulkBonusValue, setBulkBonusValue] = useState("");
@@ -647,6 +649,7 @@ export function BatchMonthlySalaryForm({
       {
         companyName: context?.session?.business_name || "DigitalMarkaz360",
         branchName: branchFilter ? "Filtered Branch" : "All Branches",
+        omitBranch: isStaff,
         reportTitle: `Salary Disbursement Report (${historyScope === "month" ? `Month: ${salaryMonth}` : "All Historical Months"})`
       }
     );
@@ -693,7 +696,7 @@ export function BatchMonthlySalaryForm({
             />
           </label>
 
-          {context?.branches && context.branches.length > 1 && (
+          {!isStaff && context?.branches && context.branches.length > 1 && (
             <label style={{ display: "flex", alignItems: "center", gap: "4px", margin: 0 }}>
               <span style={{ fontSize: "0.88rem" }}>Branch:</span>
               <select
@@ -1261,7 +1264,7 @@ export function BatchMonthlySalaryForm({
               checked={recordAsExpense}
               onChange={(e) => setRecordAsExpense(e.target.checked)}
             />
-            Automatically record each net salary disbursement as Branch Operational Expense
+            Automatically record each net salary disbursement as operational expense
           </label>
         </div>
 
@@ -1399,7 +1402,7 @@ export function BatchMonthlySalaryForm({
                 <th style={{ minWidth: "110px", whiteSpace: "nowrap" }}>Salary Month</th>
                 <th style={{ minWidth: "150px", whiteSpace: "nowrap" }}>Employee</th>
                 <th style={{ minWidth: "120px", whiteSpace: "nowrap" }}>Designation</th>
-                <th style={{ minWidth: "120px", whiteSpace: "nowrap" }}>Branch</th>
+                {!isStaff && <th style={{ minWidth: "120px", whiteSpace: "nowrap" }}>Branch</th>}
                 <th style={{ minWidth: "110px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Base Salary</th>
                 <th style={{ minWidth: "100px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Bonus (+)</th>
                 <th style={{ minWidth: "130px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Advance Ded. (-)</th>
@@ -1413,13 +1416,13 @@ export function BatchMonthlySalaryForm({
             <tbody>
               {loadingHistory ? (
                 <tr>
-                  <td colSpan="14" style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
+                  <td colSpan={isStaff ? 13 : 14} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
                     <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Loading previously disbursed salary records...
                   </td>
                 </tr>
               ) : filteredHistory.length === 0 ? (
                 <tr>
-                  <td colSpan="14" style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
+                  <td colSpan={isStaff ? 13 : 14} style={{ textAlign: "center", padding: "2.5rem", color: "var(--text-muted)" }}>
                     <div style={{ fontSize: "1.6rem", marginBottom: "4px" }}><Receipt size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></div>
                     <div style={{ fontWeight: 600, fontSize: "1rem", color: "var(--text-primary)" }}>
                       {historyScope === "month"
@@ -1457,7 +1460,7 @@ export function BatchMonthlySalaryForm({
                       <span className="small muted">ID: #{s.employee_id}</span>
                     </td>
                     <td>{s.designation}</td>
-                    <td><span className="small">{s.branch_name}</span></td>
+                    {!isStaff && <td><span className="small">{s.branch_name}</span></td>}
                     <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>Rs. {Number(s.base_salary || 0).toLocaleString()}</td>
                     <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--positive)", fontWeight: "600" }}>
                       {Number(s.bonus || 0) > 0 ? `+Rs. ${Number(s.bonus).toLocaleString()}` : "Rs. 0"}

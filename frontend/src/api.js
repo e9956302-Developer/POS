@@ -304,6 +304,7 @@ export const api = {
   createPartnerOpeningBalance: (partnerId, payload) =>
     request(`/partners/${partnerId}/opening-balance`, { method: "POST", body: JSON.stringify(payload) }),
   transfers: (query = "") => request(`/transfers${query}`),
+  transferDestinations: () => request("/transfers/destinations"),
   transfer: (id) => request(`/transfers/${id}`),
   createTransfer: (payload) => request("/transfers", { method: "POST", body: JSON.stringify(payload) }),
   receiveTransfer: (id) => request(`/transfers/${id}/receive`, { method: "POST" }),

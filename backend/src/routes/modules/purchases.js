@@ -2,7 +2,7 @@ import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest } from "../../utils/http.js";
 import { withTransaction, query } from "../../db/pool.js";
-import { assertBranchAccess, businessScopeCondition, businessScopeParams, requirePermission } from "../../middleware/auth.js";
+import { assertBranchAccess, businessScopeCondition, businessScopeParams, requirePermission, resolveBranchForUser } from "../../middleware/auth.js";
 import { buildInvoiceNumber } from "../../utils/invoice.js";
 import { createAuditLog } from "../../services/audit.js";
 import { requireVoidReason, assertNoAllocatedVoucherPayments, assertNoReturns, reverseInitialBillPayment } from "../../services/voidEffects.js";
@@ -13,7 +13,8 @@ export const purchasesRouter = Router();
 purchasesRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    const { branchId, search, status, from, to } = req.query;
+    const { search, status, from, to } = req.query;
+    const branchId = resolveBranchForUser(req.user, req.query.branchId);
     let sql = `
       SELECT po.*, p.name AS vendor_name, p.phone AS vendor_phone, p.cnic AS vendor_cnic, b.name AS branch_name,
              (SELECT COUNT(*) FROM purchase_order_items poi WHERE poi.purchase_order_id = po.id) AS total_items
@@ -122,7 +123,7 @@ purchasesRouter.post(
   requirePermission("purchases", "create"),
   asyncHandler(async (req, res) => {
     const {
-      branchId,
+      branchId: requestedBranchId,
       vendorId,
       purchaserName,
       purchaserCnic,
@@ -135,6 +136,7 @@ purchasesRouter.post(
       notes,
       items
     } = req.body;
+    const branchId = resolveBranchForUser(req.user, requestedBranchId);
 
     if (!branchId || !purchaseDate || !Array.isArray(items) || items.length === 0) {
       throw badRequest("branchId, purchaseDate and items are required");

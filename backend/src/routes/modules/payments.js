@@ -2,7 +2,7 @@ import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest, todayString } from "../../utils/http.js";
 import { withTransaction, query } from "../../db/pool.js";
-import { assertBranchAccess, dateValue, isBusinessAdmin, hasPermission } from "../../middleware/auth.js";
+import { assertBranchAccess, dateValue, isBusinessAdmin, hasPermission, isSingleBranchStaff, resolveBranchForUser } from "../../middleware/auth.js";
 import { createAuditLog } from "../../services/audit.js";
 import { validateVoucher, isWholeRupees } from "../../services/paymentAllocation.js";
 
@@ -54,7 +54,8 @@ paymentsRouter.get(
     }
 
     const { partyId } = req.params;
-    const { direction, branchId } = req.query; // 'in' (customer receivable) or 'out' (vendor payable)
+    const { direction } = req.query; // 'in' (customer receivable) or 'out' (vendor payable)
+    const branchId = resolveBranchForUser(req.user, req.query.branchId);
 
     const [party] = await query(
       `SELECT * FROM parties WHERE id = :partyId AND business_id = :businessId`,
@@ -197,13 +198,14 @@ paymentsRouter.post(
       account,
       referenceNumber,
       notes,
-      branchId,
+      branchId: requestedBranchId,
       allocations,
       confirmAdvance,
       // Legacy single order fields:
       referenceType,
       referenceId
     } = req.body;
+    const branchId = resolveBranchForUser(req.user, requestedBranchId);
 
     const idempotencyKey = (req.headers["idempotency-key"] || req.body.idempotencyKey || "").toString().trim() || null;
 
@@ -247,7 +249,7 @@ paymentsRouter.post(
         throw badRequest("Party not found");
       }
 
-      let effectiveBranchId = branchId || party.branch_id || req.user.branch_id;
+      let effectiveBranchId = isSingleBranchStaff(req.user) ? req.user.branch_id : (branchId || party.branch_id || req.user.branch_id);
       if (!effectiveBranchId) {
         const [firstBranch] = await query(
           `SELECT id FROM branches WHERE business_id = ? ORDER BY id ASC LIMIT 1`,
@@ -760,7 +762,7 @@ paymentsRouter.post(
       { partyId, businessId: req.user.business_id }
     );
     if (!party) throw badRequest("Party not found");
-    const effectiveBranchId = branchId || party.branch_id || req.user.branch_id;
+    const effectiveBranchId = isSingleBranchStaff(req.user) ? req.user.branch_id : (branchId || party.branch_id || req.user.branch_id);
     if (effectiveBranchId) await assertBranchAccess(req.user, effectiveBranchId);
 
     const [existing] = await query(
@@ -863,7 +865,7 @@ paymentsRouter.post(
       { partyId, businessId: req.user.business_id }
     );
     if (!party) throw badRequest("Party not found");
-    const effectiveBranchId = branchId || party.branch_id || req.user.branch_id;
+    const effectiveBranchId = isSingleBranchStaff(req.user) ? req.user.branch_id : (branchId || party.branch_id || req.user.branch_id);
     await assertBranchAccess(req.user, effectiveBranchId);
 
     const result = await withTransaction(async (connection) => {

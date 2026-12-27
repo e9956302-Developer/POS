@@ -28,6 +28,7 @@ export function PartyPaymentModal({
   parties = [],
   branches = [],
   defaultBranchId = null,
+  hideBranchSelection = false,
   currentUserName = "",
   preselectedPartyId = null,
   initialDirection = null, // "in" (customer receipt) | "out" (supplier payment)
@@ -576,7 +577,8 @@ export function PartyPaymentModal({
               />
             </div>
 
-            {/* 3. Branch */}
+            {/* 3. Branch (Company Admin only; staff derive their own) */}
+            {!hideBranchSelection && (
             <div style={{ minWidth: 0 }}>
               <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
                 Branch
@@ -598,6 +600,7 @@ export function PartyPaymentModal({
                 ))}
               </select>
             </div>
+            )}
 
             {/* 4. Amount Received / Paid */}
             <div style={{ minWidth: 0 }}>
