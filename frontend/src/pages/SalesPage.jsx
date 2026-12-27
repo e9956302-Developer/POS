@@ -703,7 +703,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
     }));
   }
 
-  function addProductToCart(product, qty = 1) {
+  function addProductToCart(product, qty = 1, customPrice = null) {
     if (!product || !product.id) return;
     setError("");
     const qtyToAdd = Math.max(1, Number(qty || 1));
@@ -711,7 +711,14 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
     let nextItems;
     if (existingIdx >= 0) {
       nextItems = form.items.map((it, idx) =>
-        idx === existingIdx ? { ...it, quantity: Number(it.quantity || 1) + qtyToAdd } : it
+        idx === existingIdx
+          ? {
+              ...it,
+              quantity: Number(it.quantity || 1) + qtyToAdd,
+              // Edited entry Price applies to the merged line; master price unchanged
+              unitPrice: customPrice !== null && customPrice !== undefined ? stripTrailingZeros(customPrice) : it.unitPrice
+            }
+          : it
       );
     } else {
       nextItems = [
@@ -723,7 +730,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
           barcode: product.barcode || "",
           name: product.name,
           categoryName: product.category_name || "Accessory",
-          unitPrice: stripTrailingZeros(product.sale_price ?? product.retail_price ?? 0),
+          unitPrice: stripTrailingZeros(customPrice !== null && customPrice !== undefined ? customPrice : (product.sale_price ?? product.retail_price ?? 0)),
           stockQuantity: product.stock_quantity ?? 0,
           quantity: qtyToAdd
         }
@@ -1876,9 +1883,9 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                 currentItems={form.items}
                 onAddItem={(item) => {
                   if (item.itemType === "handset") {
-                    addPhoneToCart(item.rawItem);
+                    addPhoneToCart(item.rawItem, item.unitPrice ?? null);
                   } else {
-                    addProductToCart(item.rawItem, item.quantity);
+                    addProductToCart(item.rawItem, item.quantity, item.unitPrice ?? null);
                   }
                   focusUniversalScanField();
                 }}
