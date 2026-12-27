@@ -85,6 +85,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
   });
   const [editingProduct, setEditingProduct] = useState(null);
   const [editProductForm, setEditProductForm] = useState({});
+  const [editProductError, setEditProductError] = useState("");
   const [categoryName, setCategoryName] = useState("");
   const [editingCategory, setEditingCategory] = useState(null);
   const [editCategoryName, setEditCategoryName] = useState("");
@@ -317,11 +318,12 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
   async function handleEditProductSubmit(e) {
     e.preventDefault();
     if (!canEdit) {
-      setError("Permission denied: You do not have permission to update products.");
+      setEditProductError("Permission denied: You do not have permission to update products.");
       return;
     }
     if (!editingProduct) return;
     setError("");
+    setEditProductError("");
     setMessage("");
     try {
       await api.updateProduct(editingProduct.id, {
@@ -338,7 +340,8 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
       loadCatalog();
       context?.refreshAll?.();
     } catch (err) {
-      setError(err.message);
+      // Inside the modal: the page-level alert sits behind the backdrop.
+      setEditProductError(err.message);
     }
   }
 
@@ -1812,6 +1815,13 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                                 @ PKR {Number(p.opening_cost_price || p.cost_price || 0).toLocaleString()}
                               </div>
                             </div>
+                          ) : Number(p.opening_cost_price || 0) > 0 ? (
+                            <div>
+                              <span className="muted small">0 units</span>
+                              <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>
+                                @ PKR {Number(p.opening_cost_price).toLocaleString()}
+                              </div>
+                            </div>
                           ) : (
                             <span className="muted small">0 units</span>
                           )
@@ -1850,6 +1860,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                             icon={<Pencil size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                             label="Edit"
                             onClick={() => {
+                              setEditProductError("");
                               setEditingProduct(p);
                               setEditProductForm({
                                 name: p.name || "",
@@ -1963,6 +1974,14 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                   </div>
                   <form onSubmit={handleEditProductSubmit}>
                     <div className="modal-body" style={{ padding: "1.25rem" }}>
+                      {editProductError ? (
+                        <div className="alert error" role="alert" style={{ marginBottom: "1rem" }}>{editProductError}</div>
+                      ) : null}
+                      {editingProduct.has_imei ? (
+                        <div className="alert info" style={{ marginBottom: "1rem", fontSize: "0.85rem" }}>
+                          IMEI item: stock is managed by handset units. Opening quantity/amount are saved for reference and do not change handset stock.
+                        </div>
+                      ) : null}
                       <div className="form-grid">
                         <label className="full-span">
                           <span>Product Name *</span>
