@@ -10,6 +10,22 @@ const num = (value) => {
   return Number.isFinite(n) ? n : 0;
 };
 
+// Catalog search is client-only over the full branch/category set
+// loadCatalog fetched (owner-approved 27 Dec 2026): the search text is
+// never sent to the server, so no reload can replace the full list
+// with a search subset and clearing the field (manual or Esc) instantly
+// restores every record. Matches name, SKU, barcode, category and
+// item type, trimmed and case-insensitive.
+export function filterCatalogProducts(products = [], search = "") {
+  const q = String(search || "").trim().toLowerCase();
+  if (!q) return products;
+  return products.filter((p) =>
+    [p.name, p.sku, p.barcode, p.category_name, p.item_type].some(
+      (value) => value && String(value).toLowerCase().includes(q)
+    )
+  );
+}
+
 export function catalogColumns({ isStaff = false } = {}) {
   return [
     { key: "product", label: "Product", type: "text" },

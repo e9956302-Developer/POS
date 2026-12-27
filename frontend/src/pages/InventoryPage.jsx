@@ -5,7 +5,7 @@ import { PaginationBar } from "../components/PaginationBar.jsx";
 import { SectionCard } from "../components/SectionCard.jsx";
 import { PhoneQRTagModal } from "../components/PhoneQRTagModal.jsx";
 import { exportToCSV, exportToExcel } from "../utils/export.js";
-import { buildCatalogRows, catalogColumns, catalogMetaLines, catalogStockStatus, catalogSummary, catalogTotals } from "../utils/catalogExport.js";
+import { buildCatalogRows, catalogColumns, catalogMetaLines, catalogStockStatus, catalogSummary, catalogTotals, filterCatalogProducts } from "../utils/catalogExport.js";
 import { formatReportDateTime } from "../utils/date.js";
 import { smoothScrollTo } from "../utils/scroll.js";
 import { AdaptiveTable } from "../components/AdaptiveTable.jsx";
@@ -14,7 +14,7 @@ import { useLanguage } from "../context/LanguageContext.jsx";
 import { TableActionButton } from "../components/TableActionColumn.jsx";
 import { stripTrailingZeros } from "../utils/numberFormat.js";
 import { ConfirmModal } from "../components/ConfirmModal.jsx";
-import { Check, FileSpreadsheet, Info, Lock, Package, Pencil, Printer, Smartphone, Store, Trash2, TriangleAlert, X } from "lucide-react";
+import { Check, FileSpreadsheet, Info, Lock, Package, Pencil, Printer, RotateCcw, Smartphone, Store, Trash2, TriangleAlert, X } from "lucide-react";
 
 function highlightMatch(text, query) {
   if (!text) return "";
@@ -66,6 +66,9 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
   const [stockStatusFilter, setStockStatusFilter] = useState(""); // "" | "out" | "low"
   const [productPage, setProductPage] = useState(1);
   const [productPageSize, setProductPageSize] = useState(15);
+  // Latest loadCatalog request wins: a slow earlier response must not
+  // overwrite a newer one (e.g. Reset racing a category reload).
+  const catalogRequestRef = useRef(0);
 
   const availableProducts = useMemo(() => {
     if (products && products.length > 0) return products;
@@ -74,20 +77,17 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
   }, [products, context.products]);
 
   // Catalog filtered set: category/branch are applied server-side in
-  // loadCatalog, search is applied here. The dashboard summary reads
-  // this base set; clicking its Out/Low cards narrows the screen table
-  // (paginated), Export Excel and Print PDF (all matching records) to
-  // that stock status, while the cards keep showing the base figures
-  // so the other status stays one click away.
-  const catalogBaseProducts = useMemo(() => {
-    if (!productSearch.trim()) return products;
-    const q = productSearch.toLowerCase();
-    return products.filter((p) =>
-      (p.name && p.name.toLowerCase().includes(q)) ||
-      (p.category_name && p.category_name.toLowerCase().includes(q)) ||
-      (p.item_type && p.item_type.toLowerCase().includes(q))
-    );
-  }, [products, productSearch]);
+  // loadCatalog; search is client-only here and is never sent to the
+  // server, so clearing it (manual or Esc) instantly restores the full
+  // branch/category set. The dashboard summary reads this base set;
+  // clicking its Out/Low cards narrows the screen table (paginated),
+  // Export Excel and Print PDF (all matching records) to that stock
+  // status, while the cards keep showing the base figures so the other
+  // status stays one click away.
+  const catalogBaseProducts = useMemo(
+    () => filterCatalogProducts(products, productSearch),
+    [products, productSearch]
+  );
 
   const filteredProducts = useMemo(() => {
     if (!stockStatusFilter || !productBranchId) return catalogBaseProducts;
@@ -102,6 +102,19 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
   function toggleStockStatusFilter(status) {
     setStockStatusFilter((current) => (current === status ? "" : status));
     setProductPage(1);
+  }
+
+  // Reset (owner-approved 27 Dec 2026): clear search/category/status
+  // and return to page 1, keeping the branch and page size. The reload
+  // passes categoryId explicitly because the state setters above have
+  // not re-rendered yet, so loadCatalog's defaults would still read
+  // the old category from this render's closure.
+  function resetCatalogFilters() {
+    setProductSearch("");
+    setSelectedCategoryFilter("");
+    setStockStatusFilter("");
+    setProductPage(1);
+    loadCatalog({ categoryId: "" });
   }
 
   const catalogCols = useMemo(() => catalogColumns({ isStaff }), [isStaff]);
@@ -283,25 +296,33 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
     }
   }
 
-  async function loadCatalog() {
+  // Always fetches the full branch/category set: catalog search is
+  // client-only (filterCatalogProducts) and is never sent here, so a
+  // reload while search text is present cannot poison `products` with
+  // a search subset that clearing the field would fail to restore.
+  async function loadCatalog({ categoryId = selectedCategoryFilter, branchId = productBranchId } = {}) {
+    const requestId = ++catalogRequestRef.current;
     setError("");
     try {
       const cats = await api.categories();
+      if (requestId !== catalogRequestRef.current) return;
       setCategories(cats);
 
       const params = new URLSearchParams();
-      if (productBranchId) params.append("branchId", productBranchId);
-      if (selectedCategoryFilter) params.append("categoryId", selectedCategoryFilter);
-      if (productSearch) params.append("search", productSearch);
+      if (branchId) params.append("branchId", branchId);
+      if (categoryId) params.append("categoryId", categoryId);
 
       const queryStr = params.toString() ? `?${params.toString()}` : "";
       const prods = await api.products(queryStr);
+      if (requestId !== catalogRequestRef.current) return;
       setProducts(prods);
       if (context.setProducts) {
         context.setProducts(prods);
       }
     } catch (loadError) {
-      setError(loadError.message);
+      if (requestId === catalogRequestRef.current) {
+        setError(loadError.message);
+      }
     }
   }
 
@@ -1778,11 +1799,15 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                 { key: "stockValue", label: "Stock Value", value: fmtPkr(catalogDashboard.stockValue) },
                 { key: "retailValue", label: "Retail Value", value: fmtPkr(catalogDashboard.retailValue) },
                 { key: "out", label: "Out of Stock", value: fmtQty(catalogDashboard.outOfStock), status: "out", tone: "danger" },
-                { key: "low", label: "Low Stock", value: fmtQty(catalogDashboard.lowStock), status: "low", tone: "warning", hint: "At/below alert qty" },
-                { key: "openingQty", label: "Opening Qty", value: Number(catalogDashboard.openingQty).toLocaleString() }
+                { key: "low", label: "Low Stock", value: fmtQty(catalogDashboard.lowStock), status: "low", tone: "warning", hint: "At/below alert qty" }
               ];
               return (
                 <>
+                  <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.5rem" }} className="no-print">
+                    <button type="button" className="ghost-btn btn-sm" onClick={resetCatalogFilters}>
+                      <RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Reset
+                    </button>
+                  </div>
                   <div
                     className="catalog-dashboard"
                     style={{
@@ -1841,7 +1866,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                     setProductSearch(e.target.value);
                     setProductPage(1);
                   }}
-                  placeholder="Search name, SKU, or category..."
+                  placeholder="Search name, SKU, barcode, or category..."
                 />
               </label>
               {!isStaff && (
@@ -1857,7 +1882,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
               )}
               <label>
                 Filter Category
-                <select value={selectedCategoryFilter} onChange={(e) => setSelectedCategoryFilter(e.target.value)}>
+                <select value={selectedCategoryFilter} onChange={(e) => { setSelectedCategoryFilter(e.target.value); setProductPage(1); }}>
                   <option value="">All Categories</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
