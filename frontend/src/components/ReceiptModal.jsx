@@ -26,6 +26,24 @@ export function ReceiptModal({
   const { isRtl, isUrdu } = useLanguage();
   const [receiptMode, setReceiptMode] = useState(defaultMode); // "thermal" | "standard"
 
+  // Hooks must run before the early return below: this modal stays mounted
+  // while closed, so a hook after the return changes hook count on open
+  // and React throws, crashing the page (Purchase History Receipt button).
+  useEffect(() => {
+    function handleAfterPrint() {
+      if (typeof document !== "undefined") {
+        document.body.classList.remove("printing-receipt");
+      }
+    }
+    window.addEventListener("afterprint", handleAfterPrint);
+    return () => {
+      window.removeEventListener("afterprint", handleAfterPrint);
+      if (typeof document !== "undefined") {
+        document.body.classList.remove("printing-receipt");
+      }
+    };
+  }, []);
+
   if (!isOpen || !data) return null;
 
   const shopName =
@@ -47,21 +65,6 @@ export function ReceiptModal({
   const branchPhone = data.branch_phone || data.branchPhone || "";
   const storePhone = branchPhone || data.company_phone || data.companyPhone || data.business_phone || data.businessPhone || (typeof window !== "undefined" && window.__POS_COMPANY_PHONE__) || "";
   const currentDate = new Date().toISOString().slice(0, 10);
-
-  useEffect(() => {
-    function handleAfterPrint() {
-      if (typeof document !== "undefined") {
-        document.body.classList.remove("printing-receipt");
-      }
-    }
-    window.addEventListener("afterprint", handleAfterPrint);
-    return () => {
-      window.removeEventListener("afterprint", handleAfterPrint);
-      if (typeof document !== "undefined") {
-        document.body.classList.remove("printing-receipt");
-      }
-    };
-  }, []);
 
   function handlePrint() {
     if (typeof document !== "undefined") {

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { IMEI_MIN_LENGTH, IMEI_MAX_LENGTH, isImeiFormat } from "../utils/imei.js";
 import { stripTrailingZeros } from "../utils/numberFormat.js";
-import { Check, ScanLine, Smartphone, TriangleAlert, X } from "lucide-react";
+import { Check, Package, ScanLine, Smartphone, TriangleAlert, X } from "lucide-react";
 
 /**
  * UniversalEntryRow: Shared line-item entry row component used across

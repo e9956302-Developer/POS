@@ -13,7 +13,7 @@ import {
 } from "../components/TableActionColumn.jsx";
 
 import { SYSTEM_MODULES } from "../services/rightsManagementService.js";
-import { ArrowDown, Ban, Check, ClipboardList, Clock, Info, Pencil, Search, ShieldCheck, Trash2, TriangleAlert, X } from "lucide-react";
+import { ArrowDown, Ban, Check, ClipboardList, Clock, Info, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, TriangleAlert, X } from "lucide-react";
 export { SYSTEM_MODULES };
 
 // Fixed duration options: 1 Month / 2 Months / 3 Months / 6 Months / 1 Year
