@@ -7,13 +7,16 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import reactPlugin from "@vitejs/plugin-react";
-import { catalogMetaLines, catalogStockStatus, catalogSummary } from "../src/utils/catalogExport.js";
+import { catalogMetaLines, catalogStockStatus, catalogSummary, filterCatalogProducts } from "../src/utils/catalogExport.js";
 
 // Catalog dashboard summary (owner-approved 27 Dec 2026): compact cards
 // at the top of Product Catalog & Stock Levels over the filtered set —
 // Products, Stock Qty, Stock Value, Retail Value, Out of Stock,
-// Low Stock, Opening Qty. Out/Low cards filter the table (and print /
-// Excel); low uses each product's own alert_quantity (default 5).
+// Low Stock (Opening Qty card removed later the same day; the Opening
+// Stock column and export/print opening figures stay). Out/Low cards
+// filter the table (and print / Excel); low uses each product's own
+// alert_quantity (default 5). Catalog search is client-only and a
+// Reset button above the cards clears search/category/status.
 
 const testDir = dirname(fileURLToPath(import.meta.url));
 const frontendRoot = resolve(testDir, "..");
@@ -63,6 +66,24 @@ test("admin All Branches: qty-based figures blank, products/opening still shown"
     count: 5, stockQty: "", stockValue: "", retailValue: "",
     outOfStock: "", lowStock: "", openingQty: 32
   });
+});
+
+test("catalog search client-only: narrows by name/SKU/barcode/category/type, clear restores all", () => {
+  const searchable = [
+    { id: 1, name: "Charger 65W", sku: "CHG-65", barcode: "8901001", category_name: "Chargers", item_type: "accessory" },
+    { id: 2, name: "Cover", sku: "CVR-01", barcode: "8901002", category_name: "Cases", item_type: "accessory" },
+    { id: 3, name: "Galaxy A15", sku: "PHN-A15", barcode: "8901003", category_name: "Phones", item_type: "phone" }
+  ];
+  assert.deepEqual(filterCatalogProducts(searchable, "charger").map((p) => p.id), [1]);
+  assert.deepEqual(filterCatalogProducts(searchable, "cvr-01").map((p) => p.id), [2]);
+  assert.deepEqual(filterCatalogProducts(searchable, "8901003").map((p) => p.id), [3]);
+  assert.deepEqual(filterCatalogProducts(searchable, "Cases").map((p) => p.id), [2]);
+  assert.deepEqual(filterCatalogProducts(searchable, "phone").map((p) => p.id), [3]);
+  // Trimmed, case-insensitive; cleared search returns the full set.
+  assert.deepEqual(filterCatalogProducts(searchable, "  CHARGER ").map((p) => p.id), [1]);
+  assert.equal(filterCatalogProducts(searchable, ""), searchable);
+  assert.equal(filterCatalogProducts(searchable, "   "), searchable);
+  assert.deepEqual(filterCatalogProducts(searchable, "no-such-item"), []);
 });
 
 test("print/Excel letterhead names the active stock-status filter", () => {
@@ -115,9 +136,15 @@ test("catalog page staff: dashboard cards shown, no branch label", () => {
     React.createElement(inventoryMod.InventoryPage, { context: staffContext, activeSubPage: "products" })
   );
   assert.match(html, /catalog-dashboard/);
-  for (const label of ["Products", "Stock Qty", "Stock Value", "Retail Value", "Out of Stock", "Low Stock", "Opening Qty"]) {
+  for (const label of ["Products", "Stock Qty", "Stock Value", "Retail Value", "Out of Stock", "Low Stock"]) {
     assert.match(html, new RegExp(label));
   }
+  // Opening Qty card removed; Opening Stock column stays.
+  assert.doesNotMatch(html, /Opening Qty/);
+  assert.match(html, /Opening Stock/);
+  // Small Reset button above the dashboard cards.
+  assert.match(html, /> Reset</);
+  assert.ok(html.indexOf("> Reset<") < html.indexOf("catalog-dashboard"));
   assert.match(html, /At\/below alert qty/);
   assert.doesNotMatch(html, /Main Branch/);
   assert.doesNotMatch(html, /Select branch/);
@@ -144,4 +171,30 @@ test("wiring: cards read base filtered set, Out/Low narrow table/print/Excel", (
   assert.ok(page.includes('stockStatus: productBranchId ? stockStatusFilter : ""'));
   // Relative sizing only, wraps on mobile.
   assert.ok(page.includes("repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr))"));
+});
+
+test("wiring: search never sent to server, Reset clears filters and reloads full set", () => {
+  const page = read("src/pages/InventoryPage.jsx");
+  // Client-only search over the full branch/category set.
+  assert.ok(page.includes("filterCatalogProducts(products, productSearch)"));
+  assert.ok(!page.includes('params.append("search"'));
+  // Reset clears search/category/status + page 1 (branch/page size
+  // preserved) and reloads with the category explicitly cleared, so
+  // the stale closure cannot re-apply the old category.
+  assert.ok(page.includes("function resetCatalogFilters()"));
+  assert.ok(page.includes('setProductSearch("")'));
+  assert.ok(page.includes('setSelectedCategoryFilter("")'));
+  assert.ok(page.includes('setStockStatusFilter("")'));
+  assert.ok(page.includes('loadCatalog({ categoryId: "" })'));
+  assert.ok(page.includes("onClick={resetCatalogFilters}"));
+  // Latest loadCatalog request wins over a slow earlier response.
+  assert.ok(page.includes("catalogRequestRef"));
+  assert.ok(page.includes("requestId !== catalogRequestRef.current"));
+  // Category change returns to page 1, like search/branch/status.
+  assert.ok(page.includes("setSelectedCategoryFilter(e.target.value); setProductPage(1);"));
+  // Opening Qty card gone; summary data and export columns untouched.
+  assert.ok(!page.includes('label: "Opening Qty"'));
+  const util = read("src/utils/catalogExport.js");
+  assert.ok(util.includes("summary.openingQty"));
+  assert.ok(util.includes('label: "Opening Stock Qty"'));
 });
