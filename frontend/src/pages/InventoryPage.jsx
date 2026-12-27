@@ -32,7 +32,7 @@ function highlightMatch(text, query) {
   );
 }
 
-export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPage }) {
+export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPage, onOpenItemHistory }) {
   const isStaff = context?.isSingleBranchStaff ?? isSingleBranchStaff(context?.session);
   const { t, isRtl, language } = useLanguage();
   const isUrdu = language === "ur" || isRtl;
@@ -1342,7 +1342,18 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         priority: 1,
                         truncate: true,
                         tooltip: (unit) => `${unit.company || ""} ${unit.model_name || ""}`.trim(),
-                        render: (_, unit) => `${unit.company || ""} ${unit.model_name || ""}`.trim()
+                        render: (_, unit) => onOpenItemHistory && unit.model_id ? (
+                          <button
+                            type="button" className="link-btn"
+                            title="View inventory history"
+                            onClick={() => onOpenItemHistory({
+                              kind: "model", id: unit.model_id,
+                              name: `${unit.company || ""} ${unit.model_name || ""}`.trim()
+                            })}
+                          >
+                            {`${unit.company || ""} ${unit.model_name || ""}`.trim()}
+                          </button>
+                        ) : `${unit.company || ""} ${unit.model_name || ""}`.trim()
                       },
                       ...(!isStaff ? [{
                         key: "branch_name",
@@ -1733,7 +1744,15 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         priority: 1,
                         truncate: true,
                         tooltip: (p) => p.name,
-                        render: (val) => <strong>{val}</strong>
+                        render: (val, p) => onOpenItemHistory ? (
+                          <button
+                            type="button" className="link-btn"
+                            title="View inventory history"
+                            onClick={() => onOpenItemHistory({ kind: "product", id: p.id, name: p.name })}
+                          >
+                            <strong>{val}</strong>
+                          </button>
+                        ) : <strong>{val}</strong>
                       },
                       {
                         key: "category_name",
@@ -2955,7 +2974,12 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                     <tbody>
                       {selectedTransfer.items?.map((item) => (
                         <tr key={item.id}>
-                          <td>{item.mobile_unit_id ? "Handset" : `${item.product_name}`}</td>
+                          <td>{item.mobile_unit_id ? "Handset" : onOpenItemHistory && item.product_id ? (
+                                        <button type="button" className="link-btn" title="View inventory history"
+                                          onClick={() => onOpenItemHistory({ kind: "product", id: item.product_id, name: item.product_name })}>
+                                          {item.product_name}
+                                        </button>
+                                      ) : `${item.product_name}`}</td>
                           <td>{item.imei || item.product_sku || "—"}</td>
                           <td>{item.quantity}</td>
                           <td><span className="status-pill">{item.item_status}</span></td>

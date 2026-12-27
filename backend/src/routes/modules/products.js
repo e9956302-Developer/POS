@@ -500,6 +500,24 @@ productsRouter.post(
           [req.user.business_id, branchId, productId, nextQty, Number(product.opening_cost_price || product.cost_price || 0)]
         );
       }
+      // Item history ledger: every adjustment is recorded so the item
+      // page can explain the stock (historical ones show as difference).
+      const [stockRow] = await connection.execute(
+        "SELECT avg_cost FROM product_stocks WHERE branch_id = ? AND product_id = ?",
+        [branchId, productId]
+      );
+      await connection.execute(
+        `INSERT INTO product_stock_movements
+         (business_id, branch_id, product_id, movement_type, quantity, unit_cost, notes, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          req.user.business_id, branchId, productId,
+          effectiveType === "in" ? "adjustment_in" : "adjustment_out",
+          effectiveQty,
+          stockRow[0]?.avg_cost ?? Number(product.opening_cost_price || product.cost_price || 0),
+          notes || null, req.user.id
+        ]
+      );
     });
 
     const [stock] = await query(

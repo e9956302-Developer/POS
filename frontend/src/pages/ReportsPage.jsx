@@ -43,7 +43,7 @@ export function normalizeReportSubPage(subPage) {
   return subPage === "payroll" ? "salaries" : subPage;
 }
 
-export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
+export function ReportsPage({ context, activeSubPage, onNavigateSubPage, onOpenItemHistory }) {
   const isStaff = context?.isSingleBranchStaff ?? isSingleBranchStaff(context?.session);
   const [activeTab, setActiveTab] = useState(() => {
     const initial = normalizeReportSubPage(activeSubPage);
@@ -1110,7 +1110,17 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage }) {
                       <tr key={idx}>
                         {!isStaff && <td>{row.branch_name || "Main Branch"}</td>}
                         <td style={{ fontWeight: 600 }}>{row.company}</td>
-                        <td>{row.model_name}</td>
+                        <td>{onOpenItemHistory && (row.product_id || row.model_id) ? (
+                          <button
+                            type="button" className="link-btn"
+                            title="View inventory history"
+                            onClick={() => onOpenItemHistory(row.product_id
+                              ? { kind: "product", id: row.product_id, name: row.model_name, branchId: isStaff ? undefined : row.branch_id }
+                              : { kind: "model", id: row.model_id, name: `${row.company || ""} ${row.model_name || ""}`.trim(), branchId: isStaff ? undefined : row.branch_id })}
+                          >
+                            {row.model_name}
+                          </button>
+                        ) : row.model_name}</td>
                         <td className="num-cell" style={{ fontWeight: "600" }}>{row.quantity}</td>
                         <td className="num-cell" style={{ fontWeight: 600 }}>
                           Rs. {Math.round(Number(row.stock_value || 0)).toLocaleString()}

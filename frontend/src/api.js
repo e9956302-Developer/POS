@@ -136,6 +136,7 @@ export const api = {
   verifyCashRegister: (id) => request(`/cash-register/${id}/verify`, { method: "POST" }),
   inventory: (query = "") => request(`/inventory/units${query}`),
   imeiLookup: (imei) => request(`/inventory/lookup/${imei}`),
+  itemHistory: (kind, id, query = "") => request(`/inventory/item-history/${kind}/${id}${query}`),
   purchases: (query = "") => request(`/purchases${query}`),
   createPurchase: (payload) => request("/purchases", { method: "POST", body: JSON.stringify(payload) }),
   getPurchase: (id) => request(`/purchases/${id}`),

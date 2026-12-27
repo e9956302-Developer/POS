@@ -59,7 +59,7 @@ reportsRouter.get(
     const branchId = requestedBranchId(req);
     const branchCondition = branchId ? "AND b.id = :branchId" : "";
     const rows = await query(
-      `SELECT b.name AS branch_name, mm.company, mm.model_name, 'handset' AS item_type,
+      `SELECT b.id AS branch_id, b.name AS branch_name, mm.id AS model_id, NULL AS product_id, mm.company, mm.model_name, 'handset' AS item_type,
               COUNT(*) AS quantity, COALESCE(SUM(mu.cost_price), 0) AS stock_value,
               COALESCE(AVG(mu.cost_price), 0) AS avg_cost, NULL AS last_purchase_rate, NULL AS avg_price,
               NULL AS retail_value
@@ -69,9 +69,9 @@ reportsRouter.get(
        WHERE mu.current_status = 'in_stock'
          AND ${businessScopeCondition(req.user, "b")}
          ${branchCondition}
-       GROUP BY b.id, b.name, mm.company, mm.model_name
+       GROUP BY b.id, b.name, mm.id, mm.company, mm.model_name
        UNION ALL
-       SELECT b.name AS branch_name,
+       SELECT b.id AS branch_id, b.name AS branch_name, NULL AS model_id, p.id AS product_id,
               CONCAT(
                 CASE WHEN p.item_type = 'part' THEN 'Repair Part' ELSE 'Accessory' END,
                 COALESCE(CONCAT(' / ', c.name), '')
@@ -94,7 +94,7 @@ reportsRouter.get(
          AND ps.quantity > 0
          AND ${businessScopeCondition(req.user, "b")}
          ${branchCondition}
-       GROUP BY b.id, b.name, c.name, p.item_type, p.name, p.cost_price, p.sale_price
+       GROUP BY b.id, b.name, c.name, p.id, p.item_type, p.name, p.cost_price, p.sale_price
        ORDER BY branch_name, company, model_name`,
       { ...businessScopeParams(req.user), ...(branchId ? { branchId } : {}) }
     );

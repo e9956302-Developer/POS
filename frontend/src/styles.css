@@ -7196,6 +7196,17 @@ tr.highlight-pulse > td {
   margin-bottom: 0.6rem;
 }
 
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.link-btn:hover, .link-btn:focus-visible { text-decoration: underline; }
 .link-btn-clear {
   background: transparent;
   border: none;
