@@ -148,6 +148,13 @@ export async function runMigrations() {
     console.error("Item history migration failed:", err);
     throw err;
   }
+  try {
+    const { migrateVoidNotifications } = await import("./migrateVoidNotifications.js");
+    await migrateVoidNotifications();
+  } catch (err) {
+    console.error("Void notifications cleanup failed:", err);
+    throw err;
+  }
 
   // 3. Scan migrations directory
   const migrationsDir = path.join(__dirname, "migrations");

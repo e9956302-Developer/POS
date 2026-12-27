@@ -2,6 +2,7 @@ import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { query } from "../../db/pool.js";
 import { assertBranchAccess, businessScopeCondition, businessScopeParams, resolveBranchForUser } from "../../middleware/auth.js";
+import { visibleNotificationCondition } from "../../services/voidEffects.js";
 
 export const notificationsRouter = Router();
 
@@ -57,6 +58,7 @@ notificationsRouter.get(
        FROM notifications n
        JOIN branches b ON b.id = n.branch_id
        WHERE ${businessScopeCondition(req.user, "b")}
+         AND ${visibleNotificationCondition("n")}
          ${branchId ? "AND n.branch_id = :branchId" : ""}
        ORDER BY n.created_at DESC`,
       { ...businessScopeParams(req.user), ...(branchId ? { branchId } : {}) }

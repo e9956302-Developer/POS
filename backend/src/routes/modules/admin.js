@@ -4,7 +4,7 @@ import { query, withTransaction } from "../../db/pool.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest, isValidEmail } from "../../utils/http.js";
 import { createAuditLog } from "../../services/audit.js";
-import { restoreInitialBillPayment } from "../../services/voidEffects.js";
+import { restoreInitialBillPayment, deleteBillDueNotifications } from "../../services/voidEffects.js";
 import { landedUnitRate, stockInAtRate, stockRemoveAtRate, refreshLastPurchaseRate, aggregateByProduct } from "../../services/avgCost.js";
 import { getLoginLogs, getLoginLogsSummary } from "../../services/loginLogger.js";
 import { DEFAULT_ROLE_PERMISSIONS, isPackagePageAllowed, resolveUserPermissions, fetchUserSubscription, isBusinessAdmin } from "../../middleware/auth.js";
@@ -4271,7 +4271,9 @@ adminRouter.post(
           }
         }
 
-        // Recreate receivable for any outstanding balance
+        // Recreate receivable for any outstanding balance. Any pre-void due
+        // reminders are deleted first; the scheduler creates a fresh one.
+        await deleteBillDueNotifications(connection, { referenceType: "receivable", billId: sale.id });
         await connection.execute(`DELETE FROM receivables WHERE sale_order_id = ?`, [sale.id]);
         if (Number(sale.balance_amount || 0) > 0) {
           await connection.execute(
@@ -4367,7 +4369,9 @@ adminRouter.post(
           });
         }
 
-        // Recreate payable for any outstanding balance
+        // Recreate payable for any outstanding balance. Any pre-void due
+        // reminders are deleted first; the scheduler creates a fresh one.
+        await deleteBillDueNotifications(connection, { referenceType: "payable", billId: purchase.id });
         await connection.execute(`DELETE FROM payables WHERE purchase_order_id = ?`, [purchase.id]);
         if (Number(purchase.balance_amount || 0) > 0) {
           await connection.execute(

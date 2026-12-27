@@ -5,7 +5,7 @@ import { withTransaction, query } from "../../db/pool.js";
 import { assertBranchAccess, businessScopeCondition, businessScopeParams, requirePermission, resolveBranchForUser } from "../../middleware/auth.js";
 import { buildInvoiceNumber } from "../../utils/invoice.js";
 import { createAuditLog } from "../../services/audit.js";
-import { requireVoidReason, assertNoAllocatedVoucherPayments, assertNoReturns, reverseInitialBillPayment } from "../../services/voidEffects.js";
+import { requireVoidReason, assertNoAllocatedVoucherPayments, assertNoReturns, reverseInitialBillPayment, deleteBillDueNotifications } from "../../services/voidEffects.js";
 import { resolvePeriod } from "../../utils/period.js";
 import { stockInAtRate, stockOutAtAverage, aggregateByProduct, round4 } from "../../services/avgCost.js";
 
@@ -1163,7 +1163,9 @@ salesRouter.delete(
         });
       }
 
-      // Remove any pending receivables for this voided sale
+      // Remove this sale's due reminders (they carry its amount), then any
+      // pending receivable, in the same void transaction.
+      await deleteBillDueNotifications(connection, { referenceType: "receivable", billId: sale.id });
       await connection.execute(`DELETE FROM receivables WHERE sale_order_id = ?`, [sale.id]);
 
       await createAuditLog(connection, {

@@ -5,7 +5,7 @@ import { withTransaction, query } from "../../db/pool.js";
 import { assertBranchAccess, businessScopeCondition, businessScopeParams, requirePermission, resolveBranchForUser } from "../../middleware/auth.js";
 import { buildInvoiceNumber } from "../../utils/invoice.js";
 import { createAuditLog } from "../../services/audit.js";
-import { requireVoidReason, assertNoAllocatedVoucherPayments, assertNoReturns, reverseInitialBillPayment } from "../../services/voidEffects.js";
+import { requireVoidReason, assertNoAllocatedVoucherPayments, assertNoReturns, reverseInitialBillPayment, deleteBillDueNotifications } from "../../services/voidEffects.js";
 import { landedUnitRate, stockInAtRate, stockRemoveAtRate, refreshLastPurchaseRate, aggregateByProduct } from "../../services/avgCost.js";
 
 export const purchasesRouter = Router();
@@ -853,7 +853,9 @@ purchasesRouter.delete(
         referenceType: "purchase", referenceId: purchase.id, userId: req.user.id, reason
       });
 
-      // Remove payable for this voided purchase (mirror of sale void receivables)
+      // Remove this purchase's due reminders (they carry its amount), then
+      // the payable, in the same void transaction.
+      await deleteBillDueNotifications(connection, { referenceType: "payable", billId: purchase.id });
       await connection.execute(`DELETE FROM payables WHERE purchase_order_id = ?`, [purchase.id]);
 
       const [voidUnits] = await connection.execute(
