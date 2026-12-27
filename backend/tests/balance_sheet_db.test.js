@@ -404,3 +404,142 @@ test("difference is shown plainly, never plugged", async () => {
   assert.equal(r.data.totals.difference, -1234);
   assert.equal(r.data.totals.balanced, false);
 });
+
+test("every consolidated head drills down and reconciles to its head", async () => {
+  const [admin] = await query(
+    "SELECT id FROM users WHERE business_id = ? AND role_id = (SELECT id FROM roles WHERE name = 'business_super_admin') LIMIT 1",
+    [bizId]
+  );
+  const [vendor] = await query(
+    "SELECT id FROM parties WHERE business_id = ? AND name = 'Opening Vendor'", [bizId]
+  );
+  const [customer] = await query(
+    "SELECT id FROM parties WHERE business_id = ? AND name = 'Opening Customer'", [bizId]
+  );
+  const [purchase] = await query(
+    "SELECT id FROM purchase_orders WHERE invoice_number = ?", [`BS-PO-${ts}`]
+  );
+
+  // Handset in stock, delivered repair with balance due, repair advance
+  // held, sales tax collected, and an advance-application anomaly.
+  const model = await query(
+    "INSERT INTO mobile_models (business_id, company, model_name, variant) VALUES (?, 'BSBrand', 'BSModel', '128GB')",
+    [bizId]
+  );
+  await query(
+    `INSERT INTO mobile_units (business_id, imei, model_id, branch_id, current_status, purchase_order_id, cost_price)
+     VALUES (?, ?, ?, ?, 'in_stock', ?, 7000)`,
+    [bizId, `BSIMEI${ts}`, model.insertId, branch1, purchase.id]
+  );
+  await query(
+    `INSERT INTO repair_tickets
+       (business_id, branch_id, ticket_number, customer_name, model_name, issue_description,
+        actual_cost, advance_paid, refund_amount, status, received_date, delivered_date, created_by)
+     VALUES (?, ?, ?, 'Repair Customer', 'BSModel', 'Screen', 10000, 3000, 1000, 'delivered', '2026-01-10', '2026-01-15', ?),
+            (?, ?, ?, 'Held Customer', 'BSModel', 'Battery', 5000, 2000, 0, 'received', '2026-01-12', NULL, ?)`,
+    [bizId, branch1, `BS-REP-DUE-${ts}`, admin.id,
+     bizId, branch1, `BS-REP-HELD-${ts}`, admin.id]
+  );
+  await query(
+    `INSERT INTO sale_orders (invoice_number, branch_id, customer_id, sale_date, payment_method,
+                              subtotal, tax_amount, total_amount, paid_amount, balance_amount, created_by)
+     VALUES (?, ?, ?, '2026-01-16', 'cash', 100, 900, 1000, 1000, 0, ?)`,
+    [`BS-TAX-${ts}`, branch1, customer.id, admin.id]
+  );
+  await query(
+    `INSERT INTO payments (payment_number, reference_type, reference_id, direction, branch_id, party_id,
+                           payment_method, account, amount, applied_amount, advance_amount,
+                           voucher_kind, payment_date, created_by)
+     VALUES (?, 'party', ?, 'out', ?, ?, 'cash', 'cash', 6000, 6000, 0,
+             'advance_application', '2026-01-17', ?)`,
+    [`BS-ADV-APP-${ts}`, vendor.id, branch1, vendor.id, admin.id]
+  );
+
+  const lines = [
+    "cash_and_bank", "inventory", "receivables", "supplier_advances",
+    "salary_advances", "repair_balance_due", "payables", "customer_advances",
+    "dividend_payable", "unpaid_salary", "repair_advances_held",
+    "sales_tax_payable", "partner_capital", "partner_current_profit",
+    "unallocated_retained_profit", "opening_balances_net"
+  ];
+  const details = {};
+  for (const line of lines) {
+    const r = await api(
+      `/reports/balance-sheet/details?line=${line}&branchId=${branch1}&asOf=2026-01-31&comparisonDate=2025-12-31&pageSize=500`,
+      { token: adminToken }
+    );
+    assert.equal(r.status, 200, `${line}: ${JSON.stringify(r.data)}`);
+    assert.ok(Array.isArray(r.data.columns) && r.data.columns.length, `${line} columns`);
+    assert.equal(
+      Math.round((r.data.detailTotal + r.data.reconciliationDifference) * 100) / 100,
+      r.data.headAmount, `${line} detail total reconciles to head`
+    );
+    assert.equal(
+      Math.round((r.data.comparisonDetailTotal + r.data.comparisonReconciliationDifference) * 100) / 100,
+      r.data.comparisonHeadAmount, `${line} comparison detail reconciles`
+    );
+    details[line] = r.data;
+  }
+
+  assert.equal(details.repair_balance_due.headAmount, 6000);
+  assert.equal(details.repair_balance_due.rows[0].fields.ticket, `BS-REP-DUE-${ts}`);
+  assert.equal(details.repair_advances_held.headAmount, 2000);
+  assert.equal(details.sales_tax_payable.headAmount, 900);
+  assert.match(details.sales_tax_payable.note, /remittances.*not tracked/i);
+  assert.ok(details.inventory.rows.some(
+    (row) => row.amount === 7000 && row.itemHistory?.kind === "model"
+  ));
+  // Applied 6,000 against 5,000 taken: anomaly row shown, head excludes it,
+  // and the 1,000 gap is the plain reconciliation difference.
+  assert.equal(details.supplier_advances.headAmount, 0);
+  assert.equal(details.supplier_advances.detailTotal, -1000);
+  assert.equal(details.supplier_advances.reconciliationDifference, 1000);
+  assert.match(details.supplier_advances.rows[0].fields.status, /Anomaly/);
+  assert.ok(details.dividend_payable.rows[0].fields.events.includes("BS-DIV-"));
+  assert.ok(details.opening_balances_net.rows.some(
+    (row) => row.fields.component === "Opening receivables" && row.amount === 20000
+  ));
+
+  // Search, sorting and pagination are server-side.
+  const searched = await api(
+    `/reports/balance-sheet/details?line=receivables&branchId=${branch1}&asOf=2026-01-31&search=Opening&pageSize=1&sort=amount&direction=asc`,
+    { token: adminToken }
+  );
+  assert.equal(searched.status, 200, JSON.stringify(searched.data));
+  assert.equal(searched.data.rows.length, 1);
+  assert.ok(searched.data.count >= 1);
+  assert.match(searched.data.rows[0].label, /Opening/);
+  const paged = await api(
+    `/reports/balance-sheet/details?line=receivables&branchId=${branch1}&asOf=2026-01-31&pageSize=1&page=2&sort=amount&direction=asc`,
+    { token: adminToken }
+  );
+  assert.equal(paged.data.page, 2);
+  assert.ok(paged.data.count >= 2);
+  assert.ok(paged.data.rows[0].amount >= searched.data.rows[0].amount);
+
+  // Staff scope: own branch, no branch column/field; other branch refused.
+  const managerDetail = await api(
+    "/reports/balance-sheet/details?line=cash_and_bank&asOf=2026-01-31",
+    { token: managerToken }
+  );
+  assert.equal(managerDetail.status, 200, JSON.stringify(managerDetail.data));
+  assert.equal(managerDetail.data.showBranchLabel, false);
+  assert.ok(!managerDetail.data.columns.some((column) => column.key === "branch"));
+  assert.ok(managerDetail.data.rows.every((row) => !("branch" in row.fields)));
+  const managerOther = await api(
+    `/reports/balance-sheet/details?line=cash_and_bank&branchId=${branch2}&asOf=2026-01-31`,
+    { token: managerToken }
+  );
+  assert.equal(managerOther.status, 403, JSON.stringify(managerOther.data));
+  const cashierDetail = await api(
+    "/reports/balance-sheet/details?line=cash_and_bank&asOf=2026-01-31",
+    { token: cashierToken }
+  );
+  assert.equal(cashierDetail.status, 403, JSON.stringify(cashierDetail.data));
+  const anonDetail = await api("/reports/balance-sheet/details?line=cash_and_bank&asOf=2026-01-31");
+  assert.equal(anonDetail.status, 401, JSON.stringify(anonDetail.data));
+  const badLine = await api(
+    "/reports/balance-sheet/details?line=nope&asOf=2026-01-31", { token: adminToken }
+  );
+  assert.equal(badLine.status, 400, JSON.stringify(badLine.data));
+});

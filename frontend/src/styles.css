@@ -13321,3 +13321,9 @@ table th {
   .catalog-print-table tr{page-break-inside:avoid}
   .catalog-print-total td{font-weight:700;border-top:2px solid #18181b}
 }
+
+/* Balance Sheet drill-down: detail column labels print, sort buttons do not */
+.print-only{display:none}
+@media print{
+  .print-only{display:inline}
+}

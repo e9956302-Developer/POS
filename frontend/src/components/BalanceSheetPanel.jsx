@@ -5,9 +5,11 @@ import { exportToCSV } from "../utils/export.js";
 import { getTodayDateStringPK } from "../utils/date.js";
 import { Scale } from "lucide-react";
 
-// Balance Sheet (owner-approved 27 Dec 2026): as-of + comparison date,
-// Assets = Liabilities + Equity, difference shown plainly, drill-down per
-// line, print + CSV, opening balance per cash/bank account.
+// Balance Sheet (owner-approved 27 Dec 2026; drill-down 28 Dec 2026):
+// as-of + comparison date, Assets = Liabilities + Equity, difference shown
+// plainly. Every consolidated head is clickable (whole row) and expands
+// inline to the structured records behind it, with comparison/change,
+// search, sorting, pagination and a plain reconciliation difference.
 // Company Admin chooses branch/all (branchId prop from Reports toolbar);
 // Manager/employee always own branch — no selector, no branch label.
 
@@ -19,6 +21,9 @@ const ACCOUNT_LABELS = {
   card: "Card",
   other: "Other"
 };
+
+const SECTIONS = [["assets", "ASSETS"], ["liabilities", "LIABILITIES"], ["equity", "EQUITY"]];
+const DETAIL_PAGE_SIZE = 25;
 
 export function accountLabel(account) {
   return ACCOUNT_LABELS[account] || String(account || "Cash").replace(/_/g, " ");
@@ -37,7 +42,177 @@ function money(value) {
   return amount < 0 ? `(Rs. ${Math.abs(amount).toLocaleString()})` : `Rs. ${amount.toLocaleString()}`;
 }
 
-export function BalanceSheetPanel({ context, branchId }) {
+function formatField(value, column) {
+  if (value === null || value === undefined || value === "") return "—";
+  if (column.type === "money") return money(value);
+  if (column.type === "number") return Number(value).toLocaleString();
+  return String(value);
+}
+
+function rowKeyboard(action) {
+  return (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      action();
+    }
+  };
+}
+
+function BalanceSheetDetail({ lineItem, state, data, onFetch, onSearchChange, onOpenItemHistory }) {
+  const detail = state?.data;
+  const columns = detail?.columns || [];
+  const sort = state?.sort || "amount";
+  const direction = state?.direction || "desc";
+  const sortMark = (key) => (sort === key ? (direction === "asc" ? " ↑" : " ↓") : "");
+  const toggleSort = (key) => {
+    const nextDirection = sort === key && direction === "desc" ? "asc" : "desc";
+    onFetch(lineItem.key, { sort: key, direction: nextDirection, page: 1 });
+  };
+  const firstRow = detail?.count ? (detail.page - 1) * detail.pageSize + 1 : 0;
+  const lastRow = detail ? Math.min(detail.count, detail.page * detail.pageSize) : 0;
+
+  return (
+    <div id={`balance-sheet-detail-${lineItem.key}`} style={{ padding: "0.5rem 0.25rem" }}>
+      <div className="no-print" style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "end", marginBottom: "0.5rem" }}>
+        <label className="accounting-filter-label">
+          <span>Search details:</span>
+          <input
+            type="search"
+            className="accounting-filter-input"
+            value={state?.search || ""}
+            placeholder={lineItem.label}
+            onChange={(event) => onSearchChange(lineItem.key, event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                onFetch(lineItem.key, { search: state?.search || "", page: 1 });
+              }
+            }}
+          />
+        </label>
+        <button type="button" className="secondary-btn btn-sm"
+          onClick={() => onFetch(lineItem.key, { search: state?.search || "", page: 1 })}>
+          Search
+        </button>
+        {detail && (
+          <span className="muted">
+            {detail.count} of {detail.totalCount} records
+          </span>
+        )}
+      </div>
+
+      {state?.loading && <p className="muted" role="status">Loading details…</p>}
+      {state?.error && (
+        <div className="alert-banner alert-error">
+          {state.error}{" "}
+          <button type="button" className="secondary-btn btn-sm no-print"
+            onClick={() => onFetch(lineItem.key, {})}>
+            Retry
+          </button>
+        </div>
+      )}
+      {detail?.note && <p className="muted" style={{ fontSize: "0.85rem" }}>{detail.note}</p>}
+      {detail && detail.count === 0 && !state?.loading && <p className="muted">No details</p>}
+
+      {detail && detail.count > 0 && (
+        <>
+          <div className="table-responsive">
+            <table className="accounting-data-table">
+              <thead>
+                <tr>
+                  <th>
+                    <button type="button" className="ghost-btn btn-sm no-print" onClick={() => toggleSort("label")}>
+                      Detail{sortMark("label")}
+                    </button>
+                    <span className="print-only">Detail</span>
+                  </th>
+                  {columns.map((column) => (
+                    <th key={column.key} style={{ textAlign: column.type === "money" || column.type === "number" ? "right" : "left" }}>
+                      <button type="button" className="ghost-btn btn-sm no-print" onClick={() => toggleSort(column.key)}>
+                        {column.label}{sortMark(column.key)}
+                      </button>
+                      <span className="print-only">{column.label}</span>
+                    </th>
+                  ))}
+                  <th style={{ textAlign: "right" }}>
+                    <button type="button" className="ghost-btn btn-sm no-print" onClick={() => toggleSort("amount")}>
+                      As of {data.asOf}{sortMark("amount")}
+                    </button>
+                    <span className="print-only">As of {data.asOf}</span>
+                  </th>
+                  <th style={{ textAlign: "right" }}>
+                    <button type="button" className="ghost-btn btn-sm no-print" onClick={() => toggleSort("comparisonAmount")}>
+                      {data.comparisonDate || "Comparison"}{sortMark("comparisonAmount")}
+                    </button>
+                    <span className="print-only">{data.comparisonDate || "Comparison"}</span>
+                  </th>
+                  <th style={{ textAlign: "right" }}>
+                    <button type="button" className="ghost-btn btn-sm no-print" onClick={() => toggleSort("change")}>
+                      Change{sortMark("change")}
+                    </button>
+                    <span className="print-only">Change</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {detail.rows.map((row) => (
+                  <tr key={row.id}>
+                    <td className="accounting-indent-1">
+                      {row.itemHistory && onOpenItemHistory ? (
+                        <button type="button" className="link-btn" title="View inventory history"
+                          onClick={() => onOpenItemHistory({
+                            kind: row.itemHistory.kind,
+                            id: row.itemHistory.id,
+                            name: row.itemHistory.name,
+                            branchId: data.showBranchLabel ? row.itemHistory.branchId : undefined
+                          })}>
+                          {row.label}
+                        </button>
+                      ) : row.label}
+                    </td>
+                    {columns.map((column) => (
+                      <td key={column.key}
+                        className={column.type === "money" || column.type === "number" ? "num-cell" : undefined}>
+                        {formatField(row.fields?.[column.key], column)}
+                      </td>
+                    ))}
+                    <td className="num-cell">{money(row.amount)}</td>
+                    <td className="num-cell">{money(row.comparisonAmount)}</td>
+                    <td className="num-cell">{money(row.change)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", marginTop: "0.5rem", fontSize: "0.9rem" }}>
+            <span>Showing {firstRow}–{lastRow} of {detail.count}</span>
+            <span>Filtered subtotal: <strong>{money(detail.filteredTotal)}</strong></span>
+            <span>Detail total: <strong>{money(detail.detailTotal)}</strong></span>
+            <span>{lineItem.label}: <strong>{money(detail.headAmount)}</strong></span>
+            {Math.abs(detail.reconciliationDifference) >= 0.01 && (
+              <span className="negative-amount">
+                Reconciliation difference: <strong>{money(detail.reconciliationDifference)}</strong>
+              </span>
+            )}
+            <span className="no-print">
+              <button type="button" className="secondary-btn btn-sm" disabled={detail.page <= 1 || state?.loading}
+                onClick={() => onFetch(lineItem.key, { page: detail.page - 1 })}>
+                Previous
+              </button>{" "}
+              Page {detail.page} of {detail.totalPages}{" "}
+              <button type="button" className="secondary-btn btn-sm" disabled={detail.page >= detail.totalPages || state?.loading}
+                onClick={() => onFetch(lineItem.key, { page: detail.page + 1 })}>
+                Next
+              </button>
+            </span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function BalanceSheetPanel({ context, branchId, onOpenItemHistory }) {
   const role = context?.session?.role_name || context?.session?.roleName;
   const isCompanyAdmin = ["business_super_admin", "admin"].includes(role);
   const canEditOpening = isCompanyAdmin || Boolean(
@@ -55,6 +230,9 @@ export function BalanceSheetPanel({ context, branchId }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [openLines, setOpenLines] = useState({});
+  const [detailStates, setDetailStates] = useState({});
+  const [differenceOpen, setDifferenceOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const [openingRows, setOpeningRows] = useState([]);
   const [openingForm, setOpeningForm] = useState({
@@ -72,6 +250,48 @@ export function BalanceSheetPanel({ context, branchId }) {
     return branchId ? `&branchId=${encodeURIComponent(branchId)}` : "&branchId=all";
   }, [isCompanyAdmin, branchId]);
 
+  async function fetchDetail(lineKey, overrides = {}, sheet = data) {
+    const previous = detailStates[lineKey] || {};
+    const request = {
+      search: previous.search || "",
+      sort: previous.sort || "amount",
+      direction: previous.direction || "desc",
+      page: previous.data?.page || 1,
+      ...overrides
+    };
+    setDetailStates((prev) => ({
+      ...prev,
+      [lineKey]: { ...prev[lineKey], ...request, loading: true, error: "" }
+    }));
+    const params = new URLSearchParams({
+      line: lineKey,
+      asOf: sheet?.asOf || asOf,
+      comparisonDate: sheet?.comparisonDate || comparisonDate,
+      search: request.search,
+      sort: request.sort,
+      direction: request.direction,
+      page: String(request.page),
+      pageSize: String(DETAIL_PAGE_SIZE)
+    });
+    try {
+      const result = await api.reportBalanceSheetDetails(`?${params.toString()}${branchQuery}`);
+      setDetailStates((prev) => ({
+        ...prev,
+        [lineKey]: { ...prev[lineKey], ...request, data: result, loading: false, error: "" }
+      }));
+      return result;
+    } catch (err) {
+      setDetailStates((prev) => ({
+        ...prev,
+        [lineKey]: {
+          ...prev[lineKey], ...request, loading: false,
+          error: err.message || "Could not load details."
+        }
+      }));
+      return null;
+    }
+  }
+
   async function loadSheet() {
     setLoading(true);
     setError("");
@@ -79,8 +299,14 @@ export function BalanceSheetPanel({ context, branchId }) {
       const query = `?asOf=${encodeURIComponent(asOf)}&comparisonDate=${encodeURIComponent(comparisonDate)}${branchQuery}`;
       const result = await api.reportBalanceSheet(query);
       setData(result);
+      // Open heads stay open across date/branch reloads, with fresh details.
+      for (const lineKey of Object.keys(openLines).filter((key) => openLines[key])) {
+        fetchDetail(lineKey, { page: 1 }, result);
+      }
+      return result;
     } catch (err) {
       setError(err.message || "Failed to load balance sheet.");
+      return null;
     } finally {
       setLoading(false);
     }
@@ -125,56 +351,163 @@ export function BalanceSheetPanel({ context, branchId }) {
     }
   }
 
-  function handleExportCSV() {
-    if (!data) return;
-    const rows = [];
-    for (const [sectionKey, sectionLabel] of [["assets", "Assets"], ["liabilities", "Liabilities"], ["equity", "Equity"]]) {
-      for (const lineItem of data.sections[sectionKey].lines) {
-        rows.push({
-          Section: sectionLabel,
-          Line: lineItem.label,
-          [`As of ${data.asOf}`]: Math.round(lineItem.amount),
-          [`Comparison ${data.comparisonDate || ""}`]: Math.round(lineItem.comparisonAmount || 0),
-          Change: Math.round(lineItem.change || 0)
-        });
-        for (const item of lineItem.details || []) {
-          rows.push({
-            Section: sectionLabel,
-            Line: `  ${item.label}`,
-            [`As of ${data.asOf}`]: Math.round(item.amount),
-            [`Comparison ${data.comparisonDate || ""}`]: "",
-            Change: ""
-          });
+  function toggleLine(lineKey) {
+    const opening = !openLines[lineKey];
+    setOpenLines((prev) => ({ ...prev, [lineKey]: opening }));
+    if (opening && !detailStates[lineKey]?.data && !detailStates[lineKey]?.loading) {
+      fetchDetail(lineKey, { page: 1 });
+    }
+  }
+
+  function setLinesOpen(lineKeys, opening) {
+    setOpenLines((prev) => {
+      const next = { ...prev };
+      for (const key of lineKeys) next[key] = opening;
+      return next;
+    });
+    if (opening) {
+      for (const key of lineKeys) {
+        if (!detailStates[key]?.data && !detailStates[key]?.loading) {
+          fetchDetail(key, { page: 1 });
         }
       }
-      rows.push({
-        Section: sectionLabel,
-        Line: `Total ${sectionLabel.toLowerCase()}`,
-        [`As of ${data.asOf}`]: Math.round(data.sections[sectionKey].total),
-        [`Comparison ${data.comparisonDate || ""}`]: Math.round(data.comparison?.sections?.[sectionKey]?.total || 0),
-        Change: Math.round(data.sections[sectionKey].total - (data.comparison?.sections?.[sectionKey]?.total || 0))
-      });
     }
-    rows.push({
-      Section: "Check",
-      Line: "Liabilities + Equity",
-      [`As of ${data.asOf}`]: Math.round(data.totals.liabilitiesAndEquity),
-      [`Comparison ${data.comparisonDate || ""}`]: Math.round(data.comparison?.totals?.liabilitiesAndEquity || 0),
-      Change: ""
-    });
-    rows.push({
-      Section: "Check",
-      Line: "Difference (Assets - Liabilities - Equity)",
-      [`As of ${data.asOf}`]: Math.round(data.totals.difference),
-      [`Comparison ${data.comparisonDate || ""}`]: Math.round(data.comparison?.totals?.difference || 0),
-      Change: ""
-    });
-    exportToCSV("Balance_Sheet", rows, [], {
-      companyName: context?.companyName || context?.session?.business_name || "",
-      // Manager CSV carries no branch label.
-      branchName: data.showBranchLabel ? (data.branch?.name || "All Store Outlets") : "",
-      reportTitle: `Balance Sheet as of ${data.asOf}`
-    });
+  }
+
+  function toggleSection(sectionKey) {
+    const lineKeys = data.sections[sectionKey].lines.map((line) => line.key);
+    const opening = lineKeys.some((key) => !openLines[key]);
+    setLinesOpen(lineKeys, opening);
+  }
+
+  function expandAll() {
+    setLinesOpen(SECTIONS.flatMap(([key]) => data.sections[key].lines.map((line) => line.key)), true);
+    setDifferenceOpen(true);
+  }
+
+  function collapseAll() {
+    setOpenLines({});
+    setDifferenceOpen(false);
+  }
+
+  async function fetchAllDetailRows(lineKey) {
+    const rows = [];
+    let page = 1;
+    let detail = null;
+    do {
+      const params = new URLSearchParams({
+        line: lineKey,
+        asOf: data.asOf,
+        comparisonDate: data.comparisonDate || "",
+        sort: "amount",
+        direction: "desc",
+        page: String(page),
+        pageSize: "500"
+      });
+      detail = await api.reportBalanceSheetDetails(`?${params.toString()}${branchQuery}`);
+      rows.push(...detail.rows);
+      page += 1;
+    } while (page <= detail.totalPages);
+    return { detail, rows };
+  }
+
+  async function handleExportCSV() {
+    if (!data || exporting) return;
+    setExporting(true);
+    setError("");
+    try {
+      // CSV carries every head's full structured details, whether or not
+      // the head is expanded on screen.
+      const rows = [];
+      const fieldLabels = [];
+      const asOfKey = `As of ${data.asOf}`;
+      const comparisonKey = `Comparison ${data.comparisonDate || ""}`;
+      for (const [sectionKey, sectionLabel] of SECTIONS) {
+        for (const lineItem of data.sections[sectionKey].lines) {
+          const { detail, rows: detailRows } = await fetchAllDetailRows(lineItem.key);
+          for (const column of detail.columns) {
+            if (!fieldLabels.includes(column.label)) fieldLabels.push(column.label);
+          }
+          rows.push({
+            Section: sectionLabel,
+            Line: lineItem.label,
+            Detail: "",
+            [asOfKey]: Math.round(lineItem.amount),
+            [comparisonKey]: Math.round(lineItem.comparisonAmount || 0),
+            Change: Math.round(lineItem.change || 0),
+            "Detail total": Math.round(detail.detailTotal),
+            "Reconciliation difference": Math.round(detail.reconciliationDifference)
+          });
+          for (const item of detailRows) {
+            const row = {
+              Section: sectionLabel,
+              Line: lineItem.label,
+              Detail: item.label,
+              [asOfKey]: Math.round(item.amount),
+              [comparisonKey]: Math.round(item.comparisonAmount || 0),
+              Change: Math.round(item.change || 0),
+              "Detail total": "",
+              "Reconciliation difference": ""
+            };
+            for (const column of detail.columns) {
+              const value = item.fields?.[column.key];
+              row[column.label] = column.type === "money" && value !== null && value !== undefined
+                ? Math.round(Number(value))
+                : (value ?? "");
+            }
+            rows.push(row);
+          }
+          if (Math.abs(detail.reconciliationDifference) >= 0.01) {
+            rows.push({
+              Section: sectionLabel,
+              Line: lineItem.label,
+              Detail: "Reconciliation difference (head - detail total)",
+              [asOfKey]: Math.round(detail.reconciliationDifference),
+              [comparisonKey]: Math.round(detail.comparisonReconciliationDifference || 0),
+              Change: "",
+              "Detail total": Math.round(detail.detailTotal),
+              "Reconciliation difference": Math.round(detail.reconciliationDifference)
+            });
+          }
+        }
+        rows.push({
+          Section: sectionLabel,
+          Line: `Total ${sectionLabel.toLowerCase()}`,
+          Detail: "",
+          [asOfKey]: Math.round(data.sections[sectionKey].total),
+          [comparisonKey]: Math.round(data.comparison?.sections?.[sectionKey]?.total || 0),
+          Change: Math.round(data.sections[sectionKey].total - (data.comparison?.sections?.[sectionKey]?.total || 0)),
+          "Detail total": "",
+          "Reconciliation difference": ""
+        });
+      }
+      rows.push({
+        Section: "Check", Line: "Liabilities + Equity", Detail: "",
+        [asOfKey]: Math.round(data.totals.liabilitiesAndEquity),
+        [comparisonKey]: Math.round(data.comparison?.totals?.liabilitiesAndEquity || 0),
+        Change: "", "Detail total": "", "Reconciliation difference": ""
+      });
+      rows.push({
+        Section: "Check", Line: "Difference (Assets - Liabilities - Equity)", Detail: "",
+        [asOfKey]: Math.round(data.totals.difference),
+        [comparisonKey]: Math.round(data.comparison?.totals?.difference || 0),
+        Change: "", "Detail total": "", "Reconciliation difference": ""
+      });
+      const columns = ["Section", "Line", "Detail", ...fieldLabels, asOfKey, comparisonKey,
+        "Change", "Detail total", "Reconciliation difference"]
+        .map((label) => ({ key: label, label }));
+      exportToCSV("Balance_Sheet", rows, columns, {
+        companyName: context?.companyName || context?.session?.business_name || "",
+        // Manager CSV carries no branch label.
+        branchName: data.showBranchLabel ? (data.branch?.name || "All Store Outlets") : "",
+        omitBranch: !data.showBranchLabel,
+        reportTitle: `Balance Sheet as of ${data.asOf}`
+      });
+    } catch (err) {
+      setError(err.message || "Could not export balance sheet details.");
+    } finally {
+      setExporting(false);
+    }
   }
 
   const totals = data?.totals;
@@ -198,11 +531,17 @@ export function BalanceSheetPanel({ context, branchId }) {
           </button>
         </div>
         <div className="accounting-toolbar-actions">
+          <button type="button" className="secondary-btn btn-sm" onClick={expandAll} disabled={!data}>
+            Expand all
+          </button>
+          <button type="button" className="secondary-btn btn-sm" onClick={collapseAll} disabled={!data}>
+            Collapse all
+          </button>
           <button type="button" className="secondary-btn btn-sm" onClick={() => window.print()}>
             Print Statement (A4)
           </button>
-          <button type="button" className="secondary-btn btn-sm" onClick={handleExportCSV} disabled={!data}>
-            Export CSV
+          <button type="button" className="secondary-btn btn-sm" onClick={handleExportCSV} disabled={!data || exporting}>
+            {exporting ? "Exporting…" : "Export CSV"}
           </button>
         </div>
       </div>
@@ -214,7 +553,7 @@ export function BalanceSheetPanel({ context, branchId }) {
           title={data.showBranchLabel
             ? `Balance Sheet — ${data.branch?.name || "All Store Outlets"}`
             : "Balance Sheet"}
-          subtitle={`As of ${data.asOf}, compared with ${data.comparisonDate || "—"}. Assets = Liabilities + Equity.`}
+          subtitle={`As of ${data.asOf}, compared with ${data.comparisonDate || "—"}. Assets = Liabilities + Equity. Click a head for its details.`}
         >
           <div className="table-responsive">
             <table className="accounting-data-table">
@@ -227,41 +566,70 @@ export function BalanceSheetPanel({ context, branchId }) {
                 </tr>
               </thead>
               <tbody>
-                {[["assets", "ASSETS"], ["liabilities", "LIABILITIES"], ["equity", "EQUITY"]].map(([sectionKey, sectionLabel]) => (
+                {SECTIONS.map(([sectionKey, sectionLabel]) => (
                   <Fragment key={sectionKey}>
-                    <tr key={`${sectionKey}-head`} style={{ background: "var(--info-bg)", fontWeight: 600 }}>
-                      <td colSpan={4}>{sectionLabel}</td>
+                    <tr key={`${sectionKey}-head`}
+                      style={{ background: "var(--info-bg)", fontWeight: 600, cursor: "pointer" }}
+                      tabIndex={0} role="button"
+                      aria-expanded={data.sections[sectionKey].lines.every((line) => openLines[line.key])}
+                      title={`Show or hide all ${sectionLabel.toLowerCase()} details`}
+                      onClick={() => toggleSection(sectionKey)}
+                      onKeyDown={rowKeyboard(() => toggleSection(sectionKey))}>
+                      <td colSpan={4}>
+                        <span className="no-print" aria-hidden="true">
+                          {data.sections[sectionKey].lines.every((line) => openLines[line.key]) ? "▾ " : "▸ "}
+                        </span>
+                        {sectionLabel}
+                      </td>
                     </tr>
                     {data.sections[sectionKey].lines.map((lineItem) => (
                       <Fragment key={lineItem.key}>
-                        <tr key={lineItem.key}>
+                        <tr key={lineItem.key}
+                          style={{ cursor: "pointer" }}
+                          tabIndex={0} role="button"
+                          aria-expanded={Boolean(openLines[lineItem.key])}
+                          aria-controls={`balance-sheet-detail-${lineItem.key}`}
+                          title={`Show details behind ${lineItem.label}`}
+                          onClick={() => toggleLine(lineItem.key)}
+                          onKeyDown={rowKeyboard(() => toggleLine(lineItem.key))}>
                           <td>
-                            {lineItem.details?.length ? (
-                              <button
-                                type="button"
-                                className="ghost-btn btn-sm no-print"
-                                aria-expanded={Boolean(openLines[lineItem.key])}
-                                onClick={() => setOpenLines((prev) => ({ ...prev, [lineItem.key]: !prev[lineItem.key] }))}
-                              >
-                                {openLines[lineItem.key] ? "▾" : "▸"} {lineItem.label}
-                              </button>
-                            ) : lineItem.label}
+                            <span className="no-print" aria-hidden="true">
+                              {openLines[lineItem.key] ? "▾ " : "▸ "}
+                            </span>
+                            {lineItem.label}
+                            {detailStates[lineItem.key]?.data && (
+                              <span className="muted no-print"> ({detailStates[lineItem.key].data.totalCount})</span>
+                            )}
                           </td>
                           <td className="num-cell">{money(lineItem.amount)}</td>
                           <td className="num-cell">{money(lineItem.comparisonAmount || 0)}</td>
                           <td className="num-cell">{money(lineItem.change || 0)}</td>
                         </tr>
-                        {openLines[lineItem.key] && (lineItem.details || []).map((item, index) => (
-                          <tr key={`${lineItem.key}-${index}`}>
-                            <td className="accounting-indent-1">{item.label}</td>
-                            <td className="num-cell">{money(item.amount)}</td>
-                            <td className="num-cell muted">—</td>
-                            <td className="num-cell muted">—</td>
+                        {openLines[lineItem.key] && (
+                          <tr key={`${lineItem.key}-detail`}>
+                            <td colSpan={4}>
+                              <BalanceSheetDetail
+                                lineItem={lineItem}
+                                state={detailStates[lineItem.key]}
+                                data={data}
+                                onFetch={fetchDetail}
+                                onSearchChange={(key, search) => setDetailStates((prev) => ({
+                                  ...prev, [key]: { ...prev[key], search }
+                                }))}
+                                onOpenItemHistory={onOpenItemHistory}
+                              />
+                            </td>
                           </tr>
-                        ))}
+                        )}
                       </Fragment>
                     ))}
-                    <tr key={`${sectionKey}-total`} className="accounting-subtotal-row">
+                    <tr key={`${sectionKey}-total`} className="accounting-subtotal-row"
+                      style={{ cursor: "pointer" }}
+                      tabIndex={0} role="button"
+                      aria-expanded={data.sections[sectionKey].lines.every((line) => openLines[line.key])}
+                      title={`Show or hide all ${sectionLabel.toLowerCase()} details`}
+                      onClick={() => toggleSection(sectionKey)}
+                      onKeyDown={rowKeyboard(() => toggleSection(sectionKey))}>
                       <td>Total {sectionLabel.toLowerCase()}</td>
                       <td className="num-cell">{money(data.sections[sectionKey].total)}</td>
                       <td className="num-cell">{money(data.comparison?.sections?.[sectionKey]?.total || 0)}</td>
@@ -275,8 +643,14 @@ export function BalanceSheetPanel({ context, branchId }) {
                   <td className="num-cell">{money(data.comparison?.totals?.liabilitiesAndEquity || 0)}</td>
                   <td className="num-cell">{money(totals.liabilitiesAndEquity - (data.comparison?.totals?.liabilitiesAndEquity || 0))}</td>
                 </tr>
-                <tr style={{ fontWeight: 700 }}>
+                <tr style={{ fontWeight: 700, cursor: "pointer" }}
+                  tabIndex={0} role="button" aria-expanded={differenceOpen}
+                  aria-controls="balance-sheet-difference-detail"
+                  title="Show Assets, Liabilities + Equity and Difference"
+                  onClick={() => setDifferenceOpen((open) => !open)}
+                  onKeyDown={rowKeyboard(() => setDifferenceOpen((open) => !open))}>
                   <td>
+                    <span className="no-print" aria-hidden="true">{differenceOpen ? "▾ " : "▸ "}</span>
                     <Scale size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em" }} />{" "}
                     Difference (Assets − Liabilities − Equity)
                   </td>
@@ -286,6 +660,48 @@ export function BalanceSheetPanel({ context, branchId }) {
                   <td className="num-cell">{money(data.comparison?.totals?.difference || 0)}</td>
                   <td className="num-cell muted">—</td>
                 </tr>
+                {differenceOpen && (
+                  <tr>
+                    <td colSpan={4}>
+                      <div id="balance-sheet-difference-detail" style={{ padding: "0.5rem 0.25rem" }}>
+                        <table className="accounting-data-table">
+                          <tbody>
+                            <tr>
+                              <td className="accounting-indent-1">Total assets</td>
+                              <td className="num-cell">{money(totals.assets)}</td>
+                              <td className="num-cell">{money(data.comparison?.totals?.assets || 0)}</td>
+                              <td className="num-cell">{money(totals.assets - (data.comparison?.totals?.assets || 0))}</td>
+                            </tr>
+                            <tr>
+                              <td className="accounting-indent-1">Total liabilities</td>
+                              <td className="num-cell">{money(totals.liabilities)}</td>
+                              <td className="num-cell">{money(data.comparison?.totals?.liabilities || 0)}</td>
+                              <td className="num-cell">{money(totals.liabilities - (data.comparison?.totals?.liabilities || 0))}</td>
+                            </tr>
+                            <tr>
+                              <td className="accounting-indent-1">Total equity</td>
+                              <td className="num-cell">{money(totals.equity)}</td>
+                              <td className="num-cell">{money(data.comparison?.totals?.equity || 0)}</td>
+                              <td className="num-cell">{money(totals.equity - (data.comparison?.totals?.equity || 0))}</td>
+                            </tr>
+                            <tr>
+                              <td className="accounting-indent-1">Liabilities + Equity</td>
+                              <td className="num-cell">{money(totals.liabilitiesAndEquity)}</td>
+                              <td className="num-cell">{money(data.comparison?.totals?.liabilitiesAndEquity || 0)}</td>
+                              <td className="num-cell">{money(totals.liabilitiesAndEquity - (data.comparison?.totals?.liabilitiesAndEquity || 0))}</td>
+                            </tr>
+                            <tr style={{ fontWeight: 700 }}>
+                              <td className="accounting-indent-1">Difference</td>
+                              <td className="num-cell">{money(totals.difference)}</td>
+                              <td className="num-cell">{money(data.comparison?.totals?.difference || 0)}</td>
+                              <td className="num-cell">{money(totals.difference - (data.comparison?.totals?.difference || 0))}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
