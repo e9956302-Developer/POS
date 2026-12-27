@@ -428,6 +428,14 @@ export const ENTITY_FORMS = [
     rights: ["view", "create", "edit", "delete", "approve"]
   },
   {
+    id: "reports_balance_sheet",
+    name: "Balance Sheet",
+    category: "Financial & Cash",
+    icon: "",
+    description: "Assets, liabilities and equity as of a date; edit sets opening cash/bank balances",
+    rights: ["view", "edit", "export"]
+  },
+  {
     id: "pnl",
     name: "Profit & Loss Statement",
     category: "Financial & Cash",

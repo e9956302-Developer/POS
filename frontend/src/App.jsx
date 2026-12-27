@@ -8,7 +8,7 @@ import {
   ArrowLeftRight, Banknote, BarChart3, Briefcase, Building2, CalendarDays,
   ClipboardList, CreditCard, Handshake, Inbox, Layers, LayoutDashboard,
   LogOut, Package, Palette, Receipt, ScrollText, Settings, ShieldCheck,
-  ShoppingCart, Smartphone, Store, Trash2, Truck, TrendingDown, TrendingUp,
+  Scale, ShoppingCart, Smartphone, Store, Trash2, Truck, TrendingDown, TrendingUp,
   TriangleAlert, Undo2, UserPlus, Users, Wallet, Wrench, X
 } from "lucide-react";
 import {
@@ -105,6 +105,7 @@ export const EMPLOYEE_SUB_PAGES = [
 
 export const REPORT_SUB_PAGES = [
   { key: "reports_pnl", subKey: "pnl", label: "Profit & Loss", icon: BarChart3 },
+  { key: "reports_balance_sheet", subKey: "balance_sheet", label: "Balance Sheet", icon: Scale },
   { key: "reports_sales", subKey: "sales", label: "Sales & Turnover", icon: TrendingUp },
   { key: "reports_expenses", subKey: "expenses", label: "Operating Expenses", icon: TrendingDown },
   { key: "reports_inventory", subKey: "inventory", label: "Inventory Valuation", icon: Package },
@@ -389,6 +390,7 @@ export const SUB_ENTITY_MAP = {
   reports_expenses: "reports",
   reports_payroll: "reports",
   reports_dividends: "reports",
+  reports_balance_sheet: "reports",
   inventory_valuation: "reports",
   receivables: "reports",
   payables: "reports",
