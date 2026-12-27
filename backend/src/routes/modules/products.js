@@ -3,7 +3,7 @@ import { query, withTransaction } from "../../db/pool.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest } from "../../utils/http.js";
 import { assertBranchAccess, isSingleBranchStaff, requirePermission } from "../../middleware/auth.js";
-import { stockInAtRate, stockRemoveAtRate } from "../../services/avgCost.js";
+import { stockInAtRate, applyOpeningCorrection } from "../../services/avgCost.js";
 
 export const productsRouter = Router();
 
@@ -364,12 +364,20 @@ productsRouter.put(
       params.alertQuantity = Number(alertQuantity);
     }
     if (req.body.openingStockQuantity !== undefined) {
+      const qty = Number(req.body.openingStockQuantity);
+      if (!Number.isFinite(qty) || qty < 0 || !Number.isInteger(qty)) {
+        throw badRequest("Opening stock quantity must be a whole number of 0 or more");
+      }
       updates.push("opening_stock_quantity = :openingStockQuantity");
-      params.openingStockQuantity = Number(req.body.openingStockQuantity);
+      params.openingStockQuantity = qty;
     }
     if (req.body.openingCostPrice !== undefined) {
+      const cost = Number(req.body.openingCostPrice);
+      if (!Number.isFinite(cost) || cost < 0) {
+        throw badRequest("Opening cost price must be 0 or more");
+      }
       updates.push("opening_cost_price = :openingCostPrice");
-      params.openingCostPrice = Number(req.body.openingCostPrice);
+      params.openingCostPrice = cost;
     }
     if (isActive !== undefined) {
       updates.push("is_active = :isActive");
@@ -397,18 +405,13 @@ productsRouter.put(
           ? Number(req.body.openingCostPrice || 0)
           : oldOpeningCost;
         if (newOpeningQty !== oldOpeningQty || newOpeningCost !== oldOpeningCost) {
-          if (oldOpeningQty > 0) {
-            await stockRemoveAtRate(connection, {
-              businessId: req.user.business_id, branchId: existing.branch_id,
-              productId: Number(req.params.id), quantity: oldOpeningQty, rate: oldOpeningCost
-            });
-          }
-          if (newOpeningQty > 0) {
-            await stockInAtRate(connection, {
-              businessId: req.user.business_id, branchId: existing.branch_id,
-              productId: Number(req.params.id), quantity: newOpeningQty, rate: newOpeningCost
-            });
-          }
+          // Delta only: some opening stock may already be sold or
+          // transferred, so never remove the whole old opening first.
+          await applyOpeningCorrection(connection, {
+            businessId: req.user.business_id, branchId: existing.branch_id,
+            productId: Number(req.params.id),
+            oldOpeningQty, oldOpeningCost, newOpeningQty, newOpeningCost
+          });
         }
       }
     });
