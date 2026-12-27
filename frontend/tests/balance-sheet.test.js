@@ -47,3 +47,38 @@ test("manager gets no branch selector and no branch label on Balance Sheet", () 
   // Opening-balance branch column/selector are admin-only.
   assert.match(panel, /\{isCompanyAdmin && <th>Branch<\/th>\}/);
 });
+
+test("every consolidated head expands whole-row to structured details", () => {
+  assert.match(api, /reportBalanceSheetDetails:.*\/reports\/balance-sheet\/details/);
+  // Whole head row is the toggle, keyboard accessible, for every line —
+  // no longer only when inline details happen to exist.
+  assert.match(panel, /onClick=\{\(\) => toggleLine\(lineItem\.key\)\}/);
+  assert.match(panel, /onKeyDown=\{rowKeyboard\(\(\) => toggleLine\(lineItem\.key\)\)\}/);
+  assert.match(panel, /aria-expanded=\{Boolean\(openLines\[lineItem\.key\]\)\}/);
+  assert.match(panel, /aria-controls=\{`balance-sheet-detail-\$\{lineItem\.key\}`\}/);
+  assert.doesNotMatch(panel, /lineItem\.details\?\.length \?/);
+  assert.match(panel, /Expand all/);
+  assert.match(panel, /Collapse all/);
+  assert.match(panel, /toggleSection\(sectionKey\)/);
+  assert.match(panel, /No details/);
+  assert.match(panel, /Loading details/);
+  assert.match(panel, /Retry/);
+  assert.match(panel, /Search details:/);
+  assert.match(panel, /Filtered subtotal:/);
+  assert.match(panel, /Reconciliation difference:/);
+  assert.match(panel, /Previous/);
+  assert.match(panel, /Next/);
+  // Difference expands to Assets / Liabilities + Equity / Difference.
+  assert.match(panel, /balance-sheet-difference-detail/);
+  assert.match(panel, /Total assets/);
+  // Head labels print as plain text, never inside a no-print button.
+  assert.doesNotMatch(panel, /ghost-btn btn-sm no-print"[\s\S]{0,200}lineItem\.label/);
+  assert.match(panel, /className="print-only"/);
+  // CSV fetches full details for every head regardless of expansion.
+  assert.match(panel, /fetchAllDetailRows\(lineItem\.key\)/);
+  assert.match(panel, /pageSize: "500"/);
+  assert.match(panel, /omitBranch: !data\.showBranchLabel/);
+  // Inventory detail names open item history where IDs exist.
+  assert.match(panel, /row\.itemHistory && onOpenItemHistory/);
+  assert.match(reportsPage, /<BalanceSheetPanel[^>]*onOpenItemHistory=\{onOpenItemHistory\}/);
+});

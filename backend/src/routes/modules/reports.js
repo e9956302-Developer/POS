@@ -19,6 +19,10 @@ import {
   BALANCE_SHEET_ACCOUNTS
 } from "../../services/balanceSheet.js";
 import { createAuditLog } from "../../services/audit.js";
+import {
+  BALANCE_SHEET_LINE_KEYS,
+  getBalanceSheetDetails
+} from "../../services/balanceSheetDetails.js";
 
 export const reportsRouter = Router();
 
@@ -503,6 +507,50 @@ reportsRouter.get(
       comparison: comparison
         ? { asOf: comparisonDate, sections: comparison.sections, totals: comparison.totals }
         : null
+    });
+  })
+);
+
+reportsRouter.get(
+  "/balance-sheet/details",
+  requirePermission("reports_balance_sheet", "view"),
+  asyncHandler(async (req, res) => {
+    const line = String(req.query.line || "");
+    if (!BALANCE_SHEET_LINE_KEYS.includes(line)) {
+      throw badRequest(`line must be one of: ${BALANCE_SHEET_LINE_KEYS.join(", ")}`);
+    }
+    const asOf = req.query.asOf || req.query.as_of || new Date().toISOString().slice(0, 10);
+    const comparisonDate = req.query.comparisonDate || req.query.comparison_date || null;
+    if (!validDate(asOf)) throw badRequest("asOf must be a valid date (YYYY-MM-DD)");
+    if (comparisonDate && !validDate(comparisonDate)) {
+      throw badRequest("comparisonDate must be a valid date (YYYY-MM-DD)");
+    }
+    const scope = await resolveBalanceSheetScope(req, requestedBranchId(req) ?? req.query.branchId);
+    const details = await getBalanceSheetDetails(req.user.business_id, scope.branchId, line, {
+      asOf,
+      comparisonDate,
+      search: req.query.search || "",
+      sort: req.query.sort || "amount",
+      direction: req.query.direction === "asc" ? "asc" : "desc",
+      page: req.query.page,
+      pageSize: req.query.pageSize || req.query.page_size
+    });
+    if (!scope.showBranchLabel) {
+      // Single-branch staff: own branch only, and no branch label anywhere.
+      details.columns = details.columns.filter((column) => column.key !== "branch");
+      details.rows = details.rows.map((row) => {
+        const { branch, ...fields } = row.fields || {};
+        const itemHistory = row.itemHistory
+          ? { ...row.itemHistory, branchId: undefined }
+          : row.itemHistory;
+        return { ...row, fields, itemHistory };
+      });
+    }
+    res.json({
+      ...details,
+      scope: scope.scope,
+      showBranchLabel: scope.showBranchLabel,
+      branch: scope.showBranchLabel ? scope.branch : null
     });
   })
 );

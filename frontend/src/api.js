@@ -253,6 +253,7 @@ export const api = {
   reportDividends: (query = "") => request(`/reports/dividends${query}`),
   reportPnL: (query = "") => request(`/reports/pnl${query}`),
   reportBalanceSheet: (query = "") => request(`/reports/balance-sheet${query}`),
+  reportBalanceSheetDetails: (query = "") => request(`/reports/balance-sheet/details${query}`),
   accountOpeningBalances: (query = "") => request(`/reports/balance-sheet/opening-balances${query}`),
   saveAccountOpeningBalance: (body) =>
     request(`/reports/balance-sheet/opening-balances`, { method: "PUT", body: JSON.stringify(body) }),
