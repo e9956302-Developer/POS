@@ -114,6 +114,8 @@ export function ReturnOrderModal({ isOpen, onClose, defaultType = "customer_retu
         item_condition: itemCondition
       })),
       total_refund_amount: totalRefund,
+      party_id: successResult.party_id || referenceOrder?.customer_id || referenceOrder?.vendor_id || null,
+      party_balance: successResult.party_balance || null,
       notes
     };
 

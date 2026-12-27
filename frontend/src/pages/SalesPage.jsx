@@ -3428,6 +3428,18 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                       <span>{isUrdu ? "بقایا (Balance Due):" : "Balance Due:"}</span>
                       <span>Rs. {Number(receiptOrder.balance_amount || 0).toLocaleString()}</span>
                     </div>
+                    {Number(receiptOrder.party_balance?.receivableDue || 0) > 0 && (
+                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600 }}>
+                        <span>Current Party Balance:</span>
+                        <span>Rs. {Number(receiptOrder.party_balance.receivableDue).toLocaleString()}</span>
+                      </div>
+                    )}
+                    {Number(receiptOrder.party_balance?.advanceBalance || 0) > 0 && (
+                      <div style={{ display: "flex", justifyContent: "space-between" }}>
+                        <span>Advance Balance:</span>
+                        <span>Rs. {Number(receiptOrder.party_balance.advanceBalance).toLocaleString()}</span>
+                      </div>
+                    )}
                     {(Number(receiptOrder.initial_payment?.amount || 0) > 0 ||
                       (Array.isArray(receiptOrder.payment_allocations) && receiptOrder.payment_allocations.length > 0)) && (
                       <div style={{ marginTop: "0.4rem", paddingTop: "0.3rem", borderTop: "1px dotted #888", fontSize: "0.75rem" }}>
@@ -3553,6 +3565,18 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                         <span>Balance:</span>
                         <span>PKR {Number(receiptOrder.balance_amount || 0).toLocaleString()}</span>
                       </div>
+                      {Number(receiptOrder.party_balance?.receivableDue || 0) > 0 && (
+                        <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600 }}>
+                          <span>Current Party Balance:</span>
+                          <span>PKR {Number(receiptOrder.party_balance.receivableDue).toLocaleString()}</span>
+                        </div>
+                      )}
+                      {Number(receiptOrder.party_balance?.advanceBalance || 0) > 0 && (
+                        <div style={{ display: "flex", justifyContent: "space-between" }}>
+                          <span>Advance Balance:</span>
+                          <span>PKR {Number(receiptOrder.party_balance.advanceBalance).toLocaleString()}</span>
+                        </div>
+                      )}
                       {(Number(receiptOrder.initial_payment?.amount || 0) > 0 ||
                         (Array.isArray(receiptOrder.payment_allocations) && receiptOrder.payment_allocations.length > 0)) && (
                         <div style={{ marginTop: "0.5rem", paddingTop: "0.5rem", borderTop: "1px dashed var(--border)", fontSize: "0.8rem" }}>

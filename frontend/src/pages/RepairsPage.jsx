@@ -104,7 +104,9 @@ export function RepairsPage({ context }) {
         advance_paid: Number(createForm.advancePaid || 0),
         technician_name: createForm.technicianName,
         status: "received",
-        is_delivery: false
+        is_delivery: false,
+        customer_id: createForm.customerId || null,
+        party_balance: res.party_balance || null
       };
       setReceiptTicket(newTicketData);
       setLastSavedTicket(newTicketData);
@@ -370,7 +372,13 @@ export function RepairsPage({ context }) {
                           variant="receipt"
                           icon={<Receipt size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} />}
                           label="Slip"
-                          onClick={() => setReceiptTicket(t)}
+                          onClick={async () => {
+                            // Fresh detail carries current linked-party balance.
+                            if (t.customer_id) {
+                              try { setReceiptTicket(await api.repair(t.id)); return; } catch { /* fall back to row */ }
+                            }
+                            setReceiptTicket(t);
+                          }}
                           title="Print 80mm thermal repair intake/delivery slip"
                         />
                         {canEdit && (

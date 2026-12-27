@@ -211,6 +211,18 @@ export function PaymentDetailModal({
                   <div className="muted small">No transaction allocations — full amount kept as advance on account.</div>
                 )}
 
+                {Number((isReceipt ? payment.partyBalance?.receivableDue : payment.partyBalance?.payableDue) || 0) > 0 && (
+                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: "0.5rem", fontWeight: 600, fontSize: "0.9rem" }}>
+                    <span>Current Party Balance:</span>
+                    <span>PKR {Number(isReceipt ? payment.partyBalance.receivableDue : payment.partyBalance.payableDue).toLocaleString()}</span>
+                  </div>
+                )}
+                {Number(payment.partyBalance?.advanceBalance || 0) > 0 && (
+                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: "0.25rem", fontSize: "0.9rem" }}>
+                    <span>Advance Balance:</span>
+                    <span>PKR {Number(payment.partyBalance.advanceBalance).toLocaleString()}</span>
+                  </div>
+                )}
                 {Number(payment.advanceAmount || 0) > 0 && (
                   <div
                     style={{

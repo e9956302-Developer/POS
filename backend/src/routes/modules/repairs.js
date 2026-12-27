@@ -4,6 +4,7 @@ import { badRequest } from "../../utils/http.js";
 import { query, withTransaction } from "../../db/pool.js";
 import { createAuditLog } from "../../services/audit.js";
 import { requireVoidReason } from "../../services/voidEffects.js";
+import { getPartyBalance } from "../../services/partyBalance.js";
 import {
   assertBranchAccess,
   businessScopeCondition,
@@ -66,6 +67,15 @@ repairsRouter.get(
 
     sql += ` ORDER BY rt.received_date DESC, rt.id DESC`;
     const rows = await query(sql, params);
+    // Linked-party balance for the slip, once per distinct customer.
+    const balanceByCustomer = new Map();
+    for (const row of rows) {
+      if (!row.customer_id) { row.party_balance = null; continue; }
+      if (!balanceByCustomer.has(row.customer_id)) {
+        balanceByCustomer.set(row.customer_id, await getPartyBalance(row.customer_id, req.user.business_id));
+      }
+      row.party_balance = balanceByCustomer.get(row.customer_id);
+    }
     res.json(rows);
   })
 );
@@ -85,7 +95,7 @@ repairsRouter.get(
       err.status = 404;
       throw err;
     }
-    res.json(ticket);
+    res.json({ ...ticket, party_balance: await getPartyBalance(ticket.customer_id, req.user.business_id) });
   })
 );
 
@@ -153,7 +163,8 @@ repairsRouter.post(
     res.status(201).json({
       id: result.insertId,
       ticketNumber,
-      message: "Repair ticket created successfully"
+      message: "Repair ticket created successfully",
+      party_balance: await getPartyBalance(customerId, req.user.business_id)
     });
   })
 );

@@ -173,6 +173,38 @@ export function ReceiptModal({
   const paymentAllocations = Array.isArray(data.payment_allocations) ? data.payment_allocations : [];
   const hasPaymentHistory = initialPaymentAmt > 0 || paymentAllocations.length > 0;
 
+  // Current party balance (owner ruling 27 Dec 2026): shown below this
+  // bill's Balance Due only when nonzero. Direction picks the relevant
+  // side (customer/repair/payment-in = receivable; vendor/payment-out =
+  // payable); advance is a separate line, never netted (manual Apply
+  // Advance only). Absent party_balance (walk-in / list-row fallback)
+  // renders nothing rather than guessing from the bill balance.
+  const partyBalance = data.party_balance || data.partyBalance || null;
+  const isPayableDirection =
+    type === "purchase" ||
+    data.return_type === "vendor_return" ||
+    (type === "payment" && data.direction === "out");
+  const currentPartyBalance = partyBalance
+    ? Number(isPayableDirection ? partyBalance.payableDue : partyBalance.receivableDue) || 0
+    : 0;
+  const partyAdvanceBalance = partyBalance ? Number(partyBalance.advanceBalance) || 0 : 0;
+  const partyBalanceLines = (currency) => (
+    <>
+      {currentPartyBalance > 0 && (
+        <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600 }}>
+          <span>Current Party Balance:</span>
+          <span>{currency} {currentPartyBalance.toLocaleString()}</span>
+        </div>
+      )}
+      {partyAdvanceBalance > 0 && (
+        <div style={{ display: "flex", justifyContent: "space-between" }}>
+          <span>Advance Balance:</span>
+          <span>{currency} {partyAdvanceBalance.toLocaleString()}</span>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className="modal-backdrop printable-modal-backdrop" onClick={onClose} style={{ zIndex: 9999 }}>
       <div
@@ -430,6 +462,7 @@ export function ReceiptModal({
                         Rs. {Math.max(0, Number(data.actual_cost || data.estimated_cost || 0) - Number(data.advance_paid || 0)).toLocaleString()}
                       </span>
                     </div>
+                    {partyBalanceLines("Rs.")}
                   </>
                 ) : type === "payment" ? (
                   <>
@@ -437,24 +470,28 @@ export function ReceiptModal({
                       <span>{isUrdu ? "وصول شدہ رقم (AMOUNT):" : "AMOUNT PAID:"}</span>
                       <span>Rs. {Number(data.amount || totalAmount).toLocaleString()}</span>
                     </div>
-                    {data.previous_balance !== undefined && (
+                    {!partyBalance && data.previous_balance !== undefined && (
                       <div style={{ display: "flex", justifyContent: "space-between" }}>
                         <span>Previous Balance:</span>
                         <span>Rs. {Number(data.previous_balance).toLocaleString()}</span>
                       </div>
                     )}
-                    {data.new_balance !== undefined && (
+                    {!partyBalance && data.new_balance !== undefined && (
                       <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600 }}>
                         <span>Remaining Balance:</span>
                         <span>Rs. {Number(data.new_balance).toLocaleString()}</span>
                       </div>
                     )}
+                    {partyBalanceLines("Rs.")}
                   </>
                 ) : type === "return" ? (
-                  <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, fontSize: "0.92rem", margin: "4px 0" }}>
-                    <span>{isUrdu ? "کل ریفنڈ رقم (TOTAL REFUND):" : "TOTAL REFUND:"}</span>
-                    <span>Rs. {totalAmount.toLocaleString()}</span>
-                  </div>
+                  <>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, fontSize: "0.92rem", margin: "4px 0" }}>
+                      <span>{isUrdu ? "کل ریفنڈ رقم (TOTAL REFUND):" : "TOTAL REFUND:"}</span>
+                      <span>Rs. {totalAmount.toLocaleString()}</span>
+                    </div>
+                    {partyBalanceLines("Rs.")}
+                  </>
                 ) : (
                   <>
                     <div style={{ display: "flex", justifyContent: "space-between" }}>
@@ -498,6 +535,7 @@ export function ReceiptModal({
                         <span style={{ direction: "ltr" }}>{String(data.due_date).slice(0, 10)}</span>
                       </div>
                     )}
+                    {partyBalanceLines("Rs.")}
                     {hasPaymentHistory && (
                       <div style={{ marginTop: "0.4rem", paddingTop: "0.3rem", borderTop: "1px dotted #888", fontSize: "0.75rem" }}>
                         <div style={{ fontWeight: 600, marginBottom: "2px" }}>Payment History:</div>
@@ -733,6 +771,7 @@ export function ReceiptModal({
                         <span>Balance Payable:</span>
                         <span>PKR {Math.max(0, Number(data.actual_cost || data.estimated_cost || 0) - Number(data.advance_paid || 0)).toLocaleString()}</span>
                       </div>
+                      {partyBalanceLines("PKR")}
                     </>
                   ) : type === "payment" ? (
                     <>
@@ -740,24 +779,28 @@ export function ReceiptModal({
                         <span>Amount Paid:</span>
                         <span>PKR {Number(data.amount || totalAmount).toLocaleString()}</span>
                       </div>
-                      {data.previous_balance !== undefined && (
+                      {!partyBalance && data.previous_balance !== undefined && (
                         <div style={{ display: "flex", justifyContent: "space-between" }}>
                           <span>Previous Balance:</span>
                           <span>PKR {Number(data.previous_balance).toLocaleString()}</span>
                         </div>
                       )}
-                      {data.new_balance !== undefined && (
+                      {!partyBalance && data.new_balance !== undefined && (
                         <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "600", color: "#059669" }}>
                           <span>Remaining Balance:</span>
                           <span>PKR {Number(data.new_balance).toLocaleString()}</span>
                         </div>
                       )}
+                      {partyBalanceLines("PKR")}
                     </>
                   ) : type === "return" ? (
-                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, fontSize: "1rem", borderTop: "2px solid #cbd5e1", paddingTop: "4px" }}>
-                      <span>Total Refund:</span>
-                      <span>PKR {totalAmount.toLocaleString()}</span>
-                    </div>
+                    <>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, fontSize: "1rem", borderTop: "2px solid #cbd5e1", paddingTop: "4px" }}>
+                        <span>Total Refund:</span>
+                        <span>PKR {totalAmount.toLocaleString()}</span>
+                      </div>
+                      {partyBalanceLines("PKR")}
+                    </>
                   ) : (
                     <>
                       <div style={{ display: "flex", justifyContent: "space-between" }}>
@@ -788,6 +831,7 @@ export function ReceiptModal({
                         <span>Balance:</span>
                         <span>PKR {balanceAmount.toLocaleString()}</span>
                       </div>
+                      {partyBalanceLines("PKR")}
                       {hasPaymentHistory && (
                         <div style={{ marginTop: "0.5rem", paddingTop: "0.4rem", borderTop: "1px dashed #cbd5e1", fontSize: "0.82rem" }}>
                           <div style={{ fontWeight: 600, marginBottom: "0.25rem", color: "#475569" }}>Payment History:</div>
