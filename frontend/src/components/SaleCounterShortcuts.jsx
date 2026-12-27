@@ -17,6 +17,7 @@ export function SaleCounterShortcuts() {
 
     function handleKeyDown(event) {
       if (event.key === "Escape") {
+        event.preventDefault();
         setIsOpen(false);
       }
     }
