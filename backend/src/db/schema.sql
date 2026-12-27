@@ -663,7 +663,7 @@ CREATE TABLE IF NOT EXISTS partner_transactions (
   transaction_type ENUM('capital_injection', 'dividend_payout', 'drawing', 'capital_withdrawal') NOT NULL,
   direction ENUM('in', 'out') NOT NULL,
   amount DECIMAL(12,2) NOT NULL,
-  payment_method ENUM('cash', 'bank_transfer', 'cheque', 'online') NOT NULL DEFAULT 'cash',
+  payment_method VARCHAR(50) NOT NULL DEFAULT 'cash',
   transaction_date DATE NOT NULL,
   voucher_number VARCHAR(60) NOT NULL,
   period_label VARCHAR(60) NULL,

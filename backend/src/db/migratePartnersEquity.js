@@ -202,6 +202,10 @@ export async function migratePartnersEquity() {
 
   // 7. Extend partner_transactions for account, component, reversal, and legacy review
   if (await tableExists("partner_transactions")) {
+    // Canonical account values include mobile_wallet, which the original
+    // payment_method ENUM('cash','bank_transfer','cheque','online') cannot
+    // store (wallet capital truncated/500). Widen to VARCHAR like payments.
+    await query("ALTER TABLE partner_transactions MODIFY COLUMN payment_method VARCHAR(50) NOT NULL DEFAULT 'cash'");
     if (!(await columnExists("partner_transactions", "account"))) {
       await query("ALTER TABLE partner_transactions ADD COLUMN account VARCHAR(50) NULL AFTER payment_method");
     }

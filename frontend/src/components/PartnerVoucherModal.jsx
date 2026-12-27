@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { X } from "lucide-react";
+import { accountLabel } from "../utils/accountLabel.js";
 
 /**
  * PartnerVoucherModal - Printable Official Partner Capital & Dividend Voucher Slip
@@ -140,19 +141,13 @@ export function PartnerVoucherModal({ voucher, onClose, shopName: propShopName =
                 <strong style={{ fontFamily: "var(--font-mono, monospace)" }}>{voucherInfo.partner_cnic || "—"}</strong>
               </div>
               <div>
-                <span style={{ color: "#6b7280" }}>Payment Method: </span>
-                <strong style={{ textTransform: "uppercase" }}>{voucherInfo.payment_method || "cash"}</strong>
+                <span style={{ color: "#6b7280" }}>{isDeposit ? "Received In: " : "Paid From: "}</span>
+                <strong>{accountLabel(voucherInfo.account || voucherInfo.payment_method)}</strong>
               </div>
               <div style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                 <span style={{ color: "#6b7280" }}>Account Cycle: </span>
                 <strong style={{ color: "#1d4ed8" }}>{voucherInfo.period_label || "Spot Settlement"}</strong>
               </div>
-              {voucherInfo.account && (
-                <div>
-                  <span style={{ color: "#6b7280" }}>Paid From: </span>
-                  <strong>{voucherInfo.account}</strong>
-                </div>
-              )}
               {voucherInfo.created_by_name && (
                 <div style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                   <span style={{ color: "#6b7280" }}>Recorded By: </span>

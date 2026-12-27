@@ -6,6 +6,7 @@ import { assertBranchAccess, dateValue, isBusinessAdmin, hasPermission, isSingle
 import { createAuditLog } from "../../services/audit.js";
 import { getPartyBalance } from "../../services/partyBalance.js";
 import { validateVoucher, isWholeRupees } from "../../services/paymentAllocation.js";
+import { resolveAccountMethod } from "../../utils/accountMethod.js";
 
 export const paymentsRouter = Router();
 
@@ -195,8 +196,6 @@ paymentsRouter.post(
       direction,
       amount,
       paymentDate,
-      paymentMethod = "cash",
-      account,
       referenceNumber,
       notes,
       branchId: requestedBranchId,
@@ -207,6 +206,9 @@ paymentsRouter.post(
       referenceId
     } = req.body;
     const branchId = resolveBranchForUser(req.user, requestedBranchId);
+    // One account only (party payment sweep): derive a missing side,
+    // reject an account/payment-method mismatch instead of storing both.
+    const { account, paymentMethod } = resolveAccountMethod(req.body);
 
     const idempotencyKey = (req.headers["idempotency-key"] || req.body.idempotencyKey || "").toString().trim() || null;
 
@@ -338,7 +340,7 @@ paymentsRouter.post(
             effectiveBranchId,
             partyId,
             paymentMethod,
-            account || paymentMethod,
+            account,
             referenceNumber ? String(referenceNumber).trim() : null,
             paymentAmount,
             totalApplied,
@@ -533,7 +535,7 @@ paymentsRouter.post(
           advanceAmount,
           paymentDate,
           paymentMethod,
-          account: account || paymentMethod,
+          account,
           allocations: savedAllocations
         };
       });
@@ -611,7 +613,7 @@ paymentsRouter.post(
           ledger.branch_id,
           ledger.party_id || null,
           paymentMethod,
-          account || paymentMethod,
+          account,
           amount,
           amount,
           paymentDate,

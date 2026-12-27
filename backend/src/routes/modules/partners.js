@@ -4,6 +4,7 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest, todayString } from "../../utils/http.js";
 import { assertBranchAccess, dateValue, isBusinessAdmin, requirePermission } from "../../middleware/auth.js";
 import { createAuditLog } from "../../services/audit.js";
+import { resolveAccountMethod } from "../../utils/accountMethod.js";
 import {
   round2,
   largestRemainderAllocate,
@@ -606,8 +607,6 @@ partnersRouter.post(
       branchId,
       transactionType,
       amount,
-      account = "cash",
-      paymentMethod = "cash",
       transactionDate,
       periodLabel,
       referenceDetails,
@@ -629,15 +628,9 @@ partnersRouter.post(
     if (!branchId) {
       throw badRequest("Branch ID is required");
     }
-    if (!account) {
-      throw badRequest("Cash/Bank account is required");
-    }
-    if (!["cash", "bank_transfer", "mobile_wallet", "cheque"].includes(String(account))) {
-      throw badRequest("Unsupported cash/bank account");
-    }
-    if (!["cash", "bank_transfer", "cheque", "online"].includes(String(paymentMethod))) {
-      throw badRequest("Unsupported payment method");
-    }
+    // One account only: a bank payment method with no account lands in
+    // Bank (never silently Cash); account/method mismatch is rejected.
+    const { account, paymentMethod } = resolveAccountMethod(req.body);
     await assertBranchAccess(req.user, branchId);
 
     const direction = transactionType === "capital_injection" ? "in" : "out";
@@ -1283,8 +1276,6 @@ partnersRouter.post(
       branchId,
       payoutDate,
       amount,
-      account = "cash",
-      paymentMethod = "cash",
       referenceDetails,
       notes,
       allocations
@@ -1301,12 +1292,7 @@ partnersRouter.post(
     if (String(pDate).slice(0, 10) > todayString()) {
       throw badRequest("Payout date cannot be in the future");
     }
-    if (!["cash", "bank_transfer", "mobile_wallet", "cheque"].includes(String(account))) {
-      throw badRequest("Unsupported Paid From account");
-    }
-    if (!["cash", "bank_transfer", "cheque", "online"].includes(String(paymentMethod))) {
-      throw badRequest("Unsupported payment method");
-    }
+    const { account, paymentMethod } = resolveAccountMethod(req.body);
 
     const requestedBranchId = branchId && branchId !== "all" ? Number(branchId) : null;
     if (branchId && branchId !== "all" && (!Number.isInteger(requestedBranchId) || requestedBranchId <= 0)) {
