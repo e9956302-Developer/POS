@@ -55,6 +55,47 @@ export function catalogTotals(rows = []) {
   };
 }
 
+// Stock status for the catalog dashboard cards + click filters
+// (owner-approved 27 Dec 2026). Low uses each product's own Low Stock
+// Alert Qty (alert_quantity, default 5) — the same threshold that
+// already turns the Stock cell red — and excludes out-of-stock items
+// so the two counts never overlap.
+export function catalogStockStatus(product = {}) {
+  const qty = num(product.stock_quantity);
+  if (qty <= 0) return "out";
+  const alertQty = product.alert_quantity == null ? 5 : num(product.alert_quantity);
+  if (qty <= alertQty) return "low";
+  return "in";
+}
+
+// Dashboard summary over the filtered catalog set (search + category +
+// branch). Qty-based figures need a branch: with none selected (admin
+// All Branches) they stay blank, mirroring the table/export "Select
+// branch" stock cell, instead of showing one branch's figures as all.
+export function catalogSummary(products = [], { branchSelected = true } = {}) {
+  const summary = {
+    count: products.length,
+    stockQty: branchSelected ? 0 : "",
+    stockValue: branchSelected ? 0 : "",
+    retailValue: branchSelected ? 0 : "",
+    outOfStock: branchSelected ? 0 : "",
+    lowStock: branchSelected ? 0 : "",
+    openingQty: 0
+  };
+  for (const p of products) {
+    summary.openingQty += num(p.opening_stock_quantity);
+    if (!branchSelected) continue;
+    const qty = num(p.stock_quantity);
+    summary.stockQty += qty;
+    summary.stockValue += num(p.stock_value);
+    summary.retailValue += qty * num(p.sale_price);
+    const status = catalogStockStatus(p);
+    if (status === "out") summary.outOfStock += 1;
+    if (status === "low") summary.lowStock += 1;
+  }
+  return summary;
+}
+
 // Letterhead/meta lines shared by Excel and print. Staff (single-branch
 // employee/manager) never get a branch label; Company Admin gets the
 // selected branch, or All Branches when none is selected.
@@ -64,6 +105,7 @@ export function catalogMetaLines({
   branchName = "",
   search = "",
   categoryName = "",
+  stockStatus = "",
   count = 0,
   dateLabel = ""
 } = {}) {
@@ -73,6 +115,8 @@ export function catalogMetaLines({
   ];
   if (!isStaff) lines.push(["Branch", branchName || "All Branches"]);
   if (categoryName) lines.push(["Category", categoryName]);
+  if (stockStatus === "out") lines.push(["Stock", "Out of Stock"]);
+  if (stockStatus === "low") lines.push(["Stock", "Low Stock"]);
   if (search && search.trim()) lines.push(["Search", search.trim()]);
   lines.push(["Records", count]);
   if (dateLabel) lines.push(["Date", dateLabel]);
