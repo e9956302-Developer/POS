@@ -2989,6 +2989,40 @@ td.saas-actions-cell,
   box-sizing: border-box !important;
 }
 
+/* Sortable table headers (Batch 0 sorting infra) */
+.sortable-th-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sortable-th-button:hover { color: var(--primary); }
+.sortable-th-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+.sortable-th-arrow {
+  font-size: 0.72em;
+  line-height: 1;
+  opacity: 0.55;
+}
+.sortable-th-button.is-active .sortable-th-arrow {
+  opacity: 1;
+  color: var(--primary);
+  font-weight: 700;
+}
+
 /* Compact and Action Columns */
 .adaptive-actions-header,
 .adaptive-actions-cell,

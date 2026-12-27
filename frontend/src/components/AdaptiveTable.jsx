@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import { ChevronDown, ChevronRight, Info, Search } from "lucide-react";
+import { SortableTh } from "./SortableTh.jsx";
 
 /**
  * AdaptiveTable
@@ -22,7 +23,9 @@ export function AdaptiveTable({
   selectedId = null,
   emptyMessage = "No records found matching your filters.",
   className = "data-table",
-  containerClassName = "adaptive-table-wrap"
+  containerClassName = "adaptive-table-wrap",
+  sort = null,
+  onSort = null
 }) {
   const containerRef = useRef(null);
   const [containerWidth, setContainerWidth] = useState(1200);
@@ -165,21 +168,37 @@ export function AdaptiveTable({
               )}
 
               {/* Visible Column Headers */}
-              {visibleColumns.map((col) => (
-                <th
-                  key={col.key || col.label}
-                  className={col.headerClassName || ""}
-                  style={{
-                    textAlign: col.align || "left",
-                    width: col.width || "auto",
-                    minWidth: col.minWidth || (col.width && !String(col.width).includes("%") ? col.width : "80px"),
-                    whiteSpace: "nowrap",
-                    wordBreak: "normal"
-                  }}
-                >
-                  {col.label}
-                </th>
-              ))}
+              {visibleColumns.map((col) => {
+                const headerStyle = {
+                  width: col.width || "auto",
+                  minWidth: col.minWidth || (col.width && !String(col.width).includes("%") ? col.width : "80px"),
+                  whiteSpace: "nowrap",
+                  wordBreak: "normal"
+                };
+                if (col.sortable && onSort) {
+                  return (
+                    <SortableTh
+                      key={col.key || col.label}
+                      label={col.label}
+                      sortKey={col.sortKey || col.key}
+                      sort={sort}
+                      onSort={onSort}
+                      align={col.align || "left"}
+                      className={col.headerClassName || ""}
+                      style={headerStyle}
+                    />
+                  );
+                }
+                return (
+                  <th
+                    key={col.key || col.label}
+                    className={col.headerClassName || ""}
+                    style={{ textAlign: col.align || "left", ...headerStyle }}
+                  >
+                    {col.label}
+                  </th>
+                );
+              })}
 
               {/* Action Column Header (Always Visible) */}
               {actions && (

@@ -166,7 +166,7 @@ test("wiring: cards read base filtered set, Out/Low narrow table/print/Excel", (
   const page = read("src/pages/InventoryPage.jsx");
   assert.ok(page.includes("catalogSummary(catalogBaseProducts"));
   assert.ok(page.includes("catalogStockStatus(p) === stockStatusFilter"));
-  assert.ok(page.includes("buildCatalogRows(filteredProducts"));
+  assert.ok(page.includes("buildCatalogRows(sortedProducts"));
   assert.ok(page.includes("toggleStockStatusFilter(card.status)"));
   assert.ok(page.includes('stockStatus: productBranchId ? stockStatusFilter : ""'));
   // Relative sizing only, wraps on mobile.

@@ -9,6 +9,7 @@ import { buildCatalogRows, catalogColumns, catalogMetaLines, catalogStockStatus,
 import { formatReportDateTime } from "../utils/date.js";
 import { smoothScrollTo } from "../utils/scroll.js";
 import { AdaptiveTable } from "../components/AdaptiveTable.jsx";
+import { useTableSort } from "../components/SortableTh.jsx";
 import { SearchableSelect } from "../components/SearchableSelect.jsx";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import { TableActionButton } from "../components/TableActionColumn.jsx";
@@ -52,6 +53,16 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
   const [trace, setTrace] = useState(null);
   const [imeiPage, setImeiPage] = useState(1);
   const [imeiPageSize, setImeiPageSize] = useState(15);
+  const imeiSortAccessors = useMemo(() => ({
+    imei: (row) => row.imei || "",
+    model_name: (row) => `${row.company || ""} ${row.model_name || ""}`.trim(),
+    branch_name: (row) => row.branch_name || "",
+    current_status: (row) => row.current_status || "",
+    cost_price: (row) => Number(row.cost_price || 0),
+    sale_price: (row) => Number(row.sale_price || 0)
+  }), []);
+  const { sortedRows: sortedUnits, sort: imeiSort, toggleSort: toggleImeiSort } =
+    useTableSort(units, imeiSortAccessors, () => setImeiPage(1));
   const [showQRModal, setShowQRModal] = useState(false);
   const [qrItems, setQrItems] = useState([]);
 
@@ -117,10 +128,22 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
     loadCatalog({ categoryId: "" });
   }
 
+  const catalogSortAccessors = useMemo(() => ({
+    name: (row) => row.name || "",
+    category_name: (row) => row.category_name || "General",
+    avg_cost: (row) => Number(row.avg_cost ?? row.cost_price ?? 0),
+    stock_value: (row) => Number(row.stock_value || 0),
+    sale_price: (row) => Number(row.sale_price || 0),
+    opening_stock: (row) => [Number(row.opening_stock_quantity || 0), Number(row.opening_cost_price || row.cost_price || 0)],
+    stock_quantity: (row) => (productBranchId ? Number(row.stock_quantity || 0) : "")
+  }), [productBranchId]);
+  const { sortedRows: sortedProducts, sort: catalogSort, toggleSort: toggleCatalogSort } =
+    useTableSort(filteredProducts, catalogSortAccessors, () => setProductPage(1));
+
   const catalogCols = useMemo(() => catalogColumns({ isStaff }), [isStaff]);
   const catalogRows = useMemo(
-    () => buildCatalogRows(filteredProducts, { branchSelected: Boolean(productBranchId) }),
-    [filteredProducts, productBranchId]
+    () => buildCatalogRows(sortedProducts, { branchSelected: Boolean(productBranchId) }),
+    [sortedProducts, productBranchId]
   );
   const catalogTotal = useMemo(() => catalogTotals(catalogRows), [catalogRows]);
   const selectedBranchName = (context.branches || []).find((b) => String(b.id) === String(productBranchId))?.name || "";
@@ -268,6 +291,53 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
   const [transferToReceive, setTransferToReceive] = useState(null);
   const [transferToCancel, setTransferToCancel] = useState(null);
   const [showClearTransferConfirm, setShowClearTransferConfirm] = useState(false);
+
+  const filteredTransfers = useMemo(() => transfers.filter((t) => {
+    if (transferFilterStatus && t.status !== transferFilterStatus) return false;
+    if (!transferSearch.trim()) return true;
+    const q = transferSearch.toLowerCase();
+    return (
+      (t.transfer_number && t.transfer_number.toLowerCase().includes(q)) ||
+      (t.from_branch_name && t.from_branch_name.toLowerCase().includes(q)) ||
+      (t.to_branch_name && t.to_branch_name.toLowerCase().includes(q)) ||
+      (t.created_by_name && t.created_by_name.toLowerCase().includes(q))
+    );
+  }), [transfers, transferFilterStatus, transferSearch]);
+  const transferSortAccessors = useMemo(() => ({
+    transfer_number: (row) => row.transfer_number || "",
+    route: (row) => isStaff
+      ? (String(row.from_branch_id) === String(context.session?.branch_id || context.session?.branchId) ? `To ${row.to_branch_name}` : `From ${row.from_branch_name}`)
+      : `${row.from_branch_name} → ${row.to_branch_name}`,
+    status: (row) => row.status || "",
+    created_at: (row) => row.created_at || "",
+    created_by_name: (row) => row.created_by_name || "Staff",
+    received_by_name: (row) => row.received_by_name || ""
+  }), [isStaff, context.session?.branch_id, context.session?.branchId]);
+  const { sortedRows: sortedTransfers, sort: transferSort, toggleSort: toggleTransferSort } =
+    useTableSort(filteredTransfers, transferSortAccessors, () => setTransferPage(1));
+
+  const filteredReturns = useMemo(() => returnsList.filter((r) => {
+    if (returnTypeFilter && r.return_type !== returnTypeFilter) return false;
+    if (!returnSearch.trim()) return true;
+    const q = returnSearch.toLowerCase();
+    return (
+      (r.return_number && r.return_number.toLowerCase().includes(q)) ||
+      (r.branch_name && r.branch_name.toLowerCase().includes(q)) ||
+      (r.reason && r.reason.toLowerCase().includes(q)) ||
+      (r.created_by_name && r.created_by_name.toLowerCase().includes(q))
+    );
+  }), [returnsList, returnTypeFilter, returnSearch]);
+  const returnSortAccessors = useMemo(() => ({
+    return_number: (row) => row.return_number || "",
+    total_refund_amount: (row) => Number(row.total_refund_amount || 0),
+    return_type: (row) => row.return_type || "",
+    reason: (row) => row.reason || "",
+    branch_name: (row) => row.branch_name || "",
+    return_date: (row) => row.return_date || "",
+    created_by_name: (row) => row.created_by_name || "Staff"
+  }), []);
+  const { sortedRows: sortedReturns, sort: returnSort, toggleSort: toggleReturnSort } =
+    useTableSort(filteredReturns, returnSortAccessors, () => setReturnPage(1));
 
   useEffect(() => {
     if (activeTab === "imei") {
@@ -1398,7 +1468,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                 <button
                   type="button"
                   className="ghost-btn btn-sm"
-                  onClick={() => exportToCSV("IMEI_Inventory", units, [], { omitBranch: isStaff })}
+                  onClick={() => exportToCSV("IMEI_Inventory", sortedUnits, [], { omitBranch: isStaff })}
                 >
                   Export CSV
                 </button>
@@ -1409,7 +1479,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
               const totalPages = Math.max(1, Math.ceil(units.length / imeiPageSize));
               const currentPage = Math.min(imeiPage, totalPages);
               const start = (currentPage - 1) * imeiPageSize;
-              const paginatedUnits = units.slice(start, start + imeiPageSize);
+              const paginatedUnits = sortedUnits.slice(start, start + imeiPageSize);
 
               return (
                 <>
@@ -1418,6 +1488,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "imei",
                         label: "IMEI",
+                        sortable: true,
                         priority: 1,
                         truncate: true,
                         tooltip: (unit) => unit.imei,
@@ -1426,6 +1497,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "model_name",
                         label: "Model",
+                        sortable: true,
                         priority: 1,
                         truncate: true,
                         tooltip: (unit) => `${unit.company || ""} ${unit.model_name || ""}`.trim(),
@@ -1445,6 +1517,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       ...(!isStaff ? [{
                         key: "branch_name",
                         label: "Branch",
+                        sortable: true,
                         priority: 3,
                         truncate: true,
                         render: (val) => val || "—"
@@ -1452,6 +1525,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "current_status",
                         label: "Status",
+                        sortable: true,
                         priority: 2,
                         width: "1%",
                         render: (val) => (
@@ -1463,6 +1537,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "cost_price",
                         label: "Cost Price",
+                        sortable: true,
                         priority: 3,
                         align: "right",
                         render: (val) => `PKR ${Number(val || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
@@ -1470,12 +1545,15 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "sale_price",
                         label: "Sale Price",
+                        sortable: true,
                         priority: 2,
                         align: "right",
                         render: (val) => `PKR ${Number(val || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
                       }
                     ]}
                     data={paginatedUnits}
+                    sort={imeiSort}
+                    onSort={toggleImeiSort}
                     keyField="id"
                     emptyMessage="No units found matching filter."
                     actions={(unit) => (
@@ -1892,7 +1970,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
             </div>
 
             {(() => {
-              const filtered = filteredProducts;
+              const filtered = sortedProducts;
 
               const totalPages = Math.max(1, Math.ceil(filtered.length / productPageSize));
               const currentPage = Math.min(productPage, totalPages);
@@ -1906,6 +1984,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "name",
                         label: "Product",
+                        sortable: true,
                         priority: 1,
                         truncate: true,
                         tooltip: (p) => p.name,
@@ -1922,6 +2001,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "category_name",
                         label: "Category",
+                        sortable: true,
                         priority: 3,
                         truncate: true,
                         render: (val) => val || "General"
@@ -1929,6 +2009,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "avg_cost",
                         label: "Avg Cost",
+                        sortable: true,
                         priority: 2,
                         align: "right",
                         render: (val, p) => (
@@ -1945,6 +2026,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "stock_value",
                         label: "Stock Value",
+                        sortable: true,
                         priority: 3,
                         align: "right",
                         render: (val) => `PKR ${Number(val || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
@@ -1952,6 +2034,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "sale_price",
                         label: "Retail Price",
+                        sortable: true,
                         priority: 2,
                         align: "right",
                         render: (val) => `PKR ${Number(val || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
@@ -1959,6 +2042,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "opening_stock",
                         label: "Opening Stock",
+                        sortable: true,
                         priority: 4,
                         render: (_, p) =>
                           Number(p.opening_stock_quantity || 0) > 0 ? (
@@ -1984,6 +2068,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "stock_quantity",
                         label: isStaff ? "Stock" : "Branch Stock",
+                        sortable: true,
                         priority: 2,
                         render: (val, p) =>
                           productBranchId ? (
@@ -2001,6 +2086,8 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       }
                     ]}
                     data={paginated}
+                    sort={catalogSort}
+                    onSort={toggleCatalogSort}
                     keyField="id"
                     emptyMessage="No products found."
                     actionsWidth="90px"
@@ -2250,7 +2337,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
               </thead>
               <tbody>
                 {catalogRows.map((row, index) => (
-                  <tr key={filteredProducts[index]?.id ?? index}>
+                  <tr key={sortedProducts[index]?.id ?? index}>
                     {catalogCols.map((col) => (
                       <td key={col.key} style={{ textAlign: col.align || "left" }}>
                         {row[col.key] === "" || row[col.key] == null
@@ -3054,17 +3141,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
             </div>
 
             {(() => {
-              const filtered = transfers.filter((t) => {
-                if (transferFilterStatus && t.status !== transferFilterStatus) return false;
-                if (!transferSearch.trim()) return true;
-                const q = transferSearch.toLowerCase();
-                return (
-                  (t.transfer_number && t.transfer_number.toLowerCase().includes(q)) ||
-                  (t.from_branch_name && t.from_branch_name.toLowerCase().includes(q)) ||
-                  (t.to_branch_name && t.to_branch_name.toLowerCase().includes(q)) ||
-                  (t.created_by_name && t.created_by_name.toLowerCase().includes(q))
-                );
-              });
+              const filtered = sortedTransfers;
 
               const totalPages = Math.max(1, Math.ceil(filtered.length / transferPageSize));
               const currentPage = Math.min(transferPage, totalPages);
@@ -3078,6 +3155,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "transfer_number",
                         label: "Transfer #",
+                        sortable: true,
                         priority: 1,
                         truncate: true,
                         tooltip: (t) => t.transfer_number,
@@ -3086,6 +3164,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "route",
                         label: "Route",
+                        sortable: true,
                         priority: 1,
                         truncate: true,
                         tooltip: (t) => isStaff
@@ -3098,6 +3177,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "status",
                         label: "Status",
+                        sortable: true,
                         priority: 2,
                         width: "1%",
                         render: (val) => (
@@ -3109,12 +3189,14 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "created_at",
                         label: "Date",
+                        sortable: true,
                         priority: 3,
                         render: (val) => new Date(val).toLocaleDateString()
                       },
                       {
                         key: "created_by_name",
                         label: "Dispatched By",
+                        sortable: true,
                         priority: 3,
                         truncate: true,
                         render: (val) => val || "Staff"
@@ -3122,12 +3204,15 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "received_by_name",
                         label: "Received By",
+                        sortable: true,
                         priority: 3,
                         truncate: true,
                         render: (val) => val || "—"
                       }
                     ]}
                     data={paginated}
+                    sort={transferSort}
+                    onSort={toggleTransferSort}
                     keyField="id"
                     emptyMessage="No transfer records found."
                     actions={(t) => (
@@ -3481,17 +3566,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
             </div>
 
             {(() => {
-              const filtered = returnsList.filter((r) => {
-                if (returnTypeFilter && r.return_type !== returnTypeFilter) return false;
-                if (!returnSearch.trim()) return true;
-                const q = returnSearch.toLowerCase();
-                return (
-                  (r.return_number && r.return_number.toLowerCase().includes(q)) ||
-                  (r.branch_name && r.branch_name.toLowerCase().includes(q)) ||
-                  (r.reason && r.reason.toLowerCase().includes(q)) ||
-                  (r.created_by_name && r.created_by_name.toLowerCase().includes(q))
-                );
-              });
+              const filtered = sortedReturns;
 
               const totalPages = Math.max(1, Math.ceil(filtered.length / returnPageSize));
               const currentPage = Math.min(returnPage, totalPages);
@@ -3505,6 +3580,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "return_number",
                         label: "Return #",
+                        sortable: true,
                         priority: 1,
                         truncate: true,
                         tooltip: (r) => r.return_number,
@@ -3513,6 +3589,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "total_refund_amount",
                         label: "Refund Amount",
+                        sortable: true,
                         priority: 1,
                         align: "right",
                         render: (val) => <strong>PKR {Number(val || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
@@ -3520,6 +3597,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "return_type",
                         label: "Type",
+                        sortable: true,
                         priority: 2,
                         width: "1%",
                         render: (val) => <span className="status-pill">{val}</span>
@@ -3527,6 +3605,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "reason",
                         label: "Reason",
+                        sortable: true,
                         priority: 2,
                         truncate: true,
                         tooltip: (r) => r.reason,
@@ -3535,6 +3614,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       ...(!isStaff ? [{
                         key: "branch_name",
                         label: "Branch",
+                        sortable: true,
                         priority: 3,
                         truncate: true,
                         render: (val) => val || "—"
@@ -3542,18 +3622,22 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                       {
                         key: "return_date",
                         label: "Date",
+                        sortable: true,
                         priority: 3,
                         render: (val) => new Date(val).toLocaleDateString()
                       },
                       {
                         key: "created_by_name",
                         label: "Processed By",
+                        sortable: true,
                         priority: 4,
                         truncate: true,
                         render: (val) => val || "Staff"
                       }
                     ]}
                     data={paginated}
+                    sort={returnSort}
+                    onSort={toggleReturnSort}
                     keyField="id"
                     emptyMessage="No return records found."
                   />
