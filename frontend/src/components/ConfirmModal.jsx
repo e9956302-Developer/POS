@@ -15,7 +15,18 @@ export function ConfirmModal({
   children
 }) {
   const { isUrdu, isRtl } = useLanguage();
+  const dialogRef = useRef(null);
+  const cancelBtnRef = useRef(null);
   const confirmBtnRef = useRef(null);
+  const onCancelRef = useRef(onCancel);
+
+  // Callers commonly pass an inline onCancel, so its identity changes on
+  // every parent render (for example, each keystroke in a Reason field).
+  // Keep the latest callback for Escape without letting that identity
+  // change rerun the initial-focus effect and steal focus while typing.
+  useEffect(() => {
+    onCancelRef.current = onCancel;
+  }, [onCancel]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -23,20 +34,41 @@ export function ConfirmModal({
     function handleKeyDown(e) {
       if (e.key === "Escape") {
         e.preventDefault();
-        onCancel();
+        onCancelRef.current?.();
       }
     }
 
     document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    // Focus only when the popup opens. Rerenders while it stays open --
+    // typing, busy state, confirm becoming enabled, or a new inline
+    // callback -- must never move focus away from the user.
     const timer = setTimeout(() => {
-      confirmBtnRef.current?.focus();
+      const editableField = dialogRef.current?.querySelector(
+        [
+          'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not(:disabled):not([readonly])',
+          "textarea:not(:disabled):not([readonly])",
+          "select:not(:disabled)",
+          '[contenteditable="true"]'
+        ].join(", ")
+      );
+
+      if (editableField) {
+        editableField.focus();
+      } else if (confirmBtnRef.current && !confirmBtnRef.current.disabled) {
+        confirmBtnRef.current.focus();
+      } else {
+        cancelBtnRef.current?.focus();
+      }
     }, 40);
 
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      clearTimeout(timer);
-    };
-  }, [isOpen, onCancel]);
+    return () => clearTimeout(timer);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -66,6 +98,7 @@ export function ConfirmModal({
       }}
     >
       <div
+        ref={dialogRef}
         className="modal-dialog"
         onClick={(e) => e.stopPropagation()}
         style={{
@@ -138,6 +171,7 @@ export function ConfirmModal({
           }}
         >
           <button
+            ref={cancelBtnRef}
             type="button"
             className="secondary-btn"
             onClick={onCancel}
