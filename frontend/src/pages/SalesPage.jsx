@@ -65,6 +65,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
   const defaultBranchId = context.session?.branch_id || context.session?.branchId || "";
   const shopName = context?.companyName || context?.session?.business_name || context?.session?.businessName || "DigitalMarkaz360";
   const companyLogo = context?.companyLogo || context?.session?.business_logo || context?.session?.logo_url || context?.session?.businessLogo || (typeof window !== "undefined" && window.__POS_COMPANY_LOGO__) || null;
+  const receiptFooter = String(context?.receiptFooter || context?.session?.receiptFooter || context?.session?.receipt_footer || (typeof window !== "undefined" && window.__POS_RECEIPT_FOOTER__) || "").trim();
 
   // Permission checks
   const canCreate = context.can ? context.can("sales", "create") : true;
@@ -3418,6 +3419,9 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                   <div style={{ textAlign: "center", fontSize: "0.72rem", color: "#333" }}>
                     <div>{isUrdu ? "آپ کی خریداری کا شکریہ!" : "Thank you for your purchase"}</div>
                     <div>{isUrdu ? "وارنٹی کلیم کیلئے رسید ضروری ہے۔" : "Exchange/warranty claims valid with receipt."}</div>
+                    {receiptFooter && (
+                      <div style={{ marginTop: "4px", whiteSpace: "pre-line", overflowWrap: "break-word" }}>{receiptFooter}</div>
+                    )}
                     <div style={{ marginTop: "4px", fontSize: "0.68rem" }}>DigitalMarkaz360 POS & ERP</div>
                   </div>
                 </div>
@@ -3535,6 +3539,9 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                       )}
                     </div>
                   </div>
+                  {receiptFooter && (
+                    <div style={{ marginTop: "1.25rem", textAlign: "center", fontSize: "0.85rem", color: "var(--muted)", whiteSpace: "pre-line", overflowWrap: "break-word" }}>{receiptFooter}</div>
+                  )}
                 </div>
               )}
             </div>

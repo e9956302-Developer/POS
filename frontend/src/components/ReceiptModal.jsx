@@ -21,6 +21,7 @@ export function ReceiptModal({
   defaultMode = "thermal",
   shopName: propShopName = "",
   companyLogo: propCompanyLogo = "",
+  receiptFooter: propReceiptFooter = "",
   onRecordPayment = null
 }) {
   const { isRtl, isUrdu } = useLanguage();
@@ -61,6 +62,10 @@ export function ReceiptModal({
     data.businessLogo ||
     (typeof window !== "undefined" && window.__POS_COMPANY_LOGO__) ||
     null;
+  const receiptFooter = String(
+    propReceiptFooter || data.receipt_footer || data.receiptFooter ||
+    (typeof window !== "undefined" && window.__POS_RECEIPT_FOOTER__) || ""
+  ).trim();
   const branchName = data.branch_name || data.branchName || "Main Branch";
   const branchPhone = data.branch_phone || data.branchPhone || "";
   const storePhone = branchPhone || data.company_phone || data.companyPhone || data.business_phone || data.businessPhone || (typeof window !== "undefined" && window.__POS_COMPANY_PHONE__) || "";
@@ -573,6 +578,9 @@ export function ReceiptModal({
                     <div>Not responsible for unclaimed devices after 30 days.</div>
                   </>
                 )}
+                {receiptFooter && (
+                  <div style={{ marginTop: "4px", whiteSpace: "pre-line", overflowWrap: "break-word" }}>{receiptFooter}</div>
+                )}
                 <div style={{ marginTop: "4px", fontSize: "0.65rem", color: "#777" }}>
                   DigitalMarkaz360 POS & Multi-Branch Cloud ERP
                 </div>
@@ -819,6 +827,9 @@ export function ReceiptModal({
                   <span style={{ fontSize: "0.82rem", color: "#475569" }}>Authorized Store Stamp</span>
                 </div>
               </div>
+              {receiptFooter && (
+                <div style={{ marginTop: "1.25rem", textAlign: "center", fontSize: "0.85rem", color: "#334155", whiteSpace: "pre-line", overflowWrap: "break-word" }}>{receiptFooter}</div>
+              )}
             </div>
           )}
         </div>
