@@ -2,7 +2,7 @@ import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest, validationFailed } from "../../utils/http.js";
 import { withTransaction, query } from "../../db/pool.js";
-import { assertBranchAccess, businessScopeCondition, businessScopeParams, requirePermission } from "../../middleware/auth.js";
+import { assertBranchAccess, businessScopeCondition, businessScopeParams, requirePermission, resolveBranchForUser } from "../../middleware/auth.js";
 import { buildInvoiceNumber } from "../../utils/invoice.js";
 import { createAuditLog } from "../../services/audit.js";
 import { requireVoidReason, assertNoAllocatedVoucherPayments, assertNoReturns, reverseInitialBillPayment } from "../../services/voidEffects.js";
@@ -19,7 +19,7 @@ salesRouter.get(
     // from/startDate/dateFrom and to/endDate/dateTo; `period` (this_month,
     // last_month, this_quarter, last_quarter, this_year, custom) resolves
     // the same way as the report endpoints when no explicit dates are sent.
-    const branchId = req.query.branchId ?? req.query.branch_id;
+    const branchId = resolveBranchForUser(req.user, req.query.branchId ?? req.query.branch_id);
     let from = req.query.from ?? req.query.startDate ?? req.query.dateFrom;
     let to = req.query.to ?? req.query.endDate ?? req.query.dateTo;
     if (period && !from && !to) {
@@ -147,7 +147,7 @@ salesRouter.post(
   requirePermission("sales", "create"),
   asyncHandler(async (req, res) => {
     const {
-      branchId,
+      branchId: requestedBranchId,
       customerId,
       quickCustomer,
       saleDate,
@@ -161,6 +161,7 @@ salesRouter.post(
       notes,
       items
     } = req.body;
+    const branchId = resolveBranchForUser(req.user, requestedBranchId);
 
     if (!branchId || !saleDate || !paymentMethod || !Array.isArray(items) || items.length === 0) {
       throw badRequest("branchId, saleDate, paymentMethod and items are required");

@@ -276,7 +276,7 @@ export function ReceiptModal({
                     </div>
                   )}
                 </div>
-                <div style={{ fontSize: "0.80rem", fontWeight: 600 }}>Branch: {branchName}</div>
+                <div style={{ fontSize: "0.80rem", fontWeight: 600 }}>{branchName}</div>
                 {storePhone && <div style={{ fontSize: "0.74rem", color: "#222" }}>Tel: {storePhone}</div>}
                 <div style={{ fontSize: "0.70rem", color: "#444" }}>POS Billing & Inventory Management</div>
                 <div style={{ margin: "4px 0", borderBottom: "1px dashed #000" }} />
@@ -614,7 +614,7 @@ export function ReceiptModal({
                     )}
                   </div>
                   <div style={{ color: "#2563eb", fontWeight: 600, fontSize: "0.90rem" }}>
-                    Branch: {branchName}
+                    {branchName}
                   </div>
                   {storePhone && (
                     <div style={{ fontSize: "0.82rem", color: "#334155", fontWeight: "600" }}>

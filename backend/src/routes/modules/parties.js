@@ -7,6 +7,7 @@ import {
   businessScopeCondition,
   businessScopeParams,
   dateValue,
+  isSingleBranchStaff,
   requirePermission
 } from "../../middleware/auth.js";
 
@@ -93,14 +94,15 @@ partiesRouter.post(
     if (!name || !partyType) {
       throw badRequest("Name and partyType are required");
     }
-    if (branchId) {
-      await assertBranchAccess(req.user, branchId);
+    const effectiveBranchId = isSingleBranchStaff(req.user) ? req.user.branch_id : (branchId || null);
+    if (effectiveBranchId) {
+      await assertBranchAccess(req.user, effectiveBranchId);
     }
 
     let result;
     const insertPayload = {
       businessId: req.user.business_id,
-      branchId: branchId || null,
+      branchId: effectiveBranchId,
       partyType,
       name: name.trim(),
       contactPerson: contactPerson || contact_person || null,
@@ -158,9 +160,12 @@ partiesRouter.put(
   requirePermission("parties", "edit"),
   asyncHandler(async (req, res) => {
     const [existing] = await query(
-      "SELECT id FROM parties WHERE id = :id AND business_id = :businessId",
+      "SELECT id, branch_id FROM parties WHERE id = :id AND business_id = :businessId",
       { id: req.params.id, businessId: req.user.business_id }
     );
+    if (existing && isSingleBranchStaff(req.user) && existing.branch_id && Number(existing.branch_id) !== Number(req.user.branch_id)) {
+      throw badRequest("Party not found");
+    }
     if (!existing) {
       throw badRequest("Party not found");
     }
@@ -195,7 +200,10 @@ partiesRouter.put(
       updates.push("party_type = :partyType");
       params.partyType = partyType;
     }
-    if (branchId !== undefined) {
+    if (isSingleBranchStaff(req.user)) {
+      updates.push("branch_id = :branchId");
+      params.branchId = req.user.branch_id;
+    } else if (branchId !== undefined) {
       updates.push("branch_id = :branchId");
       params.branchId = branchId || null;
     }

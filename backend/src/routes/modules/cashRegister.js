@@ -2,7 +2,7 @@ import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest, todayString } from "../../utils/http.js";
 import { query } from "../../db/pool.js";
-import { assertBranchAccess, requirePermission } from "../../middleware/auth.js";
+import { assertBranchAccess, requirePermission, resolveBranchForUser } from "../../middleware/auth.js";
 
 export const cashRegisterRouter = Router();
 
@@ -81,7 +81,8 @@ cashRegisterRouter.post(
   "/open",
   requirePermission("cash_register", "create"),
   asyncHandler(async (req, res) => {
-    const { branchId, businessDate = todayString(), openingCash = 0, notes } = req.body;
+    const { businessDate = todayString(), openingCash = 0, notes } = req.body;
+    const branchId = resolveBranchForUser(req.user, req.body.branchId);
     await assertBranchAccess(req.user, branchId);
 
     const result = await query(
@@ -107,7 +108,8 @@ cashRegisterRouter.post(
   "/close",
   requirePermission("cash_register", "close"),
   asyncHandler(async (req, res) => {
-    const { branchId, businessDate = todayString(), actualCash, notes } = req.body;
+    const { businessDate = todayString(), actualCash, notes } = req.body;
+    const branchId = resolveBranchForUser(req.user, req.body.branchId);
     if (actualCash === undefined || actualCash === null || Number(actualCash) < 0) {
       throw badRequest("actualCash is required");
     }

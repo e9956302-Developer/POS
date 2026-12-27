@@ -279,7 +279,7 @@ export function ClassicLayout({
                               <span className="sidebar-package-name" title={pkg.name}>
                                 {pkg.name}
                               </span>
-                              {pkg.branchCount > 1 && (
+                              {!isBranchPortal && pkg.branchCount > 1 && (
                                 <span className="sidebar-package-branches">({pkg.branchCount} br)</span>
                               )}
                             </div>
@@ -343,36 +343,6 @@ export function ClassicLayout({
                   )}
                 </div>
 
-                {isBranchPortal && (
-                  <div className="top-branch-row">
-                    <span className="top-branch-prefix">{t("common.branch", "Branch")}:</span>
-                    {canSwitchBranch ? (
-                      <select
-                        className="top-branch-select"
-                        value={currentBranchId || ""}
-                        onChange={(e) => handleSwitchBranch(e.target.value)}
-                        title={`Active branch: ${currentBranchName}`}
-                      >
-                        {branches.map((b) => {
-                          const isBranchExp =
-                            b.is_expired ||
-                            b.isExpired ||
-                            b.effective_status === "expired" ||
-                            b.subscription_status === "expired";
-                          return (
-                            <option key={b.id} value={b.id} disabled={isBranchExp}>
-                              {b.name} {b.code ? `(${b.code})` : ""}{isBranchExp ? " [Expired]" : ""}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    ) : (
-                      <span className="top-branch-text" title={`Branch: ${currentBranchName}`}>
-                        {currentBranchName}
-                      </span>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
           </div>

@@ -676,7 +676,7 @@ export function MonthlySalaryForm({
             checked={recordAsExpense}
             onChange={(e) => setRecordAsExpense(e.target.checked)}
           />
-          Automatically record net salary as Branch Operational Expense
+          Automatically record net salary as operational expense
         </label>
       </div>
 

@@ -11,6 +11,7 @@ export function PartyLedgerModal({
   party,
   canCreatePayment = true,
   canDeletePayment = true,
+  hideBranch = false,
   refreshTrigger = 0,
   onOpenPaymentModal,
   onPaymentDeleted
@@ -533,6 +534,7 @@ export function PartyLedgerModal({
       </div>
 
       <PaymentDetailModal
+        hideBranch={hideBranch}
         isOpen={Boolean(detailPaymentId)}
         paymentId={detailPaymentId}
         onClose={() => setDetailPaymentId(null)}

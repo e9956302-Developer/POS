@@ -18,6 +18,7 @@ import {
 import { SessionExpiredModal } from "./components/SessionExpiredModal.jsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 import { useLanguage } from "./context/LanguageContext.jsx";
+import { isSingleBranchStaff } from "./utils/roles.js";
 
 // Landing lightening: portal pages, shell and portal-only modals load on
 // demand, so a landing visitor does not download the whole portal app.
@@ -337,6 +338,9 @@ export function getVisibleTabs(user) {
         });
         return { ...tab, subItems: filteredSubs };
       }
+      if (tab.key === "reports" && tab.subItems) {
+        return { ...tab, subItems: tab.subItems.filter((sub) => canUse(user, sub.key, "view")) };
+      }
       if (tab.key === "inventory" && tab.subItems) {
         const canViewInventory = canUse(user, "inventory", "view");
         const filteredSubs = tab.subItems.filter(() => canViewInventory);
@@ -519,12 +523,18 @@ export function canUse(user, pageKey, actionKey = "view") {
     return true;
   }
 
+  // Partner dividends are Company-Admin-only, even if an old saved
+  // permission grants reports/dividends to a Manager.
+  if (targetPage === "reports_dividends" || targetPage === "dividends") {
+    return false;
+  }
+
   // Global view allowances:
   if (targetPage === "notifications" && targetAction === "view") {
     return true;
   }
   if (targetPage === "branches" && targetAction === "view") {
-    return true;
+    return false;
   }
 
   // Staff roles (manager, cashier, etc.):
@@ -659,7 +669,7 @@ export { getThemeStorageKey, THEMES };
 import { ThemeSwitcher } from "./components/ThemeSwitcher.jsx";
 export { ThemeSwitcher };
 
-export function BranchSubscriptionExpiredScreen({ branch, expiredOn, onLogout }) {
+export function BranchSubscriptionExpiredScreen({ branch, expiredOn, onLogout, hideBranch = false }) {
   const formattedDate = expiredOn || "earlier";
   const branchName = branch?.name || branch?.branch_name || "This Branch";
   const branchCode = branch?.code || branch?.branch_code || "";
@@ -720,7 +730,7 @@ export function BranchSubscriptionExpiredScreen({ branch, expiredOn, onLogout })
             gap: "0.4rem"
           }}
         >
-          {branchName} {branchCode ? `(${branchCode})` : ""} — subscription expired
+          {hideBranch ? "Subscription expired" : `${branchName} ${branchCode ? `(${branchCode})` : ""} — subscription expired`}
         </span>
 
         <h2
@@ -731,7 +741,7 @@ export function BranchSubscriptionExpiredScreen({ branch, expiredOn, onLogout })
             color: "var(--text, #f1f5f9)"
           }}
         >
-          Branch Operations Paused
+          {hideBranch ? "Operations Paused" : "Branch Operations Paused"}
         </h2>
 
         <div
@@ -747,7 +757,7 @@ export function BranchSubscriptionExpiredScreen({ branch, expiredOn, onLogout })
           }}
         >
           <p style={{ margin: "0 0 0.5rem 0", fontWeight: 600 }}>
-            This branch's subscription expired on {formattedDate}.
+            {hideBranch ? `Subscription expired on ${formattedDate}.` : `This branch's subscription expired on ${formattedDate}.`}
           </p>
           <p style={{ margin: 0, color: "var(--text-muted, #94a3b8)" }}>
             All operations are paused. Please contact your Company Admin to renew.
@@ -1056,9 +1066,10 @@ function AppContent() {
   const userRole = roleName(session);
   const isTopAdmin = userRole === "top_admin";
   const isCompanyAdmin = ["business_super_admin", "admin"].includes(userRole);
-  const isBranchPortal = !isTopAdmin && !isCompanyAdmin;
+  const isBranchPortal = isSingleBranchStaff(session);
 
   const handleSwitchBranch = (newBranchId) => {
+    if (isBranchPortal) return; // staff are bound to their one branch
     const selected = branches.find((b) => String(b.id) === String(newBranchId));
     if (selected) {
       const isBranchExp =
@@ -1100,9 +1111,7 @@ function AppContent() {
     return branches;
   }, [branches, session, isTopAdmin, isCompanyAdmin]);
 
-  const canSwitchBranch = useMemo(() => {
-    return isBranchPortal && allocatedBranches && allocatedBranches.length > 1;
-  }, [isBranchPortal, allocatedBranches]);
+  const canSwitchBranch = false; // staff never switch; Company Admin uses page selectors
 
   const currentBranchId = useMemo(() => {
     if (session?.branch_id || session?.branchId) return session?.branch_id || session?.branchId;
@@ -1139,6 +1148,9 @@ function AppContent() {
       companyName,
       companyLogo,
       branches: allocatedBranches,
+      isTopAdmin,
+      isCompanyAdmin,
+      isSingleBranchStaff: isBranchPortal,
       models,
       setModels,
       parties,
@@ -1162,7 +1174,7 @@ function AppContent() {
       setError,
       clearError: () => setError("")
     }),
-    [session, companyName, companyLogo, allocatedBranches, models, parties, products, setProducts, theme, hasThemeAccess, hasLanguageAccess, error, language]
+    [session, companyName, companyLogo, allocatedBranches, isTopAdmin, isCompanyAdmin, isBranchPortal, models, parties, products, setProducts, theme, hasThemeAccess, hasLanguageAccess, error, language]
   );
 
   const [topNavParams, setTopNavParams] = useState({});
@@ -1951,6 +1963,7 @@ function AppContent() {
           branch={branchInfo}
           expiredOn={expiredOn}
           onLogout={handleLogout}
+          hideBranch={isSingleBranchStaff(session)}
         />
         {sessionExpiredData && (
           <SessionExpiredModal
@@ -2075,7 +2088,7 @@ function AppContent() {
             >
               <TriangleAlert size={18} strokeWidth={1.5} aria-hidden="true" />
               <div>
-                <strong>Subscription Expiring Soon:</strong> This branch's subscription expires on{" "}
+                <strong>Subscription Expiring Soon:</strong> Subscription expires on{" "}
                 {session.subscriptionPlan.currentPeriodEndsOn || `${session.subscriptionPlan.daysLeft} days`}.
               </div>
             </div>

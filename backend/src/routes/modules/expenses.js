@@ -8,7 +8,8 @@ import {
   assertBranchAccess,
   businessScopeCondition,
   businessScopeParams,
-  requirePermission
+  requirePermission,
+  resolveBranchForUser
 } from "../../middleware/auth.js";
 
 export const expensesRouter = Router();
@@ -23,7 +24,8 @@ function normalizeAccount(value) {
 expensesRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    const { branchId, from, to, search, category } = req.query;
+    const { from, to, search, category } = req.query;
+    const branchId = resolveBranchForUser(req.user, req.query.branchId);
     let sql = `
       SELECT e.*
       FROM expenses e
@@ -65,7 +67,8 @@ expensesRouter.post(
   "/batch",
   requirePermission("expenses", "create"),
   asyncHandler(async (req, res) => {
-    const { branchId, expenses } = req.body;
+    const { expenses } = req.body;
+    const branchId = resolveBranchForUser(req.user, req.body.branchId);
     if (!branchId || !Array.isArray(expenses) || expenses.length === 0) {
       throw badRequest("branchId and expenses are required");
     }
@@ -120,7 +123,8 @@ expensesRouter.post(
   "/",
   requirePermission("expenses", "create"),
   asyncHandler(async (req, res) => {
-    const { branchId, category, title, expenseDate, amount, notes, paymentMethod, account } = req.body;
+    const { category, title, expenseDate, amount, notes, paymentMethod, account } = req.body;
+    const branchId = resolveBranchForUser(req.user, req.body.branchId);
     if (!branchId || !category || !title || !expenseDate || !amount) {
       throw badRequest("branchId, category, title, expenseDate and amount are required");
     }
@@ -129,7 +133,7 @@ expensesRouter.post(
     const result = await query(
       `INSERT INTO expenses (branch_id, category, title, expense_date, amount, payment_method, account, notes, created_by)
        VALUES (:branchId, :category, :title, :expenseDate, :amount, :paymentMethod, :account, :notes, :createdBy)`,
-      { branchId, category, title, expenseDate, amount, paymentMethod: normalizeAccount(paymentMethod || account), account: normalizeAccount(account || paymentMethod), notes, createdBy: req.user.id }
+      { branchId, category, title, expenseDate, amount, paymentMethod: normalizeAccount(paymentMethod || account), account: normalizeAccount(account || paymentMethod), notes: notes || null, createdBy: req.user.id }
     );
 
     const [saved] = await query(`SELECT * FROM expenses WHERE id = :id`, { id: result.insertId });
@@ -152,7 +156,8 @@ expensesRouter.put(
       throw badRequest("Expense not found or deleted");
     }
 
-    const { category, title, expenseDate, amount, notes, branchId, paymentMethod, account } = req.body;
+    const { category, title, expenseDate, amount, notes, paymentMethod, account } = req.body;
+    const branchId = resolveBranchForUser(req.user, req.body.branchId);
     const targetBranchId = branchId ? Number(branchId) : expense.branch_id;
     if (branchId) {
       await assertBranchAccess(req.user, targetBranchId);

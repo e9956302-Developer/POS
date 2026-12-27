@@ -1,14 +1,15 @@
 import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { query } from "../../db/pool.js";
-import { businessScopeCondition, businessScopeParams } from "../../middleware/auth.js";
+import { businessScopeCondition, businessScopeParams, resolveBranchForUser } from "../../middleware/auth.js";
 
 export const inventoryRouter = Router();
 
 inventoryRouter.get(
   "/units",
   asyncHandler(async (req, res) => {
-    const { branchId, status, company, modelId, search } = req.query;
+    const { status, company, modelId, search } = req.query;
+    const branchId = resolveBranchForUser(req.user, req.query.branchId);
     let sql = `
       SELECT mu.*, mm.company, mm.model_name, mm.variant, mm.color, mm.storage
       FROM mobile_units mu

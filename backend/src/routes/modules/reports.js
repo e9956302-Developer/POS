@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { pool, query } from "../../db/pool.js";
-import { assertBranchAccess, businessScopeCondition, businessScopeParams, dateValue, isBusinessAdmin, requirePermission } from "../../middleware/auth.js";
+import { assertBranchAccess, businessScopeCondition, businessScopeParams, dateValue, isBusinessAdmin, isSingleBranchStaff, requirePermission } from "../../middleware/auth.js";
 import { badRequest } from "../../utils/http.js";
 import { countedCondition } from "../../services/voidEffects.js";
 import {
@@ -27,6 +27,7 @@ export const reportsRouter = Router();
 // another branch gets nothing (own-branch scope intersect requested branch),
 // and an admin can only ever see branches of their own business.
 function requestedBranchId(req) {
+  if (isSingleBranchStaff(req.user)) return req.user.branch_id;
   const raw = req.query.branchId ?? req.query.branch_id;
   if (raw === undefined || raw === null || raw === "" || raw === "all") return null;
   return raw;
@@ -362,7 +363,7 @@ reportsRouter.get(
 reportsRouter.get(
   "/pnl",
   asyncHandler(async (req, res) => {
-    let branchId = req.query.branchId;
+    let branchId = isSingleBranchStaff(req.user) ? req.user.branch_id : req.query.branchId;
     let branch = null;
     let branchCondition = "";
     const params = { businessId: req.user.business_id };

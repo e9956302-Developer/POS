@@ -8,6 +8,7 @@ export function PaymentDetailModal({
   paymentId,
   onClose,
   canDeletePayment = false,
+  hideBranch = false,
   onPaymentDeleted
 }) {
   const [loading, setLoading] = useState(false);
@@ -87,7 +88,7 @@ export function PaymentDetailModal({
               </h3>
               {payment && (
                 <span className="muted small">
-                  {payment.partyName} • {payment.branchName}
+                  {payment.partyName}{!hideBranch && payment.branchName ? ` • ${payment.branchName}` : ""}
                 </span>
               )}
             </div>
@@ -126,10 +127,12 @@ export function PaymentDetailModal({
                   <span className="muted small" style={{ display: "block" }}>{isReceipt ? "Customer" : "Supplier"}</span>
                   <strong>{payment.partyName}</strong>
                 </div>
+                {!hideBranch && (
                 <div>
                   <span className="muted small" style={{ display: "block" }}>Branch</span>
                   <strong>{payment.branchName}</strong>
                 </div>
+                )}
                 <div>
                   <span className="muted small" style={{ display: "block" }}>Payment Date</span>
                   <strong>{payment.paymentDate}</strong>

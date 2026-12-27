@@ -2,7 +2,7 @@ import { Router } from "express";
 import { query, withTransaction } from "../../db/pool.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest } from "../../utils/http.js";
-import { assertBranchAccess, isBusinessAdmin, requirePermission } from "../../middleware/auth.js";
+import { assertBranchAccess, assertTransferDestinationAccess, isBusinessAdmin, isSingleBranchStaff, requirePermission } from "../../middleware/auth.js";
 import { buildInvoiceNumber } from "../../utils/invoice.js";
 import { broadcastNotification } from "./notifications.js";
 import { stockInAtRate, stockOutAtAverage } from "../../services/avgCost.js";
@@ -56,6 +56,34 @@ transfersRouter.get(
 );
 
 transfersRouter.get(
+  "/destinations",
+  asyncHandler(async (req, res) => {
+    if (req.user.role_name === "top_admin") {
+      const error = new Error("Top admin cannot access tenant branch data");
+      error.status = 403;
+      throw error;
+    }
+    const rows = await query(
+      `SELECT b.id, b.name, b.code
+       FROM branches b
+       JOIN branch_subscriptions bs ON bs.branch_id = b.id
+       WHERE b.business_id = :businessId
+         AND b.is_active = 1
+         AND bs.status IN ('active', 'trialing', 'grace')
+         AND (CASE WHEN bs.status = 'grace' THEN COALESCE(bs.grace_ends_on, bs.current_period_ends_on, bs.trial_ends_on) ELSE COALESCE(bs.current_period_ends_on, bs.trial_ends_on) END IS NULL
+              OR CASE WHEN bs.status = 'grace' THEN COALESCE(bs.grace_ends_on, bs.current_period_ends_on, bs.trial_ends_on) ELSE COALESCE(bs.current_period_ends_on, bs.trial_ends_on) END >= CURDATE())
+         AND (:ownBranchId IS NULL OR b.id <> :ownBranchId)
+       ORDER BY b.name`,
+      {
+        businessId: req.user.business_id,
+        ownBranchId: isSingleBranchStaff(req.user) ? req.user.branch_id : null
+      }
+    );
+    res.json(rows);
+  })
+);
+
+transfersRouter.get(
   "/:id",
   asyncHandler(async (req, res) => {
     const [transfer] = await query(
@@ -74,6 +102,16 @@ transfersRouter.get(
     );
 
     if (!transfer) {
+      const error = new Error("Transfer not found");
+      error.status = 404;
+      throw error;
+    }
+
+    if (
+      isSingleBranchStaff(req.user) &&
+      Number(transfer.from_branch_id) !== Number(req.user.branch_id) &&
+      Number(transfer.to_branch_id) !== Number(req.user.branch_id)
+    ) {
       const error = new Error("Transfer not found");
       error.status = 404;
       throw error;
@@ -100,10 +138,14 @@ transfersRouter.post(
   "/",
   requirePermission("inventory", "create"),
   asyncHandler(async (req, res) => {
-    const { fromBranchId, toBranchId, items = [], notes } = req.body;
+    const { items = [], notes } = req.body;
+    const toBranchId = req.body.toBranchId || req.body.destinationBranchId;
+    const fromBranchId = isSingleBranchStaff(req.user)
+      ? req.user.branch_id
+      : (req.body.fromBranchId || req.body.sourceBranchId);
 
     if (!fromBranchId || !toBranchId) {
-      throw badRequest("fromBranchId and toBranchId are required");
+      throw badRequest("Destination branch is required");
     }
 
     if (Number(fromBranchId) === Number(toBranchId)) {
@@ -115,7 +157,7 @@ transfersRouter.post(
     }
 
     await assertBranchAccess(req.user, fromBranchId);
-    await assertBranchAccess(req.user, toBranchId);
+    await assertTransferDestinationAccess(req.user, toBranchId);
 
     const transferId = await withTransaction(async (connection) => {
       // 1. Create transfer record

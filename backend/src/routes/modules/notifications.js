@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { query } from "../../db/pool.js";
-import { assertBranchAccess, businessScopeCondition, businessScopeParams } from "../../middleware/auth.js";
+import { assertBranchAccess, businessScopeCondition, businessScopeParams, resolveBranchForUser } from "../../middleware/auth.js";
 
 export const notificationsRouter = Router();
 
@@ -48,7 +48,7 @@ notificationsRouter.get("/stream", (req, res) => {
 notificationsRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    const branchId = req.query.branchId;
+    const branchId = resolveBranchForUser(req.user, req.query.branchId);
     if (branchId) {
       await assertBranchAccess(req.user, branchId);
     }
