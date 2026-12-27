@@ -1143,11 +1143,13 @@ function AppContent() {
   const companyCode = session?.business_code || session?.businessCode || (isTopAdmin ? "ROOT" : "");
   const companyLogo = session?.business_logo || session?.logo_url || session?.businessLogo || null;
   const companyPhone = session?.business_phone || session?.businessPhone || session?.phone || "";
+  const receiptFooter = session?.receiptFooter || session?.receipt_footer || session?.business_receipt_footer || "";
 
   if (typeof window !== "undefined") {
     window.__POS_COMPANY_NAME__ = companyName;
     window.__POS_COMPANY_LOGO__ = companyLogo;
     window.__POS_COMPANY_PHONE__ = companyPhone;
+    window.__POS_RECEIPT_FOOTER__ = receiptFooter;
   }
 
   const context = useMemo(
@@ -1155,6 +1157,7 @@ function AppContent() {
       session,
       companyName,
       companyLogo,
+      receiptFooter,
       branches: allocatedBranches,
       isTopAdmin,
       isCompanyAdmin,
@@ -1182,7 +1185,7 @@ function AppContent() {
       setError,
       clearError: () => setError("")
     }),
-    [session, companyName, companyLogo, allocatedBranches, isTopAdmin, isCompanyAdmin, isBranchPortal, models, parties, products, setProducts, theme, hasThemeAccess, hasLanguageAccess, error, language]
+    [session, companyName, companyLogo, receiptFooter, allocatedBranches, isTopAdmin, isCompanyAdmin, isBranchPortal, models, parties, products, setProducts, theme, hasThemeAccess, hasLanguageAccess, error, language]
   );
 
   const [topNavParams, setTopNavParams] = useState({});
