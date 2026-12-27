@@ -1105,14 +1105,37 @@ partnersRouter.get(
       throw badRequest("Declaration not found");
     }
 
-    const lines = await query(
-      `SELECT ddl.*, p.name AS partner_name, p.phone AS partner_phone
+    // Previous remaining balance per partner: unpaid remainder on older
+    // (earlier-period) non-reversed declarations in the same branch, so
+    // the detail can show Previous Remaining and Total Remaining Payable
+    // beside this declaration's own figures without mixing them in.
+    const periodStart = dateValue(decl.period_start);
+    const rawLines = await query(
+      `SELECT ddl.*, p.name AS partner_name, p.phone AS partner_phone,
+              (SELECT COALESCE(SUM(prev.remaining_payable), 0)
+                 FROM dividend_declaration_lines prev
+                 JOIN dividend_declarations pdd ON pdd.id = prev.declaration_id
+                WHERE prev.partner_id = ddl.partner_id
+                  AND prev.branch_id = ddl.branch_id
+                  AND prev.business_id = ddl.business_id
+                  AND COALESCE(pdd.is_reversed, 0) = 0
+                  AND prev.status <> 'reversed'
+                  AND (pdd.period_start < ? OR (pdd.period_start = ? AND pdd.id < ?))
+              ) AS previous_remaining
        FROM dividend_declaration_lines ddl
        JOIN partners p ON p.id = ddl.partner_id
        WHERE ddl.declaration_id = ?
        ORDER BY ddl.share_percentage DESC, p.name ASC`,
-      [decl.id]
+      [periodStart, periodStart, decl.id, decl.id]
     );
+    const lines = rawLines.map((line) => {
+      const previousRemaining = round2(line.previous_remaining);
+      return {
+        ...line,
+        previous_remaining: previousRemaining,
+        total_remaining_payable: round2(previousRemaining + Number(line.remaining_payable || 0))
+      };
+    });
 
     const timeline = await query(
       `SELECT dhe.*, pt.name AS partner_name, u.full_name AS created_by_name

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { api } from "../api.js";
+import { dividendStatusLabel } from "../utils/dividends.js";
 import { Hourglass, X } from "lucide-react";
 
 function round2(n) {
@@ -122,6 +123,20 @@ export function PartnerDividendPayoutModal({
     return [...map.values()];
   }, [allDeclarationLines]);
   const visibleLines = showPaidRows ? openLines : openLines.filter((l) => Number(l.remaining_payable || 0) > 0);
+  // Previous balance = remaining on older declarations; the newest
+  // declaration line is the current one. FIFO allocation is unchanged.
+  const openRemainingLines = openLines.filter((l) => Number(l.remaining_payable || 0) > 0);
+  // Lines arrive oldest-period first, so the last remaining line is
+  // the latest declaration; every earlier remaining line is previous.
+  const latestLineId = openRemainingLines.length
+    ? openRemainingLines[openRemainingLines.length - 1].id
+    : null;
+  const previousRemaining = round2(
+    openRemainingLines
+      .filter((l) => l.id !== latestLineId)
+      .reduce((s, l) => s + Number(l.remaining_payable || 0), 0)
+  );
+  const latestRemaining = round2(totalRemaining - previousRemaining);
 
   const totalAllocated = useMemo(
     () => round2(openLines.reduce((s, l) => s + Number(l.appliedAmount || 0), 0)),
@@ -310,6 +325,13 @@ export function PartnerDividendPayoutModal({
                 <button type="button" className="secondary-btn btn-sm" onClick={handleResetFIFO}>Reset to FIFO</button>
               </span>
             </div>
+            {previousRemaining > 0 && (
+              <div className="muted small">
+                Previous Remaining Balance (older declarations): <strong>PKR {previousRemaining.toLocaleString()}</strong> ·
+                Latest Declaration Remaining: <strong>PKR {latestRemaining.toLocaleString()}</strong> ·
+                Total Remaining Payable: <strong>PKR {totalRemaining.toLocaleString()}</strong>
+              </div>
+            )}
             <div className="muted small">
               After this payout: Dividend Payable PKR {Math.max(0, totalRemaining - totalAllocated).toLocaleString()} ·
               Account balance PKR {accountBalance === null ? "—" : Math.max(0, accountBalance - Number(amountInput || 0)).toLocaleString()}
@@ -344,7 +366,7 @@ export function PartnerDividendPayoutModal({
                   <tbody>
                     {visibleLines.map((l) => (
                       <tr key={l.id}>
-                        <td><strong>{l.declaration_number}</strong></td>
+                        <td><strong>{l.declaration_number}</strong>{Number(l.remaining_payable || 0) > 0 && l.id !== latestLineId ? <><br /><span className="muted small">Previous balance</span></> : null}</td>
                         <td>{l.branch_name}</td>
                         <td>{l.period_start ? `${String(l.period_start).slice(0, 10)} to ${String(l.period_end).slice(0, 10)}` : "—"}</td>
                         <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{Number(l.share_percentage || 0).toFixed(2)}%</td>
@@ -353,7 +375,7 @@ export function PartnerDividendPayoutModal({
                         <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--warning)", fontWeight: 600 }}>
                           PKR {Number(l.remaining_payable).toLocaleString()}
                         </td>
-                        <td>{String(l.status || "").replaceAll("_", " ")}</td>
+                        <td>{dividendStatusLabel(l.status)}</td>
                         <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                           <input
                             type="number"

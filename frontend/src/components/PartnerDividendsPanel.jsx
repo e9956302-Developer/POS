@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { exportToCSV } from "../utils/export.js";
 import { formatReportDateTime } from "../utils/date.js";
+import { dividendStatusLabel, dividendHistoryTotals } from "../utils/dividends.js";
 import { PartnerDividendPayoutModal } from "./PartnerDividendPayoutModal.jsx";
 import { PartnerVoucherModal } from "./PartnerVoucherModal.jsx";
 import { ConfirmModal } from "./ConfirmModal.jsx";
@@ -103,10 +104,41 @@ export function PartnerDividendsPanel({
     !data?.legacyReviewBlocking
   );
 
+  // Refetch any open detail views so figures never stay frozen at
+  // pre-mutation values (payout success previously left the open
+  // declaration detail showing Paid 0 / Unpaid after a partial payout).
+  async function refreshOpenDetails() {
+    const jobs = [];
+    if (declarationDetail?.declaration?.id) {
+      jobs.push(
+        api.dividendDeclarationDetail(declarationDetail.declaration.id)
+          .then((detail) => setDeclarationDetail(detail))
+          .catch(() => {})
+      );
+    }
+    if (eventDetail?.event?.id) {
+      jobs.push(
+        api.dividendHistoryEvent(eventDetail.event.id)
+          .then((detail) => setEventDetail(detail))
+          .catch(() => {})
+      );
+    }
+    if (partnerHistory?.partner?.id) {
+      const partner = partnerHistory.partner;
+      jobs.push(
+        api.partnerDividendHistory(partner.id)
+          .then((detail) => setPartnerHistory({ partner, ...detail }))
+          .catch(() => {})
+      );
+    }
+    await Promise.all(jobs);
+  }
+
   async function reloadData() {
     setError("");
     setRefreshToken((value) => value + 1);
     await onRefresh?.();
+    await refreshOpenDetails();
   }
 
   async function resolveLegacy(row) {
@@ -192,7 +224,6 @@ export function PartnerDividendsPanel({
       await api.reverseDividendDeclaration(declaration.id, reason.trim());
       setMessage(`${declaration.declaration_number} reversed.`);
       await reloadData();
-      if (declarationDetail?.declaration?.id === declaration.id) await openDeclaration(declaration.id);
     } catch (err) {
       setError(err.message || "Failed to reverse declaration");
     } finally {
@@ -236,6 +267,13 @@ export function PartnerDividendsPanel({
       reportTitle: title
     });
   }
+
+  // History totals split by event kind — Declared and Paid must never
+  // be added together into one TOTAL.
+  const historyTotals = dividendHistoryTotals(history);
+  const historyTotalsText = historyTotals
+    .map((bucket) => `${bucket.label} ${money(bucket.total)}`)
+    .join(" · ");
 
   const financialRows = [
     ["Gross Sales", data?.financials?.grossSales],
@@ -461,7 +499,7 @@ export function PartnerDividendsPanel({
                 Declaration: item.declaration_number,
                 Branch: item.branch_name,
                 Period: item.period_label,
-                Status: item.status,
+                Status: dividendStatusLabel(item.status),
                 Declared: Number(item.total_declared || 0),
                 Retained: Number(item.retained_amount || 0)
               })),
@@ -482,7 +520,7 @@ export function PartnerDividendsPanel({
                   <td>{item.declaration_number}</td>
                   <td>{item.branch_name}</td>
                   <td>{item.period_label || `${dateLabel(item.period_start)} to ${dateLabel(item.period_end)}`}</td>
-                  <td>{String(item.status || "").replaceAll("_", " ")}</td>
+                  <td>{dividendStatusLabel(item.status)}</td>
                   <td className="num-cell">{money(item.total_declared)}</td>
                   <td style={{ display: "flex", gap: "0.5rem" }}>
                     <button type="button" className="ghost-btn btn-sm" onClick={() => openDeclaration(item.id)}>Details</button>
@@ -502,7 +540,7 @@ export function PartnerDividendsPanel({
           <div style={{ marginTop: "1rem", padding: "1rem", border: "1px solid var(--border)", borderRadius: "0.5rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem" }}>
               <div>
-                <h4>{declarationDetail.declaration?.declaration_number} — {declarationDetail.declaration?.status}</h4>
+                <h4>{declarationDetail.declaration?.declaration_number} — {dividendStatusLabel(declarationDetail.declaration?.status)}</h4>
                 <p className="muted small">
                   {dateLabel(declarationDetail.declaration?.period_start)} to {dateLabel(declarationDetail.declaration?.period_end)} · Declared {money(declarationDetail.declaration?.total_declared)} · Retained {money(declarationDetail.declaration?.retained_amount)}
                 </p>
@@ -521,7 +559,9 @@ export function PartnerDividendsPanel({
                       Declared: Number(line.declared_amount || 0),
                       Paid: Number(line.paid_amount || 0),
                       Remaining: Number(line.remaining_payable || 0),
-                      Status: line.status
+                      PreviousRemaining: Number(line.previous_remaining || 0),
+                      TotalRemainingPayable: Number(line.total_remaining_payable ?? line.remaining_payable ?? 0),
+                      Status: dividendStatusLabel(line.status)
                     })),
                     `Dividend Declaration ${declarationDetail.declaration?.declaration_number}`
                   )}
@@ -538,14 +578,16 @@ export function PartnerDividendsPanel({
             )}
             <div className="table-responsive">
               <table className="accounting-data-table" style={{ width: "100%" }}>
-                <thead><tr><th>Partner</th><th className="num-cell">Share</th><th className="num-cell">Allocated</th><th className="num-cell">Declared</th><th className="num-cell">Paid</th><th className="num-cell">Remaining</th><th>Status</th></tr></thead>
+                <thead><tr><th>Partner</th><th className="num-cell">Share</th><th className="num-cell">Allocated</th><th className="num-cell">Declared</th><th className="num-cell">Paid</th><th className="num-cell">Remaining</th><th className="num-cell">Previous Remaining</th><th className="num-cell">Total Remaining Payable</th><th>Status</th></tr></thead>
                 <tbody>
                   {(declarationDetail.lines || []).map((line) => (
                     <tr key={line.id}>
                       <td>{line.partner_name}</td><td className="num-cell">{Number(line.share_percentage).toFixed(2)}%</td>
                       <td className="num-cell">{money(line.allocated_amount)}</td><td className="num-cell">{money(line.declared_amount)}</td>
                       <td className="num-cell">{money(line.paid_amount)}</td><td className="num-cell">{money(line.remaining_payable)}</td>
-                      <td>{String(line.status || "").replaceAll("_", " ")}</td>
+                      <td className="num-cell">{money(line.previous_remaining)}</td>
+                      <td className="num-cell">{money(line.total_remaining_payable ?? line.remaining_payable)}</td>
+                      <td>{dividendStatusLabel(line.status)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -570,16 +612,28 @@ export function PartnerDividendsPanel({
               className="secondary-btn btn-sm"
               onClick={() => exportRows(
                 "Dividend_History",
-                history.map((event) => ({
-                  Date: formatReportDateTime(event.created_at),
-                  Branch: event.branch_name,
-                  Declaration: event.declaration_number,
-                  Partner: event.partner_name,
-                  Event: event.event_title,
-                  Voucher: event.voucher_number,
-                  Amount: Number(event.amount || 0),
-                  Notes: event.notes
-                })),
+                [
+                  ...history.map((event) => ({
+                    Date: formatReportDateTime(event.created_at),
+                    Branch: event.branch_name,
+                    Declaration: event.declaration_number,
+                    Partner: event.partner_name,
+                    Event: event.event_title,
+                    Voucher: event.voucher_number,
+                    Amount: Number(event.amount || 0),
+                    Notes: event.notes
+                  })),
+                  ...historyTotals.map((bucket) => ({
+                    Date: "",
+                    Branch: "",
+                    Declaration: "",
+                    Partner: "",
+                    Event: `TOTAL — ${bucket.label} (${history.length} records)`,
+                    Voucher: "",
+                    Amount: bucket.total,
+                    Notes: ""
+                  }))
+                ],
                 "Dividend History"
               )}
             >
@@ -604,7 +658,7 @@ export function PartnerDividendsPanel({
             <select value={historyEventType} onChange={(event) => setHistoryEventType(event.target.value)}>
               <option value="all">All events</option>
               {["dividend_declared", "loss_allocated", "dividend_paid_full", "dividend_paid_partial", "payout_reversed", "declaration_reversed"].map((type) => (
-                <option key={type} value={type}>{type.replaceAll("_", " ")}</option>
+                <option key={type} value={type}>{dividendStatusLabel(type)}</option>
               ))}
             </select>
           </label>
@@ -612,7 +666,7 @@ export function PartnerDividendsPanel({
             <select value={historyStatus} onChange={(event) => setHistoryStatus(event.target.value)}>
               <option value="all">All statuses</option>
               {["unpaid", "partially_paid", "paid", "loss_allocated", "reversed"].map((status) => (
-                <option key={status} value={status}>{status.replaceAll("_", " ")}</option>
+                <option key={status} value={status}>{dividendStatusLabel(status)}</option>
               ))}
             </select>
           </label>
@@ -621,7 +675,7 @@ export function PartnerDividendsPanel({
         </div>
         {(historyPartnerId !== "all" || historyDeclarationId !== "all" || historyEventType !== "all" || historyStatus !== "all" || historyFrom || historyTo) && (
           <div className="report-filtered-indicator no-print" role="status">
-            <span>Filtered — {history.length} record(s), total {money(history.reduce((sum, event) => sum + Number(event.amount || 0), 0))}. Rows, total and CSV show the filtered set only.</span>
+            <span>Filtered — {history.length} record(s){historyTotalsText ? `, ${historyTotalsText}` : ""}. Rows, totals and CSV show the filtered set only.</span>
             <button type="button" className="ghost-btn btn-sm" onClick={() => { setHistoryPartnerId("all"); setHistoryDeclarationId("all"); setHistoryEventType("all"); setHistoryStatus("all"); setHistoryFrom(""); setHistoryTo(""); }}>Clear filter</button>
           </div>
         )}
@@ -640,7 +694,14 @@ export function PartnerDividendsPanel({
               {!history.length && <tr><td colSpan={8}>No matching history events.</td></tr>}
             </tbody>
             {history.length > 0 && (
-              <tfoot><tr className="accounting-grand-total-row"><td colSpan={6}>TOTAL ({history.length} records)</td><td className="num-cell">{money(history.reduce((sum, event) => sum + Number(event.amount || 0), 0))}</td><td></td></tr></tfoot>
+              <tfoot>
+                {historyTotals.map((bucket, index) => (
+                  <tr key={bucket.key} className="accounting-grand-total-row">
+                    <td colSpan={6}>{index === 0 ? `TOTAL (${history.length} records) — ` : ""}{bucket.label}</td>
+                    <td className="num-cell">{money(bucket.total)}</td><td></td>
+                  </tr>
+                ))}
+              </tfoot>
             )}
           </table>
         </div>
@@ -706,7 +767,7 @@ export function PartnerDividendsPanel({
                     <td>{money(snapshot.declared_amount)}</td><td>{money(snapshot.paid_before)}</td>
                     <td>{money(snapshot.paid_in_event)}</td><td>{money(snapshot.paid_after)}</td>
                     <td>{money(snapshot.remaining_before)}</td><td>{money(snapshot.remaining_after)}</td>
-                    <td>{String(snapshot.status_after || "").replaceAll("_", " ")}</td>
+                    <td>{dividendStatusLabel(snapshot.status_after)}</td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -753,7 +814,7 @@ export function PartnerDividendsPanel({
                     <tr key={line.id}><td>{line.declaration_number}</td><td>{line.branch_name}</td>
                       <td>{dateLabel(line.period_start)} to {dateLabel(line.period_end)}</td>
                       <td>{money(line.declared_amount)}</td><td>{money(line.paid_amount)}</td>
-                      <td>{money(line.remaining_payable)}</td><td>{String(line.status || "").replaceAll("_", " ")}</td></tr>
+                      <td>{money(line.remaining_payable)}</td><td>{dividendStatusLabel(line.status)}</td></tr>
                   ))}</tbody>
                 </table>
               </div>
