@@ -208,7 +208,7 @@ test("wiring: shared handler installed; custom dropdowns clear selection on Esc"
 
 test("wiring: confirmation Esc cancels; Admin multi-close handler removed; menus close", () => {
   const confirm = read("../src/components/ConfirmModal.jsx");
-  assert.match(confirm, /e\.key === "Escape"[\s\S]*onCancel\(\)/);
+  assert.match(confirm, /e\.key === "Escape"[\s\S]*onCancelRef\.current\?\.\(\)/);
 
   const admin = read("../src/pages/AdminPage.jsx");
   assert.doesNotMatch(admin, /if \(deletingBranch\) setDeletingBranch\(null\)/);

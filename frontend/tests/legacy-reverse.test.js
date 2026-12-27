@@ -28,7 +28,7 @@ test("confirmation names voucher, partner, branch, amount; reason mandatory", ()
   assert.match(panel, /<span>Reason \*<\/span>/);
   // Esc = cancel comes from ConfirmModal's own Escape handler.
   const confirm = readFileSync(resolve(frontendRoot, "src/components/ConfirmModal.jsx"), "utf8");
-  assert.match(confirm, /e\.key === "Escape"[\s\S]*?onCancel\(\)/);
+  assert.match(confirm, /e\.key === "Escape"[\s\S]*?onCancelRef\.current\?\.\(\)/);
 });
 
 test("confirm calls existing reversal API, reloads, success/error in panel", () => {
