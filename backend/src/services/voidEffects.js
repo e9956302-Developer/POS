@@ -7,6 +7,65 @@ export function countedCondition(alias) {
   return `COALESCE(${alias}.is_deleted, 0) = 0`;
 }
 
+// Due reminders embed the bill balance in their message. Once a sale or
+// purchase is voided, that amount must never appear in notifications again:
+// the void deletes the bill's reminders (below), the scheduler only creates
+// reminders for counted bills, list/dashboard exclude any stale row with
+// this predicate, and the startup cleanup removes already-sent stale rows.
+// A due reminder is stale when its receivable/payable is gone (void deletes
+// the ledger row) or its bill is voided (legacy rows).
+export function staleVoidDueNotificationCondition(alias = "n") {
+  return `(
+    (${alias}.reference_type = 'receivable'
+      AND ${alias}.notification_type IN ('receivable_due', 'receivable_overdue')
+      AND NOT EXISTS (
+        SELECT 1 FROM receivables r
+        JOIN sale_orders so ON so.id = r.sale_order_id
+        WHERE r.id = ${alias}.reference_id AND ${countedCondition("so")}
+      ))
+    OR
+    (${alias}.reference_type = 'payable'
+      AND ${alias}.notification_type IN ('payable_due', 'payable_overdue')
+      AND NOT EXISTS (
+        SELECT 1 FROM payables pbl
+        JOIN purchase_orders po ON po.id = pbl.purchase_order_id
+        WHERE pbl.id = ${alias}.reference_id AND ${countedCondition("po")}
+      ))
+  )`;
+}
+
+export function visibleNotificationCondition(alias = "n") {
+  return `NOT ${staleVoidDueNotificationCondition(alias)}`;
+}
+
+// Delete a bill's due reminders inside the void/restore transaction, before
+// the receivable/payable row itself is deleted, so no orphan amount remains.
+export async function deleteBillDueNotifications(connection, { referenceType, billId }) {
+  if (referenceType === "receivable") {
+    const [result] = await connection.execute(
+      `DELETE n FROM notifications n
+       JOIN receivables r ON r.id = n.reference_id
+       WHERE n.reference_type = 'receivable'
+         AND n.notification_type IN ('receivable_due', 'receivable_overdue')
+         AND r.sale_order_id = ?`,
+      [billId]
+    );
+    return result.affectedRows || 0;
+  }
+  if (referenceType === "payable") {
+    const [result] = await connection.execute(
+      `DELETE n FROM notifications n
+       JOIN payables pbl ON pbl.id = n.reference_id
+       WHERE n.reference_type = 'payable'
+         AND n.notification_type IN ('payable_due', 'payable_overdue')
+         AND pbl.purchase_order_id = ?`,
+      [billId]
+    );
+    return result.affectedRows || 0;
+  }
+  throw badRequest(`Unknown due-notification reference type: ${referenceType}`);
+}
+
 export function requireVoidReason(body, label = "voiding this transaction") {
   const reason = String(body?.reason || "").trim();
   if (!reason) {
