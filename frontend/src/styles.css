@@ -13271,3 +13271,19 @@ table th {
 .contact-detail-actions{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center}
 .contact-detail-actions select{padding:.55rem .7rem;border:1px solid var(--border-strong);border-radius:.6rem;background:var(--surface);color:var(--text);font:inherit}
 @media (max-width:40rem){.contact-detail-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Product Catalog print/PDF: print-only full filtered table + letterhead */
+.catalog-print-only{display:none}
+@media print{
+  .catalog-screen-only{display:none!important}
+  .catalog-print-only{display:block;color:#18181b}
+  .catalog-print-letterhead{border-bottom:2px solid #18181b;margin-bottom:12px;padding-bottom:8px}
+  .catalog-print-letterhead h1{font-size:16pt;margin:0}
+  .catalog-print-letterhead h2{font-size:12pt;margin:2px 0 6px}
+  .catalog-print-letterhead p{margin:1px 0;font-size:9pt}
+  .catalog-print-table{width:100%;border-collapse:collapse;font-size:8.5pt}
+  .catalog-print-table th,.catalog-print-table td{border:1px solid #a1a1aa;padding:4px 6px}
+  .catalog-print-table thead{display:table-header-group}
+  .catalog-print-table tr{page-break-inside:avoid}
+  .catalog-print-total td{font-weight:700;border-top:2px solid #18181b}
+}

@@ -4,7 +4,9 @@ import { api } from "../api.js";
 import { PaginationBar } from "../components/PaginationBar.jsx";
 import { SectionCard } from "../components/SectionCard.jsx";
 import { PhoneQRTagModal } from "../components/PhoneQRTagModal.jsx";
-import { exportToCSV } from "../utils/export.js";
+import { exportToCSV, exportToExcel } from "../utils/export.js";
+import { buildCatalogRows, catalogColumns, catalogMetaLines, catalogTotals } from "../utils/catalogExport.js";
+import { formatReportDateTime } from "../utils/date.js";
 import { smoothScrollTo } from "../utils/scroll.js";
 import { AdaptiveTable } from "../components/AdaptiveTable.jsx";
 import { SearchableSelect } from "../components/SearchableSelect.jsx";
@@ -12,7 +14,7 @@ import { useLanguage } from "../context/LanguageContext.jsx";
 import { TableActionButton } from "../components/TableActionColumn.jsx";
 import { stripTrailingZeros } from "../utils/numberFormat.js";
 import { ConfirmModal } from "../components/ConfirmModal.jsx";
-import { Check, Info, Lock, Package, Pencil, Smartphone, Store, Trash2, TriangleAlert, X } from "lucide-react";
+import { Check, FileSpreadsheet, Info, Lock, Package, Pencil, Printer, Smartphone, Store, Trash2, TriangleAlert, X } from "lucide-react";
 
 function highlightMatch(text, query) {
   if (!text) return "";
@@ -69,6 +71,47 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
     if (context.products && context.products.length > 0) return context.products;
     return [];
   }, [products, context.products]);
+
+  // Catalog filtered set: category/branch are applied server-side in
+  // loadCatalog, search is applied here. Screen table (paginated),
+  // Export Excel and Print PDF (all matching records) share this set.
+  const filteredProducts = useMemo(() => {
+    if (!productSearch.trim()) return products;
+    const q = productSearch.toLowerCase();
+    return products.filter((p) =>
+      (p.name && p.name.toLowerCase().includes(q)) ||
+      (p.category_name && p.category_name.toLowerCase().includes(q)) ||
+      (p.item_type && p.item_type.toLowerCase().includes(q))
+    );
+  }, [products, productSearch]);
+
+  const catalogCols = useMemo(() => catalogColumns({ isStaff }), [isStaff]);
+  const catalogRows = useMemo(
+    () => buildCatalogRows(filteredProducts, { branchSelected: Boolean(productBranchId) }),
+    [filteredProducts, productBranchId]
+  );
+  const catalogTotal = useMemo(() => catalogTotals(catalogRows), [catalogRows]);
+  const selectedBranchName = (context.branches || []).find((b) => String(b.id) === String(productBranchId))?.name || "";
+  const selectedCategoryName = categories.find((c) => String(c.id) === String(selectedCategoryFilter))?.name || "";
+  const catalogMeta = catalogMetaLines({
+    companyName: shopName,
+    isStaff,
+    branchName: selectedBranchName,
+    search: productSearch,
+    categoryName: selectedCategoryName,
+    count: catalogTotal.count,
+    dateLabel: formatReportDateTime(new Date())
+  });
+
+  function handleExportCatalogExcel() {
+    exportToExcel("Product_Catalog_Stock_Levels", {
+      sheetName: "Catalog & Stock Levels",
+      metaLines: catalogMeta,
+      columns: catalogCols,
+      rows: catalogRows,
+      totals: catalogTotal
+    });
+  }
 
   const [productForm, setProductForm] = useState({
     name: "",
@@ -1690,7 +1733,22 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
           )}
 
           {activeTab === "products" && (
-          <SectionCard title={isStaff ? "Product Catalog & Stock Levels" : "Product Catalog & Branch Stock Levels"} subtitle="Current non-serialized inventory.">
+          <>
+          <div className="catalog-screen-only">
+          <SectionCard
+            title={isStaff ? "Product Catalog & Stock Levels" : "Product Catalog & Branch Stock Levels"}
+            subtitle="Current non-serialized inventory."
+            action={(
+              <div style={{ display: "flex", gap: "8px" }} className="no-print">
+                <button type="button" className="ghost-btn btn-sm" onClick={() => window.print()} disabled={!filteredProducts.length}>
+                  <Printer size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Print PDF
+                </button>
+                <button type="button" className="ghost-btn btn-sm" onClick={handleExportCatalogExcel} disabled={!filteredProducts.length}>
+                  <FileSpreadsheet size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Export Excel
+                </button>
+              </div>
+            )}
+          >
             <div className="form-grid" style={{ marginBottom: "1rem" }}>
               <label>
                 Search Products
@@ -1725,16 +1783,15 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
               </label>
             </div>
 
+            <p className="muted small" style={{ margin: "0 0 0.75rem" }}>
+              {catalogTotal.count} products
+              {catalogTotal.stockQty !== "" ? ` · Stock Qty ${Number(catalogTotal.stockQty).toLocaleString()}` : ""}
+              {` · Opening Qty ${Number(catalogTotal.openingQty).toLocaleString()}`}
+              {` · Stock Value PKR ${Number(catalogTotal.stockValue).toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
+            </p>
+
             {(() => {
-              const filtered = products.filter((p) => {
-                if (!productSearch.trim()) return true;
-                const q = productSearch.toLowerCase();
-                return (
-                  (p.name && p.name.toLowerCase().includes(q)) ||
-                  (p.category_name && p.category_name.toLowerCase().includes(q)) ||
-                  (p.item_type && p.item_type.toLowerCase().includes(q))
-                );
-              });
+              const filtered = filteredProducts;
 
               const totalPages = Math.max(1, Math.ceil(filtered.length / productPageSize));
               const currentPage = Math.min(productPage, totalPages);
@@ -1767,13 +1824,6 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                         priority: 3,
                         truncate: true,
                         render: (val) => val || "General"
-                      },
-                      {
-                        key: "item_type",
-                        label: "Type",
-                        priority: 3,
-                        width: "1%",
-                        render: (val) => <span className="status-pill">{val}</span>
                       },
                       {
                         key: "avg_cost",
@@ -2077,6 +2127,55 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
               </div>
             )}
           </SectionCard>
+          </div>
+
+          {/* Print / PDF: all filtered records with letterhead + totals,
+              same columns as Export Excel. Hidden on screen. */}
+          <div className="catalog-print-only">
+            <div className="catalog-print-letterhead">
+              <h1>{shopName}</h1>
+              <h2>Product Catalog &amp; Stock Levels</h2>
+              {catalogMeta.slice(2).map(([label, value]) => (
+                <p key={label}>{label}: {value}</p>
+              ))}
+            </div>
+            <table className="catalog-print-table">
+              <thead>
+                <tr>
+                  {catalogCols.map((col) => (
+                    <th key={col.key} style={{ textAlign: col.align || "left" }}>{col.label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {catalogRows.map((row, index) => (
+                  <tr key={filteredProducts[index]?.id ?? index}>
+                    {catalogCols.map((col) => (
+                      <td key={col.key} style={{ textAlign: col.align || "left" }}>
+                        {row[col.key] === "" || row[col.key] == null
+                          ? "—"
+                          : col.type === "number"
+                            ? Number(row[col.key]).toLocaleString(undefined, { maximumFractionDigits: 2 })
+                            : row[col.key]}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                <tr className="catalog-print-total">
+                  {catalogCols.map((col, index) => (
+                    <td key={col.key} style={{ textAlign: col.align || "left" }}>
+                      {index === 0
+                        ? `Total (${catalogTotal.count} records)`
+                        : catalogTotal[col.key] === "" || catalogTotal[col.key] == null
+                          ? ""
+                          : Number(catalogTotal[col.key]).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          </>
           )}
         </div>
       )}
