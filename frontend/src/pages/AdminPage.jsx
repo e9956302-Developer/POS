@@ -2355,7 +2355,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                 <div className="full-span" style={{ background: "var(--bg-subtle)", padding: "0.75rem 1rem", borderRadius: "8px" }}>
                   <div style={{ fontWeight: 600, fontSize: "1rem" }}>{resettingUser.full_name}</div>
                   <div className="muted" style={{ fontSize: "0.85rem" }}>
-                    {resettingUser.email} &bull; <span style={{ textTransform: "capitalize" }}>{resettingUser.role_name}</span>
+                    {resettingUser.email} &bull; <span>{formatRoleName(resettingUser.role_name)}</span>
                   </div>
                 </div>
 

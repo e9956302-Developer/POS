@@ -1,5 +1,5 @@
 import React from "react";
-import { isSingleBranchStaff } from "../utils/roles.js";
+import { formatRoleName, isSingleBranchStaff } from "../utils/roles.js";
 
 /**
  * ReportLetterhead - Executive Corporate Header for Reports & PDF Export
@@ -20,7 +20,7 @@ export function ReportLetterhead({
   const softwareName = context?.session?.business_software_name || context?.session?.software_name || "DigitalMarkaz360";
   const logoUrl = context?.session?.business_logo || context?.session?.businessLogo;
   const userName = context?.session?.user_name || context?.session?.name || "System Admin";
-  const userRole = context?.session?.role ? String(context.session.role).toUpperCase() : "ADMIN";
+  const userRole = formatRoleName(context?.session?.role_name || context?.session?.roleName || context?.session?.role) || "Company Admin";
 
   const branchAddress = activeBranch?.address || "Main Commercial Avenue, Commercial Zone";
   const branchPhone = activeBranch?.phone || "+92 (300) 123-4567";

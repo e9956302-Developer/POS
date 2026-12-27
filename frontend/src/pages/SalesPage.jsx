@@ -1525,7 +1525,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
       companyName: shopName,
       branchName: context.session?.branch_name || "All Branches",
       omitBranch: isStaff,
-      softwareName: "Mobile POS & ERP",
+      softwareName: "DigitalMarkaz360",
       reportTitle: "Sales & POS Transaction Journal"
     });
   }
@@ -3358,7 +3358,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                       )}
                     </div>
                     <div style={{ fontSize: "0.80rem", fontWeight: 600 }}>{receiptOrder.branch_name || "Outlet"}</div>
-                    <div style={{ fontSize: "0.72rem", color: "#555" }}>Mobile POS & Billing Counter</div>
+                    <div style={{ fontSize: "0.72rem", color: "#555" }}>DigitalMarkaz360 Billing Counter</div>
                     <div style={{ margin: "4px 0", borderBottom: "1px dashed #000" }} />
                     <div style={{ fontWeight: 600 }}>*** {isUrdu ? "فروخت کی رسید / SALE RECEIPT" : "SALE RECEIPT"} ***</div>
                   </div>
