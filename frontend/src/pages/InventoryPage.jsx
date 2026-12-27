@@ -36,7 +36,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
   const isStaff = context?.isSingleBranchStaff ?? isSingleBranchStaff(context?.session);
   const { t, isRtl, language } = useLanguage();
   const isUrdu = language === "ur" || isRtl;
-  const [activeTab, setActiveTab] = useState(activeSubPage || "imei"); // "imei" | "products" | "transfers" | "returns"
+  const [activeTab, setActiveTab] = useState(activeSubPage || "imei"); // "imei" | "add_product" | "products" | "transfers" | "returns"
 
   useEffect(() => {
     if (activeSubPage && activeSubPage !== activeTab) {
@@ -196,7 +196,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
   useEffect(() => {
     if (activeTab === "imei") {
       loadUnits();
-    } else if (activeTab === "products") {
+    } else if (activeTab === "add_product" || activeTab === "products") {
       loadCatalog();
     } else if (activeTab === "transfers") {
       loadTransfers();
@@ -1451,9 +1451,11 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
       </>
       )}
 
-      {/* --- TAB 2: PRODUCTS CATALOG --- */}
-      {activeTab === "products" && (
+      {/* --- TAB 2a: ADD PRODUCT / ACCESSORY + PRODUCT CATEGORIES --- */}
+      {/* --- TAB 2b: PRODUCT CATALOG & STOCK LEVELS (separate page) --- */}
+      {(activeTab === "add_product" || activeTab === "products") && (
         <div className="page-stack">
+          {activeTab === "add_product" && (
           <div className="two-column">
             <SectionCard
               title={t("inventory.add_product", "Add Product / Accessory")}
@@ -1685,7 +1687,9 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
               </div>
             </SectionCard>
           </div>
+          )}
 
+          {activeTab === "products" && (
           <SectionCard title={isStaff ? "Product Catalog & Stock Levels" : "Product Catalog & Branch Stock Levels"} subtitle="Current non-serialized inventory.">
             <div className="form-grid" style={{ marginBottom: "1rem" }}>
               <label>
@@ -2073,6 +2077,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
               </div>
             )}
           </SectionCard>
+          )}
         </div>
       )}
 
