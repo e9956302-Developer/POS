@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { accountLabel } from "../utils/accountLabel.js";
 import { api } from "../api.js";
 import { Banknote, Hourglass, Receipt, X } from "lucide-react";
 import { formatReportDateTime } from "../utils/date.js";
@@ -145,11 +146,7 @@ export function PaymentDetailModal({
                 </div>
                 <div>
                   <span className="muted small" style={{ display: "block" }}>{isReceipt ? "Received In" : "Paid From"}</span>
-                  <strong style={{ textTransform: "capitalize" }}>{String(payment.account || "cash").replace(/_/g, " ")}</strong>
-                </div>
-                <div>
-                  <span className="muted small" style={{ display: "block" }}>Payment Method</span>
-                  <strong style={{ textTransform: "capitalize" }}>{String(payment.paymentMethod || "cash").replace(/_/g, " ")}</strong>
+                  <strong>{accountLabel(payment.account || payment.paymentMethod)}</strong>
                 </div>
                 {payment.referenceNumber && (
                   <div>

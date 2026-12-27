@@ -18,7 +18,6 @@ export function PartnerDividendPayoutModal({
   const [payoutDate, setPayoutDate] = useState(todayStr);
   const [amountInput, setAmountInput] = useState("");
   const [account, setAccount] = useState("cash");
-  const [paymentMethod, setPaymentMethod] = useState("cash");
   const [referenceDetails, setReferenceDetails] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -206,7 +205,7 @@ export function PartnerDividendPayoutModal({
         payoutDate,
         amount: numAmt,
         account,
-        paymentMethod,
+        paymentMethod: account,
         referenceDetails: referenceDetails.trim() || undefined,
         notes: notes.trim() || undefined,
         allocations: openLines
@@ -292,20 +291,11 @@ export function PartnerDividendPayoutModal({
               </label>
               <label>
                 <span>Paid From (Account) *{accountBalance !== null ? ` — Balance PKR ${accountBalance.toLocaleString()}` : ""}</span>
-                <select value={account} onChange={(e) => { setAccount(e.target.value); setPaymentMethod(e.target.value); }}>
+                <select value={account} onChange={(e) => setAccount(e.target.value)}>
                   <option value="cash">Cash Drawer</option>
                   <option value="bank_transfer">Bank Account</option>
                   <option value="mobile_wallet">Mobile Wallet</option>
                   <option value="cheque">Cheque</option>
-                </select>
-              </label>
-              <label>
-                <span>Payment Method</span>
-                <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
-                  <option value="cash">Cash</option>
-                  <option value="bank_transfer">Bank Transfer</option>
-                  <option value="cheque">Cheque</option>
-                  <option value="online">Online / Wallet</option>
                 </select>
               </label>
               <label>

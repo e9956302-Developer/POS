@@ -11,12 +11,6 @@ const ACCOUNT_OPTIONS = [
   { id: "cheque", label: "Cheque Clearing", icon: <FileText size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> }
 ];
 
-const PAYMENT_METHODS = [
-  { id: "cash", label: "Cash", icon: <Banknote size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> },
-  { id: "bank_transfer", label: "Bank Transfer", icon: <Landmark size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> },
-  { id: "mobile_wallet", label: "Mobile Wallet", icon: <Smartphone size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> },
-  { id: "cheque", label: "Cheque", icon: <FileText size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> }
-];
 
 function round2(val) {
   return Math.round((Number(val) || 0) * 100) / 100;
@@ -50,7 +44,6 @@ export function PartyPaymentModal({
     initialTransaction?.balanceDue ? String(initialTransaction.balanceDue) : ""
   );
   const [account, setAccount] = useState("cash");
-  const [paymentMethod, setPaymentMethod] = useState("cash");
   const [referenceNumber, setReferenceNumber] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -76,7 +69,6 @@ export function PartyPaymentModal({
       setReferenceNumber("");
       setNotes("");
       setAccount("cash");
-      setPaymentMethod("cash");
       setPaymentDate(new Date().toISOString().slice(0, 10));
       setSubmitError("");
       setAmountError("");
@@ -401,7 +393,7 @@ export function PartyPaymentModal({
       setSubmitError(`Unallocated amount is PKR ${unappliedAmount.toLocaleString()}. Allocate it, reduce the amount, or tick Confirm Advance.`);
       return;
     }
-    if ((paymentMethod === "bank_transfer" || paymentMethod === "cheque") && !referenceNumber.trim()) {
+    if ((account === "bank_transfer" || account === "cheque") && !referenceNumber.trim()) {
       setSubmitError("Reference Number is required for Bank Transfer and Cheque.");
       return;
     }
@@ -428,7 +420,7 @@ export function PartyPaymentModal({
         amount: paymentAmountNum,
         paymentDate,
         account,
-        paymentMethod,
+        paymentMethod: account,
         referenceNumber: referenceNumber.trim() || undefined,
         notes: notes.trim(),
         branchId: selectedBranchId ? Number(selectedBranchId) : partyInfo?.branchId || undefined,
@@ -512,7 +504,7 @@ export function PartyPaymentModal({
             </div>
           )}
 
-          {/* Section 1: Top Fields in Exact Order (Party, Date, Amount, Account, Payment Method, Notes) */}
+          {/* Section 1: Top Fields in Exact Order (Party, Date, Amount, Account, Notes) */}
           <div
             className="payment-top-fields"
             style={{
@@ -642,10 +634,7 @@ export function PartyPaymentModal({
               <select
                 name="account"
                 value={account}
-                onChange={(e) => {
-                  setAccount(e.target.value);
-                  setPaymentMethod(e.target.value);
-                }}
+                onChange={(e) => setAccount(e.target.value)}
                 style={{ width: "100%", padding: "0.5rem 0.5rem", fontSize: "0.88rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
               >
                 {ACCOUNT_OPTIONS.map((acc) => (
@@ -656,29 +645,10 @@ export function PartyPaymentModal({
               </select>
             </div>
 
-            {/* 5. Payment Method */}
+            {/* 6. {account === "bank_transfer" || account === "cheque" ? "Reference Number *" : "Reference Number (Optional)"} */}
             <div style={{ minWidth: 0 }}>
               <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
-                Payment Method
-              </label>
-              <select
-                name="paymentMethod"
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                style={{ width: "100%", padding: "0.5rem 0.5rem", fontSize: "0.88rem", borderRadius: "0.5rem", border: "1px solid var(--border)", boxSizing: "border-box" }}
-              >
-                {PAYMENT_METHODS.map((pm) => (
-                  <option key={pm.id} value={pm.id}>
-                    {pm.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* 6. {paymentMethod === "bank_transfer" || paymentMethod === "cheque" ? "Reference Number *" : "Reference Number (Optional)"} */}
-            <div style={{ minWidth: 0 }}>
-              <label className="muted small" style={{ display: "block", marginBottom: "0.25rem", fontWeight: 600 }}>
-                {paymentMethod === "bank_transfer" || paymentMethod === "cheque" ? "Reference Number *" : "Reference Number (Optional)"}
+                {account === "bank_transfer" || account === "cheque" ? "Reference Number *" : "Reference Number (Optional)"}
               </label>
               <input
                 type="text"

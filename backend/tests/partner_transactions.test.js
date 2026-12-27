@@ -144,7 +144,7 @@ test("partner capital deposit, drawings, ledger, and dividend disbursement workf
       transactionType: "drawing",
       confirmNegative: true,
       amount: 40000,
-      paymentMethod: "cash",
+      paymentMethod: "bank_transfer",
       transactionDate: "2026-10-15",
       notes: "Mid-month advance drawing"
     })
