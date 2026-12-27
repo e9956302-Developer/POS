@@ -52,6 +52,13 @@ if (fs.existsSync(frontendDistPath)) {
     if (req.path.startsWith("/api") || req.path === "/health") {
       return next();
     }
+    // A missing hashed chunk (stale tab after a deploy) must fail as a
+    // clean 404, not 200 index.html — HTML answered to a module request
+    // rejects the dynamic import on MIME type and crashes the page.
+    // The client reloads once on chunk-load failure to self-heal.
+    if (req.path.startsWith("/assets/")) {
+      return res.status(404).json({ message: "Asset not found" });
+    }
     res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     res.sendFile(path.join(frontendDistPath, "index.html"));
   });
