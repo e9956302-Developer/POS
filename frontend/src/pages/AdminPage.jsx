@@ -2273,6 +2273,16 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
                   onChange={(e) => setCompanyForm({ ...companyForm, currency: e.target.value })}
                 />
               </label>
+              <label className="full-span">
+                Receipt / Invoice Footer Note
+                <textarea
+                  rows={3}
+                  maxLength={255}
+                  placeholder="Printed at the bottom of sale receipts & invoices for this company."
+                  value={companyForm.receiptFooter}
+                  onChange={(e) => setCompanyForm({ ...companyForm, receiptFooter: e.target.value })}
+                />
+              </label>
               <div className="full-span row-actions" style={{ marginTop: "0.5rem" }}>
                 <button className="primary-btn" type="submit" disabled={isSavingCompany}>
                   {isSavingCompany ? "Saving Changes..." : "Save Company Details & Logo"}
