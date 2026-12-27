@@ -282,3 +282,57 @@ test("ReceiptModal renders closed and open purchase receipt without throwing", (
   assert.match(open, /USB Cable/);
   assert.match(open, /Demo Vendor/);
 });
+
+test("Slip buttons in Receipts/Invoices and Repairs open the same ReceiptModal", () => {
+  const invoices = readSrc("pages/InvoicesPage.jsx");
+  assert.match(invoices, /label="Slip"[\s\S]*?handleOpenInvoiceReceipt\(row, type, "thermal"\)/);
+  assert.match(invoices, /<ReceiptModal\s+isOpen=\{receiptModal\.isOpen\}/);
+  const repairs = readSrc("pages/RepairsPage.jsx");
+  assert.match(repairs, /label="Slip"[\s\S]*?setReceiptTicket\(t\)/);
+  assert.match(repairs, /<ReceiptModal\s+isOpen=\{Boolean\(receiptTicket\)\}/);
+});
+
+test("ReceiptModal renders sale slip and repair slip without throwing", () => {
+  const saleSlip = renderToStaticMarkup(
+    React.createElement(receiptModalModule.ReceiptModal, {
+      isOpen: true,
+      onClose() {},
+      type: "sale",
+      defaultMode: "thermal",
+      shopName: "Demo Shop",
+      data: {
+        id: 11,
+        invoice_number: "SAL-11",
+        customer_name: "Demo Customer",
+        total_amount: 1000,
+        paid_amount: 1000,
+        balance_amount: 0,
+        items: [{ product_name: "Phone Cover", quantity: 1, unit_price: 1000, total: 1000 }]
+      }
+    })
+  );
+  assert.match(saleSlip, /SALE RECEIPT/);
+  assert.match(saleSlip, /Phone Cover/);
+
+  const repairSlip = renderToStaticMarkup(
+    React.createElement(receiptModalModule.ReceiptModal, {
+      isOpen: true,
+      onClose() {},
+      type: "repair",
+      defaultMode: "thermal",
+      shopName: "Demo Shop",
+      data: {
+        id: 5,
+        ticket_number: "REP-5",
+        customer_name: "Demo Customer",
+        status: "received",
+        total_amount: 2000,
+        paid_amount: 500,
+        balance_amount: 1500,
+        items: []
+      }
+    })
+  );
+  assert.match(repairSlip, /REPAIR INTAKE CLAIM SLIP/);
+  assert.match(repairSlip, /Demo Customer/);
+});
