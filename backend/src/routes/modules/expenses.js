@@ -4,6 +4,7 @@ import { badRequest } from "../../utils/http.js";
 import { query, withTransaction } from "../../db/pool.js";
 import { createAuditLog } from "../../services/audit.js";
 import { requireVoidReason } from "../../services/voidEffects.js";
+import { resolveAccountMethod } from "../../utils/accountMethod.js";
 import {
   assertBranchAccess,
   businessScopeCondition,
@@ -14,12 +15,6 @@ import {
 
 export const expensesRouter = Router();
 
-function normalizeAccount(value) {
-  const v = String(value || "cash").toLowerCase();
-  if (v === "bank") return "bank_transfer";
-  if (v === "wallet" || v === "online") return "mobile_wallet";
-  return v;
-}
 
 expensesRouter.get(
   "/",
@@ -87,10 +82,18 @@ expensesRouter.post(
       throw badRequest("Each expense needs category, title, expenseDate and amount");
     }
 
+    const resolvedExpenses = expenses.map((expense) => ({
+      ...expense,
+      ...resolveAccountMethod({
+        account: expense.account ?? req.body.account,
+        paymentMethod: expense.paymentMethod ?? req.body.paymentMethod
+      })
+    }));
+
     const expenseIds = await withTransaction(async (connection) => {
       const savedIds = [];
 
-      for (const expense of expenses) {
+      for (const expense of resolvedExpenses) {
         const [result] = await connection.execute(
           `INSERT INTO expenses (branch_id, category, title, expense_date, amount, payment_method, account, notes, created_by)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -100,8 +103,8 @@ expensesRouter.post(
             expense.title,
             expense.expenseDate,
             expense.amount,
-            normalizeAccount(expense.paymentMethod || expense.account || req.body.paymentMethod || req.body.account),
-            normalizeAccount(expense.account || expense.paymentMethod || req.body.account || req.body.paymentMethod),
+            expense.paymentMethod,
+            expense.account,
             expense.notes || null,
             req.user.id
           ]
@@ -130,10 +133,11 @@ expensesRouter.post(
     }
     await assertBranchAccess(req.user, branchId);
 
+    const resolved = resolveAccountMethod({ account, paymentMethod });
     const result = await query(
       `INSERT INTO expenses (branch_id, category, title, expense_date, amount, payment_method, account, notes, created_by)
        VALUES (:branchId, :category, :title, :expenseDate, :amount, :paymentMethod, :account, :notes, :createdBy)`,
-      { branchId, category, title, expenseDate, amount, paymentMethod: normalizeAccount(paymentMethod || account), account: normalizeAccount(account || paymentMethod), notes: notes || null, createdBy: req.user.id }
+      { branchId, category, title, expenseDate, amount, paymentMethod: resolved.paymentMethod, account: resolved.account, notes: notes || null, createdBy: req.user.id }
     );
 
     const [saved] = await query(`SELECT * FROM expenses WHERE id = :id`, { id: result.insertId });
@@ -163,6 +167,10 @@ expensesRouter.put(
       await assertBranchAccess(req.user, targetBranchId);
     }
 
+    const resolvedAccount = resolveAccountMethod({
+      account: account ?? (paymentMethod === undefined ? expense.account : undefined),
+      paymentMethod: paymentMethod ?? (account === undefined ? expense.payment_method : undefined)
+    });
     await query(
       `UPDATE expenses
        SET branch_id = :branchId,
@@ -181,8 +189,8 @@ expensesRouter.put(
         title: title ? String(title).trim() : expense.title,
         expenseDate: expenseDate || expense.expense_date,
         amount: amount !== undefined ? Number(amount) : expense.amount,
-        paymentMethod: normalizeAccount(paymentMethod || account || expense.payment_method || expense.account),
-        account: normalizeAccount(account || paymentMethod || expense.account || expense.payment_method),
+        paymentMethod: resolvedAccount.paymentMethod,
+        account: resolvedAccount.account,
         notes: notes !== undefined ? (notes ? String(notes).trim() : null) : expense.notes
       }
     );

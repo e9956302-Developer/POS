@@ -2,6 +2,7 @@ import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest, todayString } from "../../utils/http.js";
 import { query, withTransaction } from "../../db/pool.js";
+import { resolveAccountMethod } from "../../utils/accountMethod.js";
 import {
   assertBranchAccess,
   businessScopeCondition,
@@ -885,13 +886,15 @@ employeesRouter.post(
       if (recordAsExpense && finalNetSalary > 0) {
         await conn.execute(
           `INSERT INTO expenses (
-             branch_id, category, title, amount,
+             branch_id, category, title, amount, payment_method, account,
              expense_date, notes, created_by
-           ) VALUES (?, 'salary', ?, ?, ?, ?, ?)`,
+           ) VALUES (?, 'salary', ?, ?, ?, ?, ?, ?, ?)`,
           [
             targetBranchId,
             `Salary - ${employee.full_name} (${salaryMonth})`,
             finalNetSalary,
+            resolveAccountMethod({ paymentMethod }).paymentMethod,
+            resolveAccountMethod({ paymentMethod }).account,
             paymentDate,
             `Salary for ${employee.full_name} (${salaryMonth}) via ${paymentMethod} [Net: ${finalNetSalary}, Computed: ${finalComputedSalary}, Bonus: ${numBonus}, Advance Deducted: ${numAdvanceDeduction}]`,
             req.user.id
@@ -1072,13 +1075,15 @@ employeesRouter.post(
         if (recordAsExpense && finalNet > 0) {
           await conn.execute(
             `INSERT INTO expenses (
-               branch_id, category, title, amount,
+               branch_id, category, title, amount, payment_method, account,
                expense_date, notes, created_by
-             ) VALUES (?, 'salary', ?, ?, ?, ?, ?)`,
+             ) VALUES (?, 'salary', ?, ?, ?, ?, ?, ?, ?)`,
             [
               rowBranchId,
               `Salary - ${emp.full_name} (${salaryMonth})`,
               finalNet,
+              resolveAccountMethod({ paymentMethod }).paymentMethod,
+              resolveAccountMethod({ paymentMethod }).account,
               paymentDate,
               `Batch monthly salary for ${emp.full_name} (${salaryMonth}) via ${paymentMethod} [Net: ${finalNet}]`,
               req.user.id

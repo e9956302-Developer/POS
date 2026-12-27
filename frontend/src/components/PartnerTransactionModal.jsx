@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { api } from "../api.js";
 import { Hourglass, Receipt, X } from "lucide-react";
+import { accountLabel } from "../utils/accountLabel.js";
 
 /**
  * PartnerDepositModal - Form to deposit capital or record drawing/withdrawal
@@ -10,7 +11,6 @@ export function PartnerDepositModal({ partner, branches = [], onClose, onSuccess
   const [transactionType, setTransactionType] = useState("capital_injection");
   const [amount, setAmount] = useState("");
   const [account, setAccount] = useState("cash");
-  const [paymentMethod, setPaymentMethod] = useState("cash");
   const [transactionDate, setTransactionDate] = useState(new Date().toISOString().slice(0, 10));
   const [referenceDetails, setReferenceDetails] = useState("");
   const [notes, setNotes] = useState("");
@@ -40,7 +40,7 @@ export function PartnerDepositModal({ partner, branches = [], onClose, onSuccess
         transactionType,
         amount: numAmount,
         account,
-        paymentMethod,
+        paymentMethod: account,
         transactionDate,
         referenceDetails: referenceDetails.trim() || undefined,
         notes: notes.trim() || undefined,
@@ -135,28 +135,12 @@ export function PartnerDepositModal({ partner, branches = [], onClose, onSuccess
               <span>{isDeposit ? "Received In (Account) *" : "Paid From (Account) *"}</span>
               <select
                 value={account}
-                onChange={(e) => {
-                  setAccount(e.target.value);
-                  setPaymentMethod(e.target.value);
-                }}
+                onChange={(e) => setAccount(e.target.value)}
               >
                 <option value="cash">Cash Drawer / Cash in Hand</option>
                 <option value="bank_transfer">Bank Account</option>
                 <option value="mobile_wallet">Mobile Wallet</option>
                 <option value="cheque">Cheque Clearing</option>
-              </select>
-            </label>
-
-            <label>
-              <span>Payment Channel *</span>
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-              >
-                <option value="cash">Cash In Register / Hand</option>
-                <option value="bank_transfer">Bank Wire / IBFT</option>
-                <option value="cheque">Cheque</option>
-                <option value="online">Online / Mobile Wallet</option>
               </select>
             </label>
 
@@ -299,7 +283,7 @@ export function PartnerLedgerModal({ partner, onClose, onOpenVoucher }) {
                   <th style={{ minWidth: "125px", whiteSpace: "nowrap" }}>Voucher #</th>
                   <th style={{ minWidth: "135px", whiteSpace: "nowrap" }}>Branch</th>
                   <th style={{ minWidth: "165px", whiteSpace: "nowrap" }}>Type / Classification</th>
-                  <th style={{ minWidth: "105px", whiteSpace: "nowrap" }}>Method</th>
+                  <th style={{ minWidth: "105px", whiteSpace: "nowrap" }}>Account</th>
                   <th style={{ minWidth: "135px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>Amount (PKR)</th>
                   <th style={{ minWidth: "65px", textAlign: "center", whiteSpace: "nowrap" }}>Slip</th>
                 </tr>
@@ -350,7 +334,7 @@ export function PartnerLedgerModal({ partner, onClose, onOpenVoucher }) {
                             </div>
                           )}
                         </td>
-                        <td style={{ textTransform: "capitalize", fontSize: "0.82rem" }}>{tx.payment_method}</td>
+                        <td style={{ fontSize: "0.82rem" }}>{accountLabel(tx.account || tx.payment_method)}</td>
                         <td className={`num-cell ${isIn ? "positive-amount" : "negative-amount"}`} style={{ fontWeight: 600 }}>
                           {isIn ? `+Rs. ${Math.round(tx.amount).toLocaleString()}` : `-Rs. ${Math.round(tx.amount).toLocaleString()}`}
                         </td>

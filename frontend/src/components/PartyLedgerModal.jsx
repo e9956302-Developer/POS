@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { accountLabel } from "../utils/accountLabel.js";
 import { api } from "../api.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import { PaymentDetailModal } from "./PaymentDetailModal.jsx";
@@ -381,7 +382,7 @@ export function PartyLedgerModal({
                             )}
                             {isPayment && (
                               <span style={{ display: "block", fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                                {row.account} ({row.paymentMethod})
+                                {accountLabel(row.account || row.paymentMethod)}
                               </span>
                             )}
                           </td>
