@@ -13327,3 +13327,28 @@ table th {
 @media print{
   .print-only{display:inline}
 }
+/* Ledgers under Reports (Batch 0): nested nav head + shared shell */
+.nav-sub-group{display:flex;flex-direction:column;width:100%}
+.nav-sub-group-head .nav-label{display:flex;align-items:center;justify-content:space-between;gap:.35rem}
+.nested-sub-nav-list{margin-left:.65rem;padding-left:.5rem;border-left:2px solid var(--sidebar-border)}
+[dir="rtl"] .nested-sub-nav-list{margin-left:0;margin-right:.65rem;padding-left:0;padding-right:.5rem;border-left:none;border-right:2px solid var(--sidebar-border)}
+.ledger-panel{padding:1rem}
+.ledger-toolbar{display:flex;flex-wrap:wrap;gap:.75rem;align-items:end;margin-bottom:1rem}
+.ledger-toolbar label{display:flex;flex-direction:column;gap:.3rem;font-size:.85rem;color:var(--text-muted)}
+.ledger-toolbar input{padding:.55rem .7rem;border:1px solid var(--border-strong);border-radius:.6rem;background:var(--surface);color:var(--text);font:inherit;min-width:0}
+.ledger-search{flex:1 1 14rem}
+.ledger-toolbar-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-left:auto}
+[dir="rtl"] .ledger-toolbar-actions{margin-left:0;margin-right:auto}
+.ledger-table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:.9rem;background:var(--surface)}
+.ledger-table{width:100%;min-width:42rem;border-collapse:collapse;font-size:.92rem}
+.ledger-table th,.ledger-table td{padding:.65rem .8rem;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
+[dir="rtl"] .ledger-table th,[dir="rtl"] .ledger-table td{text-align:right}
+.ledger-table th{color:var(--text-muted);font-size:.82rem}
+.ledger-table .ledger-amount{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+[dir="rtl"] .ledger-table .ledger-amount{text-align:left}
+.ledger-date-sort{background:none;border:none;padding:0;font:inherit;color:inherit;cursor:pointer;font-weight:inherit}
+.ledger-date-sort:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.ledger-previous-row td{font-weight:600;background:var(--surface-muted,var(--surface))}
+.ledger-table tfoot td{font-weight:700;border-top:2px solid var(--border-strong);border-bottom:none}
+.ledger-empty{text-align:center;color:var(--text-muted);padding:1.5rem .8rem}
+@media print{.ledger-table{min-width:0}.ledger-table-wrap{overflow:visible;border:none}}

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { pool, query } from "../../db/pool.js";
-import { assertBranchAccess, businessScopeCondition, businessScopeParams, dateValue, isBusinessAdmin, isSingleBranchStaff, requirePermission } from "../../middleware/auth.js";
+import { assertBranchAccess, businessScopeCondition, businessScopeParams, dateValue, hasPermission, isBusinessAdmin, isSingleBranchStaff, LEDGER_PERMISSION_MAP, requirePermission } from "../../middleware/auth.js";
 import { badRequest } from "../../utils/http.js";
 import { countedCondition } from "../../services/voidEffects.js";
 import {
@@ -56,6 +56,40 @@ function openingBranchScope(req) {
 function withBalanceDue(rows) {
   return rows.map((row) => ({ ...row, balance_due: row.balance_amount }));
 }
+
+
+// Ledgers under Reports (Batch 0): per-ledger access check for the shared
+// shell. Each ledger is gated on the existing permission that already
+// governs its data (see LEDGER_PERMISSION_MAP); staff are forced to their
+// own branch, Company Admin may select a branch or all. Batches 1-3 add
+// the row endpoints per ledger behind this same gate.
+reportsRouter.get(
+  "/ledgers/:ledger/access",
+  asyncHandler(async (req, res) => {
+    const routeKey = `reports_ledgers_${req.params.ledger}`;
+    if (!LEDGER_PERMISSION_MAP[routeKey]) {
+      const error = new Error("Unknown ledger");
+      error.status = 404;
+      throw error;
+    }
+    if (!hasPermission(req.user, routeKey, "view")) {
+      const error = new Error("You do not have permission for this action");
+      error.status = 403;
+      throw error;
+    }
+    const branchId = requestedBranchId(req);
+    if (branchId && isBusinessAdmin(req.user)) {
+      await assertBranchAccess(req.user, branchId, null, { allowExpiredForAdmin: true });
+    }
+    res.json({
+      ledger: req.params.ledger,
+      routeKey,
+      branchId: branchId ? Number(branchId) : null,
+      rows: [],
+      previousBalance: 0
+    });
+  })
+);
 
 reportsRouter.get(
   "/inventory",

@@ -5,8 +5,8 @@ import { LoginPage } from "./pages/LoginPage.jsx";
 import { LandingPage } from "./pages/LandingPage.jsx";
 import { LayoutProvider, useLayout } from "./context/LayoutContext.jsx";
 import {
-  ArrowLeftRight, Banknote, BarChart3, Briefcase, Building2, CalendarDays,
-  ClipboardList, CreditCard, Handshake, Inbox, Layers, LayoutDashboard,
+  ArrowLeftRight, Banknote, BarChart3, BookOpen, Briefcase, Building2, CalendarDays,
+  ClipboardList, Coins, CreditCard, Handshake, Inbox, Landmark, Layers, LayoutDashboard,
   LogOut, Package, PackagePlus, Palette, Receipt, ScrollText, Settings, ShieldCheck,
   Scale, ShoppingCart, Smartphone, Store, Trash2, Truck, TrendingDown, TrendingUp,
   TriangleAlert, Undo2, UserPlus, Users, Wallet, Wrench, X
@@ -19,6 +19,10 @@ import { SessionExpiredModal } from "./components/SessionExpiredModal.jsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 import { useLanguage } from "./context/LanguageContext.jsx";
 import { isSingleBranchStaff } from "./utils/roles.js";
+import {
+  LEDGER_DEFINITIONS, LEDGERS_GROUP_KEY, isLedgerPackageAllowed,
+  isLedgerRouteKey, ledgerByRouteKey
+} from "./utils/ledgers.js";
 import { loadWithChunkReload } from "./utils/chunkReload.js";
 
 // Landing lightening: portal pages, shell and portal-only modals load on
@@ -111,7 +115,7 @@ export const EMPLOYEE_SUB_PAGES = [
   { key: "employees_daily", subKey: "daily", label: "Daily Roll Call", icon: ClipboardList }
 ];
 
-export const REPORT_SUB_PAGES = [
+export const REPORT_REGULAR_SUB_PAGES = [
   { key: "reports_pnl", subKey: "pnl", label: "Profit & Loss", icon: BarChart3 },
   { key: "reports_balance_sheet", subKey: "balance_sheet", label: "Balance Sheet", icon: Scale },
   { key: "reports_sales", subKey: "sales", label: "Sales & Turnover", icon: TrendingUp },
@@ -121,6 +125,44 @@ export const REPORT_SUB_PAGES = [
   { key: "reports_payables", subKey: "payables", label: "Accounts Payable", icon: Truck },
   { key: "reports_payroll", subKey: "payroll", label: "Salaries & Payroll", icon: Banknote },
   { key: "reports_dividends", subKey: "dividends", label: "Partner Dividends", icon: Handshake }];
+
+// Ledgers head inside Reports (Batch 0): expandable nested group, each
+// ledger gated on its existing right/package (utils/ledgers.js).
+const LEDGER_ICONS = {
+  party: Users,
+  partner: Handshake,
+  employee: Briefcase,
+  cash: Banknote,
+  bank: Landmark,
+  receivables: CreditCard,
+  payables: Truck,
+  dividend: Coins
+};
+
+export const LEDGER_SUB_PAGES = LEDGER_DEFINITIONS.map((ledger) => ({
+  key: ledger.routeKey,
+  subKey: ledger.subKey,
+  label: ledger.label,
+  icon: LEDGER_ICONS[ledger.id] || BookOpen
+}));
+
+export const LEDGERS_GROUP = {
+  key: LEDGERS_GROUP_KEY,
+  subKey: "ledgers",
+  label: "Ledgers",
+  icon: BookOpen,
+  subItems: LEDGER_SUB_PAGES
+};
+
+export const REPORT_SUB_PAGES = [...REPORT_REGULAR_SUB_PAGES, LEDGERS_GROUP];
+
+// Flat list including the Ledgers head and its children, for route,
+// breadcrumb and active-tab lookups.
+export const REPORT_ALL_SUB_PAGES = [...REPORT_REGULAR_SUB_PAGES, LEDGERS_GROUP, ...LEDGER_SUB_PAGES];
+
+export function flattenSubItems(items = []) {
+  return items.flatMap((item) => [item, ...flattenSubItems(item.subItems || [])]);
+}
 
 // Separate Profit Report removed 23 Dec 2026 (owner directive): old
 // bookmarks, typed hashes and saved navigation for it land on Profit &
@@ -283,7 +325,21 @@ export function getVisibleTabs(user) {
     return TOP_ADMIN_TABS;
   }
   if (isCompanyAdmin) {
-    return tabs.filter((tab) => ["dashboard", "reports", "admin"].includes(tab.key));
+    return tabs
+      .filter((tab) => ["dashboard", "reports", "admin"].includes(tab.key))
+      .map((tab) => {
+        if (tab.key !== "reports" || !tab.subItems) return tab;
+        // Regular report tabs stay as before; ledger children respect
+        // the package ceiling (e.g. no Employee Ledger on Starter).
+        const subItems = tab.subItems
+          .map((sub) =>
+            sub.subItems
+              ? { ...sub, subItems: sub.subItems.filter((child) => canUse(user, child.key, "view")) }
+              : sub
+          )
+          .filter((sub) => !sub.subItems || sub.subItems.length > 0);
+        return { ...tab, subItems };
+      });
   }
   return tabs
     .filter((tab) => {
@@ -301,6 +357,13 @@ export function getVisibleTabs(user) {
       }
       if (tab.key === "expenses") {
         return canUse(user, "expenses", "view") || canUse(user, "expenses", "create");
+      }
+      if (tab.key === "reports") {
+        // Reports appears when ANY report or ledger child is permitted
+        // (e.g. a Manager entitled only to the Party Ledger).
+        return REPORT_ALL_SUB_PAGES.some(
+          (sub) => sub.key !== LEDGERS_GROUP_KEY && canUse(user, sub.key, "view")
+        );
       }
       return canUse(user, tab.pageKey);
     })
@@ -346,7 +409,16 @@ export function getVisibleTabs(user) {
         return { ...tab, subItems: filteredSubs };
       }
       if (tab.key === "reports" && tab.subItems) {
-        return { ...tab, subItems: tab.subItems.filter((sub) => canUse(user, sub.key, "view")) };
+        const filteredSubs = tab.subItems
+          .map((sub) =>
+            sub.subItems
+              ? { ...sub, subItems: sub.subItems.filter((child) => canUse(user, child.key, "view")) }
+              : sub
+          )
+          .filter((sub) =>
+            sub.subItems ? sub.subItems.length > 0 : canUse(user, sub.key, "view")
+          );
+        return { ...tab, subItems: filteredSubs };
       }
       if (tab.key === "inventory" && tab.subItems) {
         const canViewInventory = canUse(user, "inventory", "view");
@@ -414,7 +486,13 @@ export const SUB_ENTITY_MAP = {
   payables: "reports",
   technician_workbench: "repairs",
   warranty_claims: "repairs",
-  bank_accounts: "cash_register"
+  bank_accounts: "cash_register",
+  reports_ledgers_party: "parties",
+  reports_ledgers_employee: "employees",
+  reports_ledgers_cash: "cash_register",
+  reports_ledgers_bank: "cash_register",
+  reports_ledgers_receivables: "reports_receivables",
+  reports_ledgers_payables: "reports_payables"
 };
 
 export function canUse(user, pageKey, actionKey = "view") {
@@ -466,6 +544,58 @@ export function canUse(user, pageKey, actionKey = "view") {
   // Cashier/Technician route blocks stay even with stray saved grants.
   if ((role === "cashier" || role === "technician") && targetPage === "employees") {
     return false;
+  }
+
+
+  // Ledgers under Reports: per-ledger gate BEFORE the generic reports
+  // package rule and Manager reports_* fallback, so a stray saved grant
+  // can never widen a ledger. Cashier/Technician stay blocked from
+  // Reports entirely; Partner/Dividend ledgers are Company-Admin only.
+  if (isLedgerRouteKey(targetPage)) {
+    if (targetAction !== "view") {
+      return false;
+    }
+    if (role === "cashier" || role === "technician") {
+      return false;
+    }
+    if (targetPage === LEDGERS_GROUP_KEY) {
+      return LEDGER_DEFINITIONS.some((ledger) => canUse(user, ledger.routeKey, targetAction));
+    }
+    const ledger = ledgerByRouteKey(targetPage);
+    const companyAdmin = ["business_super_admin", "admin"].includes(role);
+    if (ledger.companyAdminOnly && !companyAdmin) {
+      return false;
+    }
+    let ledgerAllowedPages =
+      user?.allowedPages ||
+      user?.allowed_pages ||
+      user?.subscriptionPlan?.allowedPages ||
+      user?.subscription_plan?.allowed_pages;
+    if (typeof ledgerAllowedPages === "string") {
+      try {
+        ledgerAllowedPages = JSON.parse(ledgerAllowedPages);
+      } catch {
+        ledgerAllowedPages = null;
+      }
+    }
+    if (
+      Array.isArray(ledgerAllowedPages) &&
+      ledgerAllowedPages.length > 0 &&
+      !isLedgerPackageAllowed(targetPage, ledgerAllowedPages) &&
+      !(ledger.companyAdminOnly && companyAdmin)
+    ) {
+      return false;
+    }
+    if (companyAdmin) {
+      return true;
+    }
+    // Package already checked for the ledger itself; delegate the rights
+    // check to the existing permission without re-narrowing by package.
+    return canUse(
+      { ...user, allowedPages: undefined, allowed_pages: undefined, subscriptionPlan: undefined, subscription_plan: undefined },
+      ledger.permission,
+      targetAction
+    );
   }
 
   // Enforce branch subscription plan package entitlements if configured
@@ -1540,13 +1670,13 @@ function AppContent() {
   const localizedTabs = useMemo(() => {
     return visibleTabs.map((tab) => {
       const translatedLabel = t(`nav.${tab.key}`, tab.label);
-      let translatedSubItems = tab.subItems;
-      if (tab.subItems) {
-        translatedSubItems = tab.subItems.map((sub) => ({
+      const translateItems = (items) =>
+        items?.map((sub) => ({
           ...sub,
-          label: t(`nav.${sub.key}`, sub.label)
+          label: t(`nav.${sub.key}`, sub.label),
+          ...(sub.subItems ? { subItems: translateItems(sub.subItems) } : {})
         }));
-      }
+      const translatedSubItems = translateItems(tab.subItems);
       return {
         ...tab,
         label: translatedLabel,
@@ -1655,10 +1785,16 @@ function AppContent() {
       try {
         window.location.hash = "admin_branches";
       } catch {}
-    } else if (activeTab === "reports") {
-      setActiveTab("reports_pnl");
+    } else if (activeTab === "reports" || activeTab === LEDGERS_GROUP_KEY) {
+      const reportsTab = visibleTabs.find((t) => t.key === "reports");
+      const leaves = flattenSubItems(reportsTab?.subItems || []).filter((sub) => !sub.subItems);
+      const firstSubKey =
+        activeTab === LEDGERS_GROUP_KEY
+          ? leaves.find((sub) => isLedgerRouteKey(sub.key))?.key || "reports_pnl"
+          : leaves[0]?.key || "reports_pnl";
+      setActiveTab(firstSubKey);
       try {
-        window.location.hash = "reports_pnl";
+        window.location.hash = firstSubKey;
       } catch {}
     } else if (activeTab === "employees") {
       setActiveTab("employees_attendance");
@@ -1719,9 +1855,12 @@ function AppContent() {
       }
     }
     if (activeTab.startsWith("reports_")) {
-      const sub = REPORT_SUB_PAGES.find((s) => s.key === activeTab);
+      const sub = REPORT_ALL_SUB_PAGES.find((s) => s.key === activeTab);
       if (sub) {
-        return { key: sub.key, label: `${t("nav.reports", "Reports")}: ${t(`nav.${sub.key}`, sub.label)}`, icon: sub.icon };
+        const middle = isLedgerRouteKey(sub.key) && sub.key !== LEDGERS_GROUP_KEY
+          ? `${t(`nav.${LEDGERS_GROUP_KEY}`, "Ledgers")}: `
+          : "";
+        return { key: sub.key, label: `${t("nav.reports", "Reports")}: ${middle}${t(`nav.${sub.key}`, sub.label)}`, icon: sub.icon };
       }
     }
     const found = visibleTabs.find((t) => t.key === activeTab) || visibleTabs[0] || tabs[0];
@@ -1834,13 +1973,17 @@ function AppContent() {
       };
     }
 
-    // 3. Reports subpages
+    // 3. Reports subpages (Ledgers carry a middle breadcrumb segment)
     if (activeTab === "reports" || activeTab.startsWith("reports_")) {
       const subKey = activeTab.startsWith("reports_") ? activeTab : `reports_${activeReportSub || "pnl"}`;
-      const sub = REPORT_SUB_PAGES.find((s) => s.key === subKey) || REPORT_SUB_PAGES[0];
+      const sub = REPORT_ALL_SUB_PAGES.find((s) => s.key === subKey) || REPORT_REGULAR_SUB_PAGES[0];
+      const isLedger = isLedgerRouteKey(sub.key) && sub.key !== LEDGERS_GROUP_KEY;
       return {
         parent: t("nav.reports", "Reports"),
         parentIcon: BarChart3,
+        ...(isLedger
+          ? { middle: t(`nav.${LEDGERS_GROUP_KEY}`, "Ledgers"), middleIcon: BookOpen }
+          : {}),
         current: t(`nav.${sub.key}`, sub.label),
         currentIcon: sub.icon,
         isNested: true

@@ -254,6 +254,8 @@ export const api = {
   reportPnL: (query = "") => request(`/reports/pnl${query}`),
   reportBalanceSheet: (query = "") => request(`/reports/balance-sheet${query}`),
   reportBalanceSheetDetails: (query = "") => request(`/reports/balance-sheet/details${query}`),
+  ledgerAccess: (ledgerId, query = "") =>
+    request(`/reports/ledgers/${encodeURIComponent(ledgerId)}/access${query}`),
   accountOpeningBalances: (query = "") => request(`/reports/balance-sheet/opening-balances${query}`),
   saveAccountOpeningBalance: (body) =>
     request(`/reports/balance-sheet/opening-balances`, { method: "PUT", body: JSON.stringify(body) }),
