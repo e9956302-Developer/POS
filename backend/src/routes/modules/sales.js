@@ -8,6 +8,7 @@ import { createAuditLog } from "../../services/audit.js";
 import { requireVoidReason, assertNoAllocatedVoucherPayments, assertNoReturns, reverseInitialBillPayment, deleteBillDueNotifications } from "../../services/voidEffects.js";
 import { resolvePeriod } from "../../utils/period.js";
 import { stockInAtRate, stockOutAtAverage, aggregateByProduct, round4 } from "../../services/avgCost.js";
+import { getPartyBalance } from "../../services/partyBalance.js";
 
 export const salesRouter = Router();
 
@@ -138,7 +139,7 @@ salesRouter.get(
        ORDER BY p.payment_date ASC, pa.id ASC`,
       { id: sale.id }
     );
-    res.json({ ...sale, items, initial_payment: initialPayment || null, payment_allocations: paymentAllocations });
+    res.json({ ...sale, items, initial_payment: initialPayment || null, payment_allocations: paymentAllocations, party_balance: await getPartyBalance(sale.customer_id, req.user.business_id) });
   })
 );
 
@@ -626,7 +627,7 @@ salesRouter.post(
     });
 
     const [saved] = await query(`SELECT * FROM sale_orders WHERE id = :id`, { id: saleId });
-    res.status(201).json(saved);
+    res.status(201).json({ ...saved, party_balance: await getPartyBalance(saved?.customer_id, req.user.business_id) });
   })
 );
 
@@ -1083,7 +1084,7 @@ salesRouter.put(
       [saleId]
     );
 
-    res.json({ ...updatedSale, items: updatedItems });
+    res.json({ ...updatedSale, items: updatedItems, party_balance: await getPartyBalance(updatedSale?.customer_id, req.user.business_id) });
   })
 );
 

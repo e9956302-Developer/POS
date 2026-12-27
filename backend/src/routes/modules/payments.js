@@ -4,6 +4,7 @@ import { badRequest, todayString } from "../../utils/http.js";
 import { withTransaction, query } from "../../db/pool.js";
 import { assertBranchAccess, dateValue, isBusinessAdmin, hasPermission, isSingleBranchStaff, resolveBranchForUser } from "../../middleware/auth.js";
 import { createAuditLog } from "../../services/audit.js";
+import { getPartyBalance } from "../../services/partyBalance.js";
 import { validateVoucher, isWholeRupees } from "../../services/paymentAllocation.js";
 
 export const paymentsRouter = Router();
@@ -1251,6 +1252,7 @@ paymentsRouter.get(
       });
     }
 
+    const partyBalance = await getPartyBalance(payment.party_id, req.user.business_id);
     res.json({
       id: payment.id,
       paymentNumber: payment.payment_number || `PAY-${payment.id}`,
@@ -1275,7 +1277,9 @@ paymentsRouter.get(
       notes: payment.notes || "",
       createdByName: payment.created_by_name || "System",
       createdAt: payment.created_at,
-      allocations
+      allocations,
+      partyBalance,
+      party_balance: partyBalance
     });
   })
 );

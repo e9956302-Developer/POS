@@ -130,7 +130,7 @@ test("Backend purchases router returns items and branch details on create and fe
   // POST / returns items with the created purchase
   assert.match(
     backendSource,
-    /res\.status\(201\)\.json\(\{\s*\.\.\.saved,\s*items:\s*savedItems\s*\}\)/,
-    "POST / must return { ...saved, items: savedItems }"
+    /res\.status\(201\)\.json\(\{\s*\.\.\.saved,\s*items:\s*savedItems,\s*party_balance:/,
+    "POST / must return { ...saved, items: savedItems, party_balance }"
   );
 });

@@ -7,6 +7,7 @@ import { buildInvoiceNumber } from "../../utils/invoice.js";
 import { createAuditLog } from "../../services/audit.js";
 import { requireVoidReason, assertNoAllocatedVoucherPayments, assertNoReturns, reverseInitialBillPayment, deleteBillDueNotifications } from "../../services/voidEffects.js";
 import { landedUnitRate, stockInAtRate, stockRemoveAtRate, refreshLastPurchaseRate, aggregateByProduct } from "../../services/avgCost.js";
+import { getPartyBalance } from "../../services/partyBalance.js";
 
 export const purchasesRouter = Router();
 
@@ -114,7 +115,7 @@ purchasesRouter.get(
        ORDER BY p.payment_date ASC, pa.id ASC`,
       { id: purchase.id }
     );
-    res.json({ ...purchase, items, initial_payment: initialPayment || null, payment_allocations: paymentAllocations });
+    res.json({ ...purchase, items, initial_payment: initialPayment || null, payment_allocations: paymentAllocations, party_balance: await getPartyBalance(purchase.vendor_id, req.user.business_id) });
   })
 );
 
@@ -408,7 +409,7 @@ purchasesRouter.post(
        WHERE poi.purchase_order_id = :id`,
       { id: purchase }
     );
-    res.status(201).json({ ...saved, items: savedItems });
+    res.status(201).json({ ...saved, items: savedItems, party_balance: await getPartyBalance(saved?.vendor_id, req.user.business_id) });
   })
 );
 
@@ -801,7 +802,7 @@ purchasesRouter.put(
       [purchaseId]
     );
 
-    res.json({ ...updatedPurchase, items: updatedItems });
+    res.json({ ...updatedPurchase, items: updatedItems, party_balance: await getPartyBalance(updatedPurchase?.vendor_id, req.user.business_id) });
   })
 );
 

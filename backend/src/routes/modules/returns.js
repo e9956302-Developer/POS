@@ -5,6 +5,7 @@ import { badRequest } from "../../utils/http.js";
 import { assertBranchAccess, isBusinessAdmin, requirePermission, hasPermission, resolveBranchForUser } from "../../middleware/auth.js";
 import { buildInvoiceNumber } from "../../utils/invoice.js";
 import { landedUnitRate, stockInAtRate, stockRemoveAtRate, refreshLastPurchaseRate } from "../../services/avgCost.js";
+import { getPartyBalance } from "../../services/partyBalance.js";
 
 export const returnsRouter = Router();
 
@@ -88,7 +89,7 @@ returnsRouter.get(
       [returnRecord.id]
     );
 
-    res.json({ ...returnRecord, items });
+    res.json({ ...returnRecord, items, party_balance: await getPartyBalance(returnRecord.party_id, req.user.business_id) });
   })
 );
 
@@ -344,6 +345,6 @@ returnsRouter.post(
     });
 
     const [returnRecord] = await query("SELECT * FROM order_returns WHERE id = ?", [returnId]);
-    res.status(201).json(returnRecord);
+    res.status(201).json({ ...returnRecord, party_balance: await getPartyBalance(returnRecord?.party_id, req.user.business_id) });
   })
 );
