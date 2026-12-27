@@ -402,19 +402,7 @@ export function AdminPage({ context, activeSubPage = "branches", onNavigateSubPa
     }
   }
 
-  useEffect(() => {
-    function handleKeyDown(e) {
-      if (e.key === "Escape") {
-        if (deletingBranch) setDeletingBranch(null);
-        if (deletingUser) setDeletingUser(null);
-        if (statusToggleTarget) setStatusToggleTarget(null);
-        if (editingUser) setEditingUser(null);
-        if (editingPartner) setEditingPartner(null);
-      }
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [deletingBranch, deletingUser, statusToggleTarget, editingUser, editingPartner]);
+  // Esc closes the top popup via the shared handler in utils/escBehaviour.js.
 
   function toggleRolePermission(roleName, pageKey, actionKey) {
     const key = permissionKey(pageKey, actionKey);

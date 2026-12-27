@@ -9,10 +9,11 @@ export function SessionExpiredModal({ message, onOk }) {
     okButtonRef.current?.focus();
   }, []);
 
-  // Allow pressing Enter or Escape key to immediately trigger onOk
+  // Enter triggers onOk; Escape closes via the shared Esc handler
+  // (backdrop click), so it is not handled again here.
   useEffect(() => {
     function handleKeyDown(e) {
-      if (e.key === "Enter" || e.key === "Escape") {
+      if (e.key === "Enter") {
         e.preventDefault();
         onOk();
       }

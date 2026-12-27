@@ -2295,6 +2295,7 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                               setProductDropdownHighlightedIndex(0);
                             }
                           } else if (e.key === "Escape") {
+                            e.preventDefault();
                             if (transferAwaitingPhoneModel) {
                               setTransferAwaitingPhoneModel(null);
                             }
@@ -2431,6 +2432,11 @@ export function InventoryPage({ context, activeSubPage = "imei", onNavigateSubPa
                           } else if (e.key === "Escape") {
                             e.preventDefault();
                             setIsProductDropdownOpen(false);
+                            setSelectedEntryItem(null);
+                            setProductDropdownQuery("");
+                            setTransferAwaitingPhoneModel(null);
+                            setEntryQuantity("1");
+                            setTransferInlineError("");
                           }
                         }}
                         autoComplete="off"

@@ -22,6 +22,7 @@ export default function PurchaseHeaderShortcuts({ isUrdu = false }) {
 
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         setPopoverOpen(false);
       }
     };

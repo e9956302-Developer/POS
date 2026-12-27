@@ -215,6 +215,21 @@ export function SearchableSelect({
   function handleKeyDown(e) {
     if (disabled) return;
 
+    if (e.key === "Escape") {
+      // Esc clears the typed search and the selection, closes the
+      // dropdown, and keeps focus in the field (app-wide Esc rule).
+      e.preventDefault();
+      if (allowClear && value !== "" && value !== null && value !== undefined) {
+        triggerChange("");
+      } else {
+        setIsOpen(false);
+        setIsTyping(false);
+        setSearchQuery("");
+      }
+      if (inputRef.current) inputRef.current.focus();
+      return;
+    }
+
     if (propOnKeyDown) {
       propOnKeyDown(e);
       if (e.defaultPrevented) return;
@@ -251,12 +266,6 @@ export function SearchableSelect({
       if (onSelectNext) {
         onSelectNext(e);
       }
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      setIsOpen(false);
-      setIsTyping(false);
-      setSearchQuery("");
-      if (inputRef.current) inputRef.current.blur();
     } else if (e.key === "Tab") {
       if (e.shiftKey) {
         setIsOpen(false);

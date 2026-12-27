@@ -794,12 +794,12 @@ export function PurchasesPage({ context = {}, activeSubPage, onNavigateSubPage }
         setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : searchResults.length - 1));
       }
     } else if (e.key === "Escape") {
-      if (isDropdownOpen) {
-        e.preventDefault();
-        setIsDropdownOpen(false);
-        setHighlightedIndex(-1);
-      } else if (awaitingPhoneModel) {
-        e.preventDefault();
+      e.preventDefault();
+      setIsDropdownOpen(false);
+      setHighlightedIndex(-1);
+      setUniversalScanInput("");
+      setDebouncedQuery("");
+      if (awaitingPhoneModel) {
         setAwaitingPhoneModel(null);
       }
     } else if (e.key === "Enter") {
