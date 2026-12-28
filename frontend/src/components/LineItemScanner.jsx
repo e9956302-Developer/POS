@@ -3,7 +3,7 @@ import { SearchableSelect } from "./SearchableSelect.jsx";
 import { stripTrailingZeros } from "../utils/numberFormat.js";
 import { Package, Smartphone, X } from "lucide-react";
 
-export function LineItemScanner({ models: rawModels = [], products: rawProducts = [], mode = "sale", items: rawItems = [], onChange, nameOnly = false }) {
+export function LineItemScanner({ models: rawModels = [], products: rawProducts = [], mode = "sale", items: rawItems = [], onChange, nameOnly = false, hideTypeColumn = false }) {
   const models = useMemo(() => (Array.isArray(rawModels) ? rawModels : []), [rawModels]);
   const products = useMemo(() => (Array.isArray(rawProducts) ? rawProducts : []), [rawProducts]);
   const items = useMemo(() => (Array.isArray(rawItems) ? rawItems : []), [rawItems]);
@@ -76,10 +76,12 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
   return (
     <div className="scanner-block">
       <div className="table-wrap" style={{ overflowX: "auto", width: "100%" }}>
-        <table style={{ minWidth: "780px", width: "100%" }}>
+        <table style={{ minWidth: hideTypeColumn ? "41.5625rem" : "780px", width: "100%" }}>
           <thead>
             <tr>
-              <th style={{ width: "115px", minWidth: "115px", whiteSpace: "nowrap" }}>Type</th>
+              {!hideTypeColumn && (
+                <th style={{ width: "115px", minWidth: "115px", whiteSpace: "nowrap" }}>Type</th>
+              )}
               <th style={{ minWidth: nameOnly ? "360px" : "220px", whiteSpace: "nowrap" }}>
                 {nameOnly ? "Product Name" : "Item / Catalog Selection"}
               </th>
@@ -93,7 +95,7 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
           <tbody>
             {items.length === 0 ? (
               <tr>
-                <td colSpan="7" style={{ textAlign: "center", padding: "1.5rem", color: "var(--text-muted)" }}>
+                <td colSpan={hideTypeColumn ? 6 : 7} style={{ textAlign: "center", padding: "1.5rem", color: "var(--text-muted)" }}>
                   No items in order. Use the buttons below to add a cell phone or simple product.
                 </td>
               </tr>
@@ -110,6 +112,7 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
 
                 return (
                   <tr key={`${item.imei || item.productId || item.modelId}-${index}`}>
+                    {!hideTypeColumn && (
                     <td>
                       <select
                         value={isHandset ? "handset" : "product"}
@@ -134,6 +137,7 @@ export function LineItemScanner({ models: rawModels = [], products: rawProducts 
                         <option value="product">{nameOnly ? "Product" : "Product"}</option>
                       </select>
                     </td>
+                    )}
 
                     <td>
                       {isHandset ? (
