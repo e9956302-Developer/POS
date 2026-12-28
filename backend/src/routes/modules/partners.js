@@ -51,6 +51,133 @@ async function getConsolidatedPayableByPartner(connection, businessId) {
   return new Map(rows.map((row) => [Number(row.partner_id), round2(row.payable)]));
 }
 
+// Reverse one partner transaction inside an open DB transaction. Shared
+// by the transaction-reverse endpoint and declaration reversal (which
+// reverses every payment recorded against the declaration first, then
+// the declaration itself, atomically). A dividend payout is reversed
+// whole: every active allocation of that payment is undone, including
+// allocations to other declarations, so cash/bank and payable figures
+// stay exact. History events and an audit entry are recorded; nothing
+// is deleted. Caller must have locked the transaction row FOR UPDATE.
+async function reversePartnerTransactionInTx(connection, { businessId, userId, tx, reason, viaDeclarationNumber = null }) {
+  const trimmedReason = String(reason).trim();
+  const alreadyReversed = Boolean(Number(tx.is_reversed || 0));
+  if (!alreadyReversed) {
+    await connection.execute(
+      `UPDATE partner_transactions
+       SET is_reversed = 1, reversed_at = NOW(), reversed_by = ?, reversal_reason = ?
+       WHERE id = ?`,
+      [userId, trimmedReason, tx.id]
+    );
+  }
+
+  const reversedAllocations = [];
+  if (tx.transaction_type === "dividend_payout") {
+    const [allocs] = await connection.execute(
+      `SELECT * FROM dividend_payout_allocations
+       WHERE partner_transaction_id = ? AND COALESCE(is_reversed, 0) = 0
+       ORDER BY id ASC FOR UPDATE`,
+      [tx.id]
+    );
+    for (const a of allocs) {
+      const consolidatedBefore = await getConsolidatedPayableByPartner(connection, businessId);
+      await connection.execute(`UPDATE dividend_payout_allocations SET is_reversed = 1 WHERE id = ?`, [a.id]);
+      const [lineRows] = await connection.execute(
+        `SELECT * FROM dividend_declaration_lines WHERE id = ? FOR UPDATE`,
+        [a.declaration_line_id]
+      );
+      if (lineRows.length) {
+        const l = lineRows[0];
+        const paidBefore = round2(l.paid_amount);
+        const remBefore = round2(l.remaining_payable);
+        const nextPaid = round2(Math.max(0, paidBefore - Number(a.allocated_amount)));
+        const nextRem = round2(remBefore + Number(a.allocated_amount));
+        const nextStatus = nextPaid <= 0 ? "unpaid" : "partially_paid";
+
+        await connection.execute(
+          `UPDATE dividend_declaration_lines SET paid_amount = ?, remaining_payable = ?, status = ? WHERE id = ?`,
+          [nextPaid, nextRem, nextStatus, l.id]
+        );
+
+        const [allDeclLines] = await connection.execute(
+          `SELECT * FROM dividend_declaration_lines WHERE declaration_id = ? FOR UPDATE`,
+          [l.declaration_id]
+        );
+        const [declRows] = await connection.execute(
+          `SELECT is_reversed FROM dividend_declarations WHERE id = ? FOR UPDATE`,
+          [l.declaration_id]
+        );
+        // Never resurrect a declaration that is already reversed.
+        if (!Number(declRows[0]?.is_reversed || 0)) {
+          const anyPaid = allDeclLines.some((dl) => Number(dl.paid_amount) > 0);
+          const allZeroRem = allDeclLines.every((dl) => Number(dl.remaining_payable) <= 0);
+          const declStatus = allZeroRem ? "fully_disbursed" : anyPaid ? "partially_disbursed" : "open";
+          await connection.execute(`UPDATE dividend_declarations SET status = ? WHERE id = ?`, [declStatus, l.declaration_id]);
+        }
+        const consolidatedAfter = await getConsolidatedPayableByPartner(connection, businessId);
+
+        const snapshots = allDeclLines.map((dl) => {
+          const isTarget = dl.partner_id === tx.partner_id;
+          return {
+            partnerId: dl.partner_id,
+            sharePercentage: dl.share_percentage,
+            declaredAmount: dl.declared_amount,
+            paidBefore: isTarget ? paidBefore : round2(dl.paid_amount),
+            paidInEvent: isTarget ? -Number(a.allocated_amount) : 0,
+            paidAfter: round2(dl.paid_amount),
+            remainingBefore: isTarget ? remBefore : round2(dl.remaining_payable),
+            remainingAfter: round2(dl.remaining_payable),
+            statusAfter: dl.status,
+            consolidatedPayableBefore: consolidatedBefore.get(Number(dl.partner_id)) || 0,
+            consolidatedPayableAfter: consolidatedAfter.get(Number(dl.partner_id)) || 0
+          };
+        });
+
+        await recordDividendHistoryEvent(connection, {
+          businessId,
+          branchId: tx.branch_id,
+          declarationId: l.declaration_id,
+          partnerId: tx.partner_id,
+          partnerTransactionId: tx.id,
+          eventType: "payout_reversed",
+          eventTitle: "Dividend Payout Reversed",
+          amount: a.allocated_amount,
+          voucherNumber: tx.voucher_number,
+          account: tx.account || tx.payment_method,
+          paymentMethod: tx.payment_method,
+          notes: trimmedReason,
+          createdBy: userId,
+          snapshots
+        });
+      }
+      reversedAllocations.push({
+        allocationId: a.id,
+        declarationId: a.declaration_id,
+        declarationLineId: a.declaration_line_id,
+        partnerId: a.partner_id,
+        allocatedAmount: round2(a.allocated_amount)
+      });
+    }
+  }
+
+  await createAuditLog(connection, {
+    userId,
+    actionType: "reverse_partner_transaction",
+    entityType: "partner_transaction",
+    entityId: tx.id,
+    details: {
+      voucherNumber: tx.voucher_number,
+      type: tx.transaction_type,
+      amount: tx.amount,
+      reason: trimmedReason,
+      ...(viaDeclarationNumber ? { viaDeclarationReversal: viaDeclarationNumber } : {}),
+      ...(alreadyReversed ? { transactionAlreadyReversed: true } : {})
+    }
+  });
+
+  return { alreadyReversed, reversedAllocations };
+}
+
 partnersRouter.get(
   "/",
   asyncHandler(async (req, res) => {
@@ -1140,6 +1267,41 @@ partnersRouter.get(
       [decl.id]
     );
 
+    // Active payments recorded against this declaration, so the Reverse
+    // popup can name every voucher/partner/amount/account that will be
+    // reversed first. other_* counts allocations of the same payment to
+    // other declarations: reversing that payment reverses it whole.
+    const rawPayments = await query(
+      `SELECT dpa.id AS allocation_id, dpa.partner_transaction_id,
+              dpa.declaration_line_id, dpa.partner_id, p.name AS partner_name,
+              dpa.allocated_amount,
+              pt.voucher_number, pt.amount AS transaction_amount,
+              pt.account, pt.payment_method, pt.transaction_date, pt.branch_id,
+              (SELECT COUNT(*) FROM dividend_payout_allocations other_alloc
+                WHERE other_alloc.partner_transaction_id = dpa.partner_transaction_id
+                  AND other_alloc.declaration_id <> dpa.declaration_id
+                  AND COALESCE(other_alloc.is_reversed, 0) = 0) AS other_declaration_allocations,
+              (SELECT COALESCE(SUM(other_alloc.allocated_amount), 0)
+                 FROM dividend_payout_allocations other_alloc
+                WHERE other_alloc.partner_transaction_id = dpa.partner_transaction_id
+                  AND other_alloc.declaration_id <> dpa.declaration_id
+                  AND COALESCE(other_alloc.is_reversed, 0) = 0) AS other_declaration_amount
+       FROM dividend_payout_allocations dpa
+       JOIN partner_transactions pt ON pt.id = dpa.partner_transaction_id
+       JOIN partners p ON p.id = dpa.partner_id
+       WHERE dpa.declaration_id = ? AND COALESCE(dpa.is_reversed, 0) = 0
+       ORDER BY pt.transaction_date ASC, pt.id ASC, dpa.id ASC`,
+      [decl.id]
+    );
+    const payments = rawPayments.map((payment) => ({
+      ...payment,
+      allocated_amount: round2(payment.allocated_amount),
+      transaction_amount: round2(payment.transaction_amount),
+      other_declaration_allocations: Number(payment.other_declaration_allocations || 0),
+      other_declaration_amount: round2(payment.other_declaration_amount),
+      transaction_date: dateValue(payment.transaction_date)
+    }));
+
     let varianceWarning = null;
     if (decl.period_start && decl.period_end && !decl.is_reversed) {
       const recalc = await computeBranchProfitBreakdown(
@@ -1166,12 +1328,18 @@ partnersRouter.get(
       },
       lines,
       timeline,
+      payments,
       varianceWarning
     });
   })
 );
 
-// POST: Reverse a declaration (only if no non-reversed payouts exist against it)
+// POST: Reverse a declaration. Payments recorded against it are
+// reversed first (whole payment, cash/bank restored, allocations
+// undone), then the declaration itself — all in one DB transaction,
+// so a failure anywhere rolls everything back. History/audit are
+// retained and the period is freed for recalculation and a fresh
+// declaration (overlap checks already ignore reversed declarations).
 partnersRouter.post(
   "/declarations/:id/reverse",
   requirePermission("admin"),
@@ -1181,6 +1349,8 @@ partnersRouter.post(
     if (!reason || !String(reason).trim()) {
       throw badRequest("A mandatory reason is required to reverse a declaration");
     }
+    const trimmedReason = String(reason).trim();
+    let result;
 
     await withTransaction(async (connection) => {
       const [declRows] = await connection.execute(
@@ -1191,16 +1361,61 @@ partnersRouter.post(
       const decl = declRows[0];
       if (decl.is_reversed) throw badRequest("Declaration is already reversed");
 
-      const [activePayouts] = await connection.execute(
-        `SELECT id FROM dividend_payout_allocations WHERE declaration_id = ? AND COALESCE(is_reversed, 0) = 0 LIMIT 1`,
+      // Every payment with an active allocation to this declaration,
+      // oldest first. Each payment is reversed whole (see helper).
+      const [activeAllocations] = await connection.execute(
+        `SELECT dpa.partner_transaction_id, dpa.allocated_amount
+         FROM dividend_payout_allocations dpa
+         JOIN partner_transactions pt ON pt.id = dpa.partner_transaction_id
+         WHERE dpa.declaration_id = ? AND COALESCE(dpa.is_reversed, 0) = 0
+         ORDER BY pt.transaction_date ASC, pt.id ASC, dpa.id ASC
+         FOR UPDATE`,
         [decl.id]
       );
-      if (activePayouts.length > 0) {
-        throw badRequest(
-          "Cannot reverse this declaration because dividend payments have already been recorded against it. Reverse those dividend payments first."
-        );
+      const paymentTxIds = [...new Set(activeAllocations.map((a) => Number(a.partner_transaction_id)))];
+      const allocatedHereByTx = new Map();
+      for (const a of activeAllocations) {
+        const txId = Number(a.partner_transaction_id);
+        allocatedHereByTx.set(txId, round2((allocatedHereByTx.get(txId) || 0) + Number(a.allocated_amount || 0)));
       }
 
+      const reversedPayments = [];
+      for (const txId of paymentTxIds) {
+        const [txRows] = await connection.execute(
+          `SELECT * FROM partner_transactions WHERE id = ? AND business_id = ? FOR UPDATE`,
+          [txId, req.user.business_id]
+        );
+        if (!txRows.length) throw badRequest("A dividend payment recorded against this declaration was not found");
+        const tx = txRows[0];
+        if (tx.transaction_type !== "dividend_payout") {
+          throw badRequest(`Payment ${tx.voucher_number || tx.id} recorded against this declaration is not a dividend payout`);
+        }
+        const { reversedAllocations } = await reversePartnerTransactionInTx(connection, {
+          businessId: req.user.business_id,
+          userId: req.user.id,
+          tx,
+          reason: trimmedReason,
+          viaDeclarationNumber: decl.declaration_number
+        });
+        const [partnerRows] = await connection.execute(
+          `SELECT name FROM partners WHERE id = ?`,
+          [tx.partner_id]
+        );
+        reversedPayments.push({
+          transactionId: tx.id,
+          voucherNumber: tx.voucher_number,
+          partnerId: tx.partner_id,
+          partnerName: partnerRows[0]?.name || null,
+          amount: round2(tx.amount),
+          allocatedToDeclaration: allocatedHereByTx.get(txId) || 0,
+          account: tx.account || tx.payment_method,
+          paymentMethod: tx.payment_method,
+          reversedAllocations
+        });
+      }
+
+      // Lines after payment reversals: paid_amount is back to what is
+      // still genuinely paid (normally 0), remaining_payable restored.
       const [lines] = await connection.execute(
         `SELECT * FROM dividend_declaration_lines WHERE declaration_id = ? FOR UPDATE`,
         [decl.id]
@@ -1211,10 +1426,9 @@ partnersRouter.post(
         `UPDATE dividend_declarations
          SET is_reversed = 1, status = 'reversed', reversed_at = NOW(), reversed_by = ?, reversal_reason = ?
          WHERE id = ?`,
-        [req.user.id, String(reason).trim(), decl.id]
+        [req.user.id, trimmedReason, decl.id]
       );
 
-      const snapshots = [];
       for (const l of lines) {
         await connection.execute(
           `UPDATE dividend_declaration_lines SET status = 'reversed', remaining_payable = 0 WHERE id = ?`,
@@ -1222,21 +1436,19 @@ partnersRouter.post(
         );
       }
       const consolidatedAfter = await getConsolidatedPayableByPartner(connection, req.user.business_id);
-      for (const l of lines) {
-        snapshots.push({
-          partnerId: l.partner_id,
-          sharePercentage: l.share_percentage,
-          declaredAmount: l.declared_amount,
-          paidBefore: 0,
-          paidInEvent: 0,
-          paidAfter: 0,
-          remainingBefore: l.remaining_payable,
-          remainingAfter: 0,
-          statusAfter: "reversed",
-          consolidatedPayableBefore: consolidatedBefore.get(Number(l.partner_id)) || 0,
-          consolidatedPayableAfter: consolidatedAfter.get(Number(l.partner_id)) || 0
-        });
-      }
+      const snapshots = lines.map((l) => ({
+        partnerId: l.partner_id,
+        sharePercentage: l.share_percentage,
+        declaredAmount: l.declared_amount,
+        paidBefore: round2(l.paid_amount),
+        paidInEvent: 0,
+        paidAfter: round2(l.paid_amount),
+        remainingBefore: round2(l.remaining_payable),
+        remainingAfter: 0,
+        statusAfter: "reversed",
+        consolidatedPayableBefore: consolidatedBefore.get(Number(l.partner_id)) || 0,
+        consolidatedPayableAfter: consolidatedAfter.get(Number(l.partner_id)) || 0
+      }));
 
       await recordDividendHistoryEvent(connection, {
         businessId: req.user.business_id,
@@ -1247,7 +1459,7 @@ partnersRouter.post(
         periodStart: dateValue(decl.period_start),
         periodEnd: dateValue(decl.period_end),
         amount: decl.total_declared,
-        notes: String(reason).trim(),
+        notes: trimmedReason,
         createdBy: req.user.id,
         snapshots
       });
@@ -1257,11 +1469,37 @@ partnersRouter.post(
         actionType: "reverse_declaration",
         entityType: "dividend_declaration",
         entityId: decl.id,
-        details: { declarationNumber: decl.declaration_number, reason: String(reason).trim() }
+        details: {
+          declarationNumber: decl.declaration_number,
+          reason: trimmedReason,
+          reversedPayments: reversedPayments.map((payment) => ({
+            transactionId: payment.transactionId,
+            voucherNumber: payment.voucherNumber,
+            partnerId: payment.partnerId,
+            amount: payment.amount,
+            allocatedToDeclaration: payment.allocatedToDeclaration,
+            account: payment.account
+          }))
+        }
       });
+
+      result = {
+        declarationId: decl.id,
+        declarationNumber: decl.declaration_number,
+        branchId: decl.branch_id,
+        periodStart: dateValue(decl.period_start),
+        periodEnd: dateValue(decl.period_end),
+        reversedPayments
+      };
     });
 
-    res.json({ success: true, message: "Declaration reversed successfully" });
+    res.json({
+      success: true,
+      message: result.reversedPayments.length
+        ? `Declaration reversed successfully; ${result.reversedPayments.length} dividend payment(s) reversed first`
+        : "Declaration reversed successfully",
+      ...result
+    });
   })
 );
 
@@ -1541,91 +1779,11 @@ partnersRouter.post(
       const tx = txRows[0];
       if (tx.is_reversed) throw badRequest("Transaction is already reversed");
 
-      await connection.execute(
-        `UPDATE partner_transactions
-         SET is_reversed = 1, reversed_at = NOW(), reversed_by = ?, reversal_reason = ?
-         WHERE id = ?`,
-        [req.user.id, String(reason).trim(), tx.id]
-      );
-
-      if (tx.transaction_type === "dividend_payout") {
-        const [allocs] = await connection.execute(
-          `SELECT * FROM dividend_payout_allocations WHERE partner_transaction_id = ? AND COALESCE(is_reversed, 0) = 0 FOR UPDATE`,
-          [tx.id]
-        );
-        for (const a of allocs) {
-          const consolidatedBefore = await getConsolidatedPayableByPartner(connection, req.user.business_id);
-          await connection.execute(`UPDATE dividend_payout_allocations SET is_reversed = 1 WHERE id = ?`, [a.id]);
-          const [lineRows] = await connection.execute(
-            `SELECT * FROM dividend_declaration_lines WHERE id = ? FOR UPDATE`,
-            [a.declaration_line_id]
-          );
-          if (lineRows.length) {
-            const l = lineRows[0];
-            const paidBefore = round2(l.paid_amount);
-            const remBefore = round2(l.remaining_payable);
-            const nextPaid = round2(Math.max(0, paidBefore - Number(a.allocated_amount)));
-            const nextRem = round2(remBefore + Number(a.allocated_amount));
-            const nextStatus = nextPaid <= 0 ? "unpaid" : "partially_paid";
-
-            await connection.execute(
-              `UPDATE dividend_declaration_lines SET paid_amount = ?, remaining_payable = ?, status = ? WHERE id = ?`,
-              [nextPaid, nextRem, nextStatus, l.id]
-            );
-
-            const [allDeclLines] = await connection.execute(
-              `SELECT * FROM dividend_declaration_lines WHERE declaration_id = ? FOR UPDATE`,
-              [l.declaration_id]
-            );
-            const anyPaid = allDeclLines.some((dl) => Number(dl.paid_amount) > 0);
-            const allZeroRem = allDeclLines.every((dl) => Number(dl.remaining_payable) <= 0);
-            const declStatus = allZeroRem ? "fully_disbursed" : anyPaid ? "partially_disbursed" : "open";
-            await connection.execute(`UPDATE dividend_declarations SET status = ? WHERE id = ?`, [declStatus, l.declaration_id]);
-            const consolidatedAfter = await getConsolidatedPayableByPartner(connection, req.user.business_id);
-
-            const snapshots = allDeclLines.map((dl) => {
-              const isTarget = dl.partner_id === tx.partner_id;
-              return {
-                partnerId: dl.partner_id,
-                sharePercentage: dl.share_percentage,
-                declaredAmount: dl.declared_amount,
-                paidBefore: isTarget ? paidBefore : round2(dl.paid_amount),
-                paidInEvent: isTarget ? -Number(a.allocated_amount) : 0,
-                paidAfter: round2(dl.paid_amount),
-                remainingBefore: isTarget ? remBefore : round2(dl.remaining_payable),
-                remainingAfter: round2(dl.remaining_payable),
-                statusAfter: dl.status,
-                consolidatedPayableBefore: consolidatedBefore.get(Number(dl.partner_id)) || 0,
-                consolidatedPayableAfter: consolidatedAfter.get(Number(dl.partner_id)) || 0
-              };
-            });
-
-            await recordDividendHistoryEvent(connection, {
-              businessId: req.user.business_id,
-              branchId: tx.branch_id,
-              declarationId: l.declaration_id,
-              partnerId: tx.partner_id,
-              partnerTransactionId: tx.id,
-              eventType: "payout_reversed",
-              eventTitle: "Dividend Payout Reversed",
-              amount: a.allocated_amount,
-              voucherNumber: tx.voucher_number,
-              account: tx.account || tx.payment_method,
-              paymentMethod: tx.payment_method,
-              notes: String(reason).trim(),
-              createdBy: req.user.id,
-              snapshots
-            });
-          }
-        }
-      }
-
-      await createAuditLog(connection, {
+      await reversePartnerTransactionInTx(connection, {
+        businessId: req.user.business_id,
         userId: req.user.id,
-        actionType: "reverse_partner_transaction",
-        entityType: "partner_transaction",
-        entityId: tx.id,
-        details: { voucherNumber: tx.voucher_number, type: tx.transaction_type, amount: tx.amount, reason: String(reason).trim() }
+        tx,
+        reason
       });
     });
 

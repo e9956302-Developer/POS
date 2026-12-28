@@ -15,6 +15,21 @@ function dateLabel(value) {
   return formatReportDateTime(value);
 }
 
+function accountLabel(value) {
+  const labels = {
+    cash: "Cash",
+    bank_transfer: "Bank",
+    bank: "Bank",
+    mobile_wallet: "Mobile Wallet",
+    wallet: "Mobile Wallet",
+    online: "Mobile Wallet",
+    cheque: "Cheque",
+    card: "Card",
+    other: "Other"
+  };
+  return labels[String(value || "cash").toLowerCase()] || String(value);
+}
+
 export function PartnerDividendsPanel({
   data,
   branchId,
@@ -49,6 +64,8 @@ export function PartnerDividendsPanel({
   const [legacyForms, setLegacyForms] = useState({});
   const [legacyReverseRow, setLegacyReverseRow] = useState(null);
   const [legacyReverseReason, setLegacyReverseReason] = useState("");
+  const [declarationReverse, setDeclarationReverse] = useState(null);
+  const [declarationReverseReason, setDeclarationReverseReason] = useState("");
 
   useEffect(() => {
     setPeriodStart(data?.period?.startDate || "");
@@ -215,16 +232,52 @@ export function PartnerDividendsPanel({
     }
   }
 
-  async function reverseDeclaration(declaration) {
-    const reason = window.prompt(`Reason for reversing ${declaration.declaration_number}:`);
-    if (!reason?.trim()) return;
+  // Reverse opens a centred popup naming the declaration and every
+  // payment recorded against it. Confirming reverses those payments
+  // first, then the declaration, in one server transaction; the
+  // period is then free to recalculate and declare again.
+  async function openDeclarationReverse(declaration) {
+    setError("");
+    setMessage("");
+    setDeclarationReverseReason("");
+    setBusy(true);
+    try {
+      const detail = await api.dividendDeclarationDetail(declaration.id);
+      setDeclarationReverse({
+        declaration: detail.declaration,
+        payments: Array.isArray(detail.payments) ? detail.payments : []
+      });
+    } catch (err) {
+      setError(err.message || "Failed to load declaration payments");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmDeclarationReverse() {
+    const declaration = declarationReverse?.declaration;
+    const reason = declarationReverseReason.trim();
+    if (!declaration || !reason) return;
     setBusy(true);
     setError("");
+    setMessage("");
     try {
-      await api.reverseDividendDeclaration(declaration.id, reason.trim());
-      setMessage(`${declaration.declaration_number} reversed.`);
+      const result = await api.reverseDividendDeclaration(declaration.id, reason);
+      const paymentCount = result.reversedPayments?.length || 0;
+      setDeclarationReverse(null);
+      setDeclarationReverseReason("");
+      if (result.periodStart && result.periodEnd) {
+        setPeriodStart(result.periodStart);
+        setPeriodEnd(result.periodEnd);
+        setDeclaredTotal("");
+      }
+      setMessage(
+        `${declaration.declaration_number} reversed${paymentCount ? `; ${paymentCount} dividend payment(s) reversed first` : ""}. ` +
+        `Period ${dateLabel(result.periodStart)} to ${dateLabel(result.periodEnd)} is free — recalculate this period and declare again.`
+      );
       await reloadData();
     } catch (err) {
+      // Popup stays open with the error inside it; nothing was reversed.
       setError(err.message || "Failed to reverse declaration");
     } finally {
       setBusy(false);
@@ -525,7 +578,7 @@ export function PartnerDividendsPanel({
                   <td style={{ display: "flex", gap: "0.5rem" }}>
                     <button type="button" className="ghost-btn btn-sm" onClick={() => openDeclaration(item.id)}>Details</button>
                     {!item.is_reversed && (
-                      <button type="button" className="secondary-btn btn-sm" disabled={busy} onClick={() => reverseDeclaration(item)}>
+                      <button type="button" className="secondary-btn btn-sm" disabled={busy} onClick={() => openDeclarationReverse(item)}>
                         Reverse
                       </button>
                     )}
@@ -545,7 +598,12 @@ export function PartnerDividendsPanel({
                   {dateLabel(declarationDetail.declaration?.period_start)} to {dateLabel(declarationDetail.declaration?.period_end)} · Declared {money(declarationDetail.declaration?.total_declared)} · Retained {money(declarationDetail.declaration?.retained_amount)}
                 </p>
               </div>
-              <div className="no-print" style={{ display: "flex", gap: "0.5rem", alignItems: "start" }}>
+              <div className="no-print" style={{ display: "flex", gap: "0.5rem", alignItems: "start", flexWrap: "wrap" }}>
+                {!declarationDetail.declaration?.is_reversed && (
+                  <button type="button" className="secondary-btn btn-sm" disabled={busy} onClick={() => openDeclarationReverse(declarationDetail.declaration)}>
+                    Reverse declaration
+                  </button>
+                )}
                 <button type="button" className="secondary-btn btn-sm" onClick={() => window.print()}>Print detail</button>
                 <button
                   type="button"
@@ -573,7 +631,7 @@ export function PartnerDividendsPanel({
             </div>
             {declarationDetail.varianceWarning && (
               <div className="alert warning">
-                Profit changed since declaration: saved {money(declarationDetail.varianceWarning.snapshotProfit)}, recalculated {money(declarationDetail.varianceWarning.recalculatedProfit)}, difference {money(declarationDetail.varianceWarning.difference)}. Saved declaration lines remain unchanged.
+                Profit changed since declaration: saved {money(declarationDetail.varianceWarning.snapshotProfit)}, recalculated {money(declarationDetail.varianceWarning.recalculatedProfit)}, difference {money(declarationDetail.varianceWarning.difference)}. Reverse this declaration (payments reverse first), then recalculate and declare again for the same period.
               </div>
             )}
             <div className="table-responsive">
@@ -728,6 +786,62 @@ export function PartnerDividendsPanel({
             value={legacyReverseReason}
             onChange={(event) => setLegacyReverseReason(event.target.value)}
             placeholder="Why was this payout entered wrongly?"
+            style={{ width: "100%", marginTop: "0.25rem" }}
+          />
+        </label>
+        {error && <div className="alert error" role="alert" style={{ marginTop: "0.75rem" }}>{error}</div>}
+      </ConfirmModal>
+      <ConfirmModal
+        isOpen={Boolean(declarationReverse)}
+        title="Reverse dividend declaration"
+        message={declarationReverse ? (
+          <div>
+            <p>
+              Reverse {declarationReverse.declaration.declaration_number}
+              {declarationReverse.declaration.branch_name ? ` — ${declarationReverse.declaration.branch_name}` : ""},
+              period {dateLabel(declarationReverse.declaration.period_start)} to {dateLabel(declarationReverse.declaration.period_end)},
+              declared {money(declarationReverse.declaration.total_declared)} ({dividendStatusLabel(declarationReverse.declaration.status)})?
+            </p>
+            {declarationReverse.payments.length > 0 ? (
+              <>
+                <p><strong>Payment already made — will be reversed first</strong>, restoring the cash/bank account each was paid from:</p>
+                <ul style={{ margin: "0.5rem 0", paddingInlineStart: "1.25rem" }}>
+                  {declarationReverse.payments.map((payment) => (
+                    <li key={payment.allocation_id} style={{ marginBottom: "0.5rem" }}>
+                      <strong>{payment.voucher_number}</strong> · {dateLabel(payment.transaction_date)}
+                      <br />
+                      {payment.partner_name} — <strong>{money(payment.allocated_amount)}</strong> from {accountLabel(payment.account || payment.payment_method)}
+                      {Number(payment.transaction_amount) !== Number(payment.allocated_amount)
+                        ? ` (payment total ${money(payment.transaction_amount)}; the whole payment will be reversed)`
+                        : ""}
+                      {Number(payment.other_declaration_allocations || 0) > 0
+                        ? ` — also covers ${money(payment.other_declaration_amount)} on another declaration, which becomes payable again`
+                        : ""}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p>No dividend payments are recorded against this declaration.</p>
+            )}
+            <p>
+              Then the declaration is reversed. History and audit stay recorded, and the period is freed
+              so you can recalculate it and declare again.
+            </p>
+          </div>
+        ) : null}
+        confirmText={busy ? "Reversing..." : "Reverse payments and declaration"}
+        confirmDisabled={busy || !declarationReverseReason.trim()}
+        onConfirm={confirmDeclarationReverse}
+        onCancel={() => { if (!busy) { setDeclarationReverse(null); setDeclarationReverseReason(""); } }}
+      >
+        <label style={{ display: "block", marginTop: "0.75rem" }}>
+          <span>Reason *</span>
+          <input
+            type="text"
+            value={declarationReverseReason}
+            onChange={(event) => setDeclarationReverseReason(event.target.value)}
+            placeholder="Why is this declaration being reversed? e.g. order updated, recalculate"
             style={{ width: "100%", marginTop: "0.25rem" }}
           />
         </label>

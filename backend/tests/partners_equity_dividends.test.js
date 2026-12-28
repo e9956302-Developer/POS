@@ -265,24 +265,59 @@ test("Capital correctness, overlap blocking, partial payouts, FIFO carry-forward
   assert.equal(Number(bPayoutSnapshot.consolidated_payable_before), 120000);
   assert.equal(Number(bPayoutSnapshot.consolidated_payable_after), 80000);
 
-  // Declaration reversal blocked while payouts exist
-  const revDeclBlocked = await apiReq(`/partners/declarations/${decl1.data.id}/reverse`, "POST", { reason: "Test" });
-  assert.equal(revDeclBlocked.status, 400);
+  // Declaration reversal with payouts recorded (owner, 28 Dec 2026):
+  // one reverse reverses the payments first (A full 150,000, B partial
+  // 40,000), then the declaration; the period is freed to redeclare.
+  const decl1Detail = (await apiReq(`/partners/declarations/${decl1.data.id}`)).data;
+  assert.equal(decl1Detail.payments.length, 2);
+  const revDecl = await apiReq(`/partners/declarations/${decl1.data.id}/reverse`, "POST", { reason: "Order updated, recalculate" });
+  assert.equal(revDecl.status, 200, JSON.stringify(revDecl.data));
+  assert.equal(revDecl.data.reversedPayments.length, 2);
+  assert.equal(revDecl.data.periodStart, "2026-01-01");
+  assert.equal(revDecl.data.periodEnd, "2026-01-31");
 
-  // Reverse Partner B's partial payout -> B's payable restored to 90,000
+  // Only February declaration payables remain: A 50,000, B 30,000, C 20,000.
+  const eqAfterRev = (await apiReq("/partners")).data;
+  assert.equal(eqAfterRev.find((p) => p.id === pA.id).dividendPayable, 50000);
+  assert.equal(eqAfterRev.find((p) => p.id === pB.id).dividendPayable, 30000);
+  assert.equal(eqAfterRev.find((p) => p.id === pC.id).dividendPayable, 20000);
+
+  // B's payment was already reversed by the declaration reversal.
   const revPayB = await apiReq(`/partners/transactions/${payB.data.id}/reverse`, "POST", { reason: "Wrong amount" });
-  assert.equal(revPayB.status, 200);
-  const eqB4 = (await apiReq("/partners")).data.find((p) => p.id === pB.id);
-  assert.equal(eqB4.dividendPayable, 120000);
+  assert.equal(revPayB.status, 400);
+  assert.match(revPayB.data.message, /already reversed/);
 
-  // History event exists with all-partner snapshots
+  // History keeps payout_reversed before declaration_reversed, with
+  // all-partner snapshots.
   const hist = (await apiReq("/partners/dividend-history")).data;
   assert.ok(hist.length >= 5);
-  const evDetail = (await apiReq(`/partners/dividend-history/${hist[0].id}`)).data;
+  const declRevEvent = hist.find((event) => event.event_type === "declaration_reversed");
+  assert.ok(declRevEvent);
+  const evDetail = (await apiReq(`/partners/dividend-history/${declRevEvent.id}`)).data;
   assert.equal(evDetail.snapshots.length, 3);
-  const bReverseSnapshot = evDetail.snapshots.find((snapshot) => snapshot.partner_id === pB.id);
-  assert.equal(Number(bReverseSnapshot.consolidated_payable_before), 80000);
-  assert.equal(Number(bReverseSnapshot.consolidated_payable_after), 120000);
+  const bDeclRevSnapshot = evDetail.snapshots.find((snapshot) => snapshot.partner_id === pB.id);
+  // After B's payment reversal B's consolidated payable was 120,000
+  // (90,000 January restored + 30,000 February); reversing the
+  // declaration removes the January 90,000, leaving 30,000.
+  assert.equal(Number(bDeclRevSnapshot.consolidated_payable_before), 120000);
+  assert.equal(Number(bDeclRevSnapshot.consolidated_payable_after), 30000);
+  assert.equal(Number(bDeclRevSnapshot.remaining_before), 90000);
+  assert.equal(Number(bDeclRevSnapshot.remaining_after), 0);
+
+  // January period freed: redeclare a recalculated 270,000
+  // (A 135,000, B 81,000, C 54,000) for the same period.
+  const redecl = await apiReq("/partners/declarations", "POST", {
+    branchId,
+    startDate: "2026-01-01",
+    endDate: "2026-01-31",
+    periodLabel: "Jan 2026 recalculated",
+    declaredTotal: 270000
+  });
+  assert.equal(redecl.status, 201, JSON.stringify(redecl.data));
+  const eqRedecl = (await apiReq("/partners")).data;
+  assert.equal(eqRedecl.find((p) => p.id === pA.id).dividendPayable, 185000);
+  assert.equal(eqRedecl.find((p) => p.id === pB.id).dividendPayable, 111000);
+  assert.equal(eqRedecl.find((p) => p.id === pC.id).dividendPayable, 74000);
 });
 
 test("Legacy payout resolve unblocks branch, payable adjustment and audit entries", async () => {
@@ -321,7 +356,9 @@ test("Legacy payout resolve unblocks branch, payable adjustment and audit entrie
   const legacyLine = histA.allLines.find((l) => Number(l.declared_amount) === 5000 && Number(l.paid_amount) === 5000);
   assert.ok(legacyLine);
   assert.equal(Number(legacyLine.remaining_payable), 0);
-  assert.ok(histA.summary.totalDeclaredSoFar >= 205000);
+  // A: recalculated January 135,000 + February 50,000 + legacy 5,000
+  // (the reversed original January declaration is excluded).
+  assert.equal(histA.summary.totalDeclaredSoFar, 190000);
 
   // Payable adjustment: reduce an open line by 1,000 with reason, then restore
   const openLine = histA.allLines.find((l) => Number(l.remaining_payable) > 1000);
