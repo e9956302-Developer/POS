@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { pool, query } from "../../db/pool.js";
-import { assertBranchAccess, businessScopeCondition, businessScopeParams, dateValue, isBusinessAdmin, isSingleBranchStaff, requirePermission } from "../../middleware/auth.js";
+import { assertBranchAccess, businessScopeCondition, businessScopeParams, dateValue, hasPermission, isBusinessAdmin, isSingleBranchStaff, LEDGER_PERMISSION_MAP, requirePermission } from "../../middleware/auth.js";
 import { badRequest } from "../../utils/http.js";
 import { countedCondition } from "../../services/voidEffects.js";
 import {
@@ -23,6 +23,7 @@ import {
   BALANCE_SHEET_LINE_KEYS,
   getBalanceSheetDetails
 } from "../../services/balanceSheetDetails.js";
+import { getLedgerBatch1Data, LEDGER_BATCH1_IDS } from "../../services/ledgers.js";
 
 export const reportsRouter = Router();
 
@@ -56,6 +57,79 @@ function openingBranchScope(req) {
 function withBalanceDue(rows) {
   return rows.map((row) => ({ ...row, balance_due: row.balance_amount }));
 }
+
+
+// Ledgers under Reports (Batch 0 shell, Batch 1 Party/Partner/Employee
+// data): each ledger is gated on the existing permission that already
+// governs its data (see LEDGER_PERMISSION_MAP); staff are forced to their
+// own branch, Company Admin may select a branch or all.
+async function assertLedgerAccess(req) {
+  const routeKey = `reports_ledgers_${req.params.ledger}`;
+  if (!LEDGER_PERMISSION_MAP[routeKey]) {
+    const error = new Error("Unknown ledger");
+    error.status = 404;
+    throw error;
+  }
+  if (!hasPermission(req.user, routeKey, "view")) {
+    const error = new Error("You do not have permission for this action");
+    error.status = 403;
+    throw error;
+  }
+  const branchId = requestedBranchId(req);
+  if (branchId && isBusinessAdmin(req.user)) {
+    await assertBranchAccess(req.user, branchId, null, { allowExpiredForAdmin: true });
+  }
+  return { routeKey, branchId: branchId ? Number(branchId) : null };
+}
+
+reportsRouter.get(
+  "/ledgers/:ledger/access",
+  asyncHandler(async (req, res) => {
+    const { routeKey, branchId } = await assertLedgerAccess(req);
+    res.json({
+      ledger: req.params.ledger,
+      routeKey,
+      branchId,
+      rows: [],
+      previousBalance: 0
+    });
+  })
+);
+
+// Batch 1 real rows: Party / Partner / Employee. Other ledgers keep the
+// Batch 0 shell until their batch lands; asking for their data is a plain
+// 404, never invented figures.
+reportsRouter.get(
+  "/ledgers/:ledger/data",
+  asyncHandler(async (req, res) => {
+    const { branchId } = await assertLedgerAccess(req);
+    if (!LEDGER_BATCH1_IDS.includes(req.params.ledger)) {
+      const error = new Error("Ledger data is not available yet");
+      error.status = 404;
+      throw error;
+    }
+    const data = await getLedgerBatch1Data(req.params.ledger, {
+      businessId: req.user.business_id,
+      branchId,
+      entityId: req.query.entityId ?? req.query.entity_id ?? null,
+      from: req.query.from || null,
+      to: req.query.to || null
+    });
+    // Staff never see a branch label/selector: strip branch names from
+    // rows and entity sublabels already carry none for their own branch
+    // scope beyond the entity's home branch, which is their own.
+    if (isSingleBranchStaff(req.user)) {
+      for (const section of data.sections) {
+        for (const row of section.rows) {
+          delete row.branchId;
+          delete row.branchName;
+        }
+      }
+      data.branchId = null;
+    }
+    res.json(data);
+  })
+);
 
 reportsRouter.get(
   "/inventory",

@@ -65,10 +65,11 @@ router.use("/payments", (req, res, next) => {
   return requirePermission("invoices", "payment")(req, res, next);
 }, paymentsRouter);
 router.use("/purchases", requirePermission("purchases"), purchasesRouter);
-// Balance Sheet carries its own permission (reports_balance_sheet);
-// every other report stays under the reports permission.
+// Balance Sheet carries its own permission (reports_balance_sheet) and
+// each Ledger under Reports carries its own per-ledger gate inside the
+// reports router; every other report stays under the reports permission.
 router.use("/reports", (req, res, next) => {
-  if (req.path.startsWith("/balance-sheet")) return next();
+  if (req.path.startsWith("/balance-sheet") || req.path.startsWith("/ledgers/")) return next();
   return requirePermission("reports")(req, res, next);
 }, reportsRouter);
 router.use("/sales", requirePermission("sales"), salesRouter);

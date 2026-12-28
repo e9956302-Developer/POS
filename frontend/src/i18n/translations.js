@@ -111,6 +111,16 @@ export const translations = {
       reports_payables: "Accounts Payable",
       reports_payroll: "Salaries & Payroll",
       reports_dividends: "Partner Dividends",
+      reports_balance_sheet: "Balance Sheet",
+      reports_ledgers: "Ledgers",
+      reports_ledgers_party: "Party Ledgers",
+      reports_ledgers_partner: "Partner Ledgers",
+      reports_ledgers_employee: "Employee Ledgers",
+      reports_ledgers_cash: "Cash Ledger",
+      reports_ledgers_bank: "Bank Ledger",
+      reports_ledgers_receivables: "Accounts Receivable Ledger",
+      reports_ledgers_payables: "Accounts Payable Ledger",
+      reports_ledgers_dividend: "Dividend Ledger",
 
       // Top Admin pages
       top_dashboard: "Overview",
@@ -684,6 +694,16 @@ export const translations = {
       reports_payables: "واجبات (وینڈرز)",
       reports_payroll: "تنخواہوں کی رپورٹ",
       reports_dividends: "پارٹنرز منافع",
+      reports_balance_sheet: "بیلنس شیٹ",
+      reports_ledgers: "کھاتے",
+      reports_ledgers_party: "پارٹی کھاتے",
+      reports_ledgers_partner: "پارٹنر کھاتے",
+      reports_ledgers_employee: "ملازمین کھاتے",
+      reports_ledgers_cash: "نقد کھاتہ",
+      reports_ledgers_bank: "بینک کھاتہ",
+      reports_ledgers_receivables: "وصولی کھاتہ",
+      reports_ledgers_payables: "ادائیگی کھاتہ",
+      reports_ledgers_dividend: "منافع کھاتہ",
 
       // Top Admin pages
       top_dashboard: "مجموعی جائزہ",

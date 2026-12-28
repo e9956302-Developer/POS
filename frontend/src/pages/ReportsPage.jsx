@@ -23,6 +23,8 @@ import {
 import { SalaryVoucherModal } from "../components/SalaryVoucherModal.jsx";
 import { PartnerDividendsPanel } from "../components/PartnerDividendsPanel.jsx";
 import { BalanceSheetPanel } from "../components/BalanceSheetPanel.jsx";
+import { LedgerPanel } from "../components/LedgerPanel.jsx";
+import { ledgerBySubKey } from "../utils/ledgers.js";
 import { ReportLetterhead, AccountingSummaryRibbon, ReportSignatures } from "../components/ReportTemplate.jsx";
 import { Banknote, BarChart3, Coins, CreditCard, Download, Globe, Handshake, Hourglass, Package, Scale, TrendingDown, TrendingUp, TriangleAlert, Truck } from "lucide-react";
 
@@ -40,6 +42,7 @@ export const REPORT_TABS = [
 export function normalizeReportSubPage(subPage) {
   // Separate Profit Report removed 23 Dec 2026: legacy links land on P&L.
   if (!subPage || subPage === "profit") return "pnl";
+  if (subPage === "ledgers") return "ledgers_party";
   return subPage === "payroll" ? "salaries" : subPage;
 }
 
@@ -65,6 +68,8 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage, onOpenI
       }
     }
   }, [activeSubPage]);
+
+  const activeLedger = ledgerBySubKey(activeTab);
 
   function handleTabChange(tabKey) {
     if (isStaff && tabKey === "dividends") tabKey = "pnl";
@@ -129,6 +134,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage, onOpenI
   const currentPeriodLabel = useMemo(() => {
     if (activeTab === "pnl") return pnlData?.period?.label || (reportPeriod === "this_month" ? "This Month" : reportPeriod);
     if (activeTab === "dividends") return dividendData?.period?.label || "Current Period";
+    if (activeLedger) return activeLedger.label;
     if (activeTab === "salaries") return salaryTimeScope === "month" ? `Month: ${salaryMonthFilter}` : "All Historical Months";
     if (activeTab === "expenses") return resolveReportPeriodRange(reportPeriod, customStart, customEnd).label;
     if (activeTab === "sales") return resolveReportPeriodRange(reportPeriod, customStart, customEnd).label;
@@ -140,8 +146,9 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage, onOpenI
     branchName: activeBranchName,
     omitBranch: isStaff,
     softwareName,
-    reportTitle:
-      activeTab === "pnl"
+    reportTitle: activeLedger
+      ? activeLedger.label
+      : activeTab === "pnl"
         ? `Profit & Loss Statement (${pnlData?.period?.label || "Report"})`
         : activeTab === "expenses"
         ? "Operating Expenses Breakdown"
@@ -531,7 +538,8 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage, onOpenI
           )}
         </div>
 
-        {/* Accounting Action Buttons */}
+        {/* Accounting Action Buttons (ledger shell carries its own) */}
+        {!activeLedger && (
         <div className="accounting-toolbar-actions">
           <button
             type="button"
@@ -550,9 +558,10 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage, onOpenI
             Export CSV
           </button>
         </div>
+        )}
       </div>
 
-      {(isSearchFiltered || salarySearch.trim() || expenseCategoryFilter !== "all") && (
+      {!activeLedger && (isSearchFiltered || salarySearch.trim() || expenseCategoryFilter !== "all") && (
         <div className="report-filtered-indicator no-print" role="status">
           <span>Filtered{search.trim() ? `: “${search.trim()}”` : ""}{salarySearch.trim() ? `: “${salarySearch.trim()}”` : ""}{expenseCategoryFilter !== "all" ? ` · Category: ${expenseCategoryFilter}` : ""} — rows, sums and summary show the filtered set only.</span>
           <button type="button" className="ghost-btn btn-sm" onClick={() => { setSearch(""); setSalarySearch(""); setExpenseCategoryFilter("all"); }}>Clear filter</button>
@@ -569,7 +578,9 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage, onOpenI
         activeBranch={activeBranch}
         periodLabel={currentPeriodLabel}
         title={
-          activeTab === "pnl"
+          activeLedger
+            ? activeLedger.label.toUpperCase()
+            : activeTab === "pnl"
             ? "STATEMENT OF PROFIT & LOSS / COMPREHENSIVE INCOME"
             : activeTab === "expenses"
             ? "OPERATING EXPENSES & OVERHEADS AUDIT LEDGER"
@@ -588,7 +599,9 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage, onOpenI
             : "SALES REVENUE & TURNOVER ANALYTICS REPORT"
         }
         subtitle={
-          activeTab === "pnl"
+          activeLedger
+            ? "Opening Balance, Movements & Running Balance"
+            : activeTab === "pnl"
             ? "Official Audited Income Statement & Profit Margins"
             : activeTab === "expenses"
             ? "Detailed Chronological Audit of Operating Costs & Overhead Expenses"
@@ -607,6 +620,7 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage, onOpenI
             : "Daily Turnover Performance, Volume & Payment Channels"
         }
         docRef={
+          activeLedger ? `REP-LEDGER-${activeLedger.id.toUpperCase()}` :
           activeTab === "pnl" ? `REP-PNL-${(reportPeriod || "CUR").toUpperCase()}` :
           activeTab === "salaries" ? `REP-PAYROLL-${salaryTimeScope === "month" ? salaryMonthFilter.replace("-", "") : "ALL"}` :
           activeTab === "balance_sheet" ? "REP-BALANCE-SHEET" :
@@ -1818,6 +1832,17 @@ export function ReportsPage({ context, activeSubPage, onNavigateSubPage, onOpenI
 
       {activeTab === "balance_sheet" && (
         <BalanceSheetPanel context={context} branchId={reportBranchId} onOpenItemHistory={onOpenItemHistory} />
+      )}
+
+      {activeLedger && (
+        <LedgerPanel
+          ledger={activeLedger}
+          branchId={reportBranchId}
+          isStaff={isStaff}
+          companyName={companyName}
+          branchName={activeBranchName}
+          softwareName={softwareName}
+        />
       )}
 
       {/* Official Printable Salary Voucher Slip Modal */}

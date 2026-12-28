@@ -87,6 +87,7 @@ export function ClassicLayout({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [reportMenuOpen, setReportMenuOpen] = useState(false);
   const [manuallyClosedGroups, setManuallyClosedGroups] = useState({});
+  const [nestedOpenGroups, setNestedOpenGroups] = useState({});
   const isSalesPage = activeTab === "sales" || activeTab.startsWith("sales_");
   const isPurchaseCounter = activeTab === "purchases_new" || (activeTab === "purchases" && activePurchaseSub !== "history");
   const isSaleCounter = activeTab === "sales_new" || activeTab === "sales_checkout" || activeTab === "sales";
@@ -110,6 +111,83 @@ export function ClassicLayout({
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [notifDropdownOpen, userDropdownOpen, mobileMenuOpen, reportMenuOpen, setNotifDropdownOpen, setUserDropdownOpen]);
+
+
+  // Nested nav groups (Reports -> Ledgers -> Party Ledgers): a sub-item
+  // may itself carry subItems. The head toggles open/closed without
+  // navigating; it starts open when a descendant page is active.
+  function isDescendantActive(item) {
+    return item.key === activeTab || Boolean(item.subItems?.some((child) => isDescendantActive(child)));
+  }
+
+  function firstLeafKey(items = []) {
+    for (const item of items) {
+      if (!item.subItems?.length) return item.key;
+      const leaf = firstLeafKey(item.subItems);
+      if (leaf) return leaf;
+    }
+    return null;
+  }
+
+  function renderSubItems(items, tab, defaultSubKey) {
+    return items.map((sub) => {
+      if (sub.subItems && sub.subItems.length > 0) {
+        const isSubGroupActive = isDescendantActive(sub);
+        const isSubGroupOpen = nestedOpenGroups[sub.key] ?? isSubGroupActive;
+        return (
+          <div key={sub.key} className="nav-sub-group">
+            <button
+              type="button"
+              className={`nav-item sub-nav-item nav-sub-group-head ${isSubGroupActive ? "active" : ""}`}
+              aria-expanded={Boolean(isSubGroupOpen)}
+              onClick={() =>
+                setNestedOpenGroups((prev) => ({ ...prev, [sub.key]: !isSubGroupOpen }))
+              }
+              title={sub.label}
+            >
+              <NavIcon icon={sub.icon} />
+              <span className="nav-label sub-nav-label">
+                <span>{sub.label}</span>
+                <ChevronRight
+                  className="nav-arrow"
+                  size={16}
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                  style={{ transform: isSubGroupOpen ? "rotate(90deg)" : (isRtl ? "rotate(180deg)" : "rotate(0deg)") }}
+                />
+              </span>
+            </button>
+            {isSubGroupOpen && (
+              <div className="sub-nav-list nested-sub-nav-list">
+                {renderSubItems(sub.subItems, tab, defaultSubKey)}
+              </div>
+            )}
+          </div>
+        );
+      }
+      const isSubActive =
+        activeTab === sub.key ||
+        (activeTab === tab.key && sub.key === defaultSubKey) ||
+        (sub.key === "purchases_new" && isPurchaseCounter) ||
+        (sub.key === "purchases_history" && activeTab === "purchases" && activePurchaseSub === "history");
+      return (
+        <button
+          key={sub.key}
+          type="button"
+          className={`nav-item sub-nav-item ${isSubActive ? "active" : ""}`}
+          onClick={() => {
+            setError("");
+            setActiveTab(sub.key);
+            setMobileMenuOpen(false);
+          }}
+          title={sub.label}
+        >
+          <NavIcon icon={sub.icon} />
+          <span className="nav-label sub-nav-label">{sub.label}</span>
+        </button>
+      );
+    });
+  }
 
   function toggleSidebar() {
     setIsCollapsed(!isCollapsed);
@@ -167,10 +245,10 @@ export function ClassicLayout({
               const isTabActive =
                 tab.key === activeTab ||
                 activeTab.startsWith(`${tab.key}_`) ||
-                Boolean(tab.subItems?.some((s) => s.key === activeTab));
+                isDescendantActive(tab);
 
               if (tab.subItems && tab.subItems.length > 0) {
-                const defaultSubKey = tab.subItems[0].key;
+                const defaultSubKey = firstLeafKey(tab.subItems);
                 const isManualClosed = Boolean(manuallyClosedGroups[tab.key]);
                 const isGroupOpen = Boolean(isTabActive && !isManualClosed);
                 const activateGroup = () => {
@@ -217,29 +295,7 @@ export function ClassicLayout({
 
                     {isGroupOpen && !isCollapsed && (
                       <div className="sub-nav-list">
-                        {tab.subItems.map((sub) => {
-                          const isSubActive =
-                            activeTab === sub.key ||
-                            (activeTab === tab.key && sub.key === defaultSubKey) ||
-                            (sub.key === "purchases_new" && isPurchaseCounter) ||
-                            (sub.key === "purchases_history" && activeTab === "purchases" && activePurchaseSub === "history");
-                          return (
-                            <button
-                              key={sub.key}
-                              type="button"
-                              className={`nav-item sub-nav-item ${isSubActive ? "active" : ""}`}
-                              onClick={() => {
-                                setError("");
-                                setActiveTab(sub.key);
-                                setMobileMenuOpen(false);
-                              }}
-                              title={sub.label}
-                            >
-                              <NavIcon icon={sub.icon} />
-                              <span className="nav-label sub-nav-label">{sub.label}</span>
-                            </button>
-                          );
-                        })}
+                        {renderSubItems(tab.subItems, tab, defaultSubKey)}
                       </div>
                     )}
                   </div>
@@ -532,6 +588,17 @@ export function ClassicLayout({
                 <span className="breadcrumb-separator" aria-hidden="true">
                   <ChevronRight size={16} strokeWidth={1.5} style={isRtl ? { transform: "rotate(180deg)" } : undefined} />
                 </span>
+                {pageBreadcrumb.middle && (
+                  <>
+                    <span className="breadcrumb-parent">
+                      <NavIcon icon={pageBreadcrumb.middleIcon} />
+                      <span>{pageBreadcrumb.middle}</span>
+                    </span>
+                    <span className="breadcrumb-separator" aria-hidden="true">
+                      <ChevronRight size={16} strokeWidth={1.5} style={isRtl ? { transform: "rotate(180deg)" } : undefined} />
+                    </span>
+                  </>
+                )}
                 <span className="breadcrumb-current">
                   <NavIcon icon={pageBreadcrumb.currentIcon} />
                   <span>{pageBreadcrumb.current}</span>
