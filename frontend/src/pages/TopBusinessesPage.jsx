@@ -1196,7 +1196,7 @@ export function TopBusinessesPage({ initialView = "companies", initialStatus = "
               <div className="modal-header">
                 <div>
                   <h3>Register New Business / Company</h3>
-                  <p className="muted small">Set up a customer company on MobilePOS.</p>
+                  <p className="muted small">Set up a customer company on DigitalMarkaz360.</p>
                 </div>
                 <button
                   type="button"

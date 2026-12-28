@@ -20,6 +20,7 @@ import { DayNightSwitch } from "../DayNightSwitch.jsx";
 import { useLanguage } from "../../context/LanguageContext.jsx";
 import { SaleCounterShortcuts } from "../SaleCounterShortcuts.jsx";
 import PurchaseHeaderShortcuts from "../PurchaseHeaderShortcuts.jsx";
+import { formatRoleName } from "../../utils/roles.js";
 
 // The one layout shell for every portal (SaaS Top Admin, Company Admin,
 // Manager and Employee/cashier). Menu items and permissions arrive via
@@ -458,7 +459,7 @@ export function ClassicLayout({
                   <div className="top-user-dropdown-header">
                     <p className="top-user-dropdown-name">{session.full_name || session.fullName}</p>
                     <p className="top-user-dropdown-email">{session.email}</p>
-                    <span className="top-user-dropdown-role">{session.role_name || session.roleName}</span>
+                    <span className="top-user-dropdown-role">{formatRoleName(session.role_name || session.roleName || session.role)}</span>
                     {session.business_name && (
                       <p className="small muted top-user-dropdown-business">
                         {session.business_name}

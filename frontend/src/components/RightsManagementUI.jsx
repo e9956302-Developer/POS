@@ -8,6 +8,7 @@ import {
   CATEGORIES,
   RIGHT_DEFINITIONS
 } from "../services/rightsManagementService.js";
+import { formatRoleName } from "../utils/roles.js";
 import { ArrowRight, Check, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Lock, Search, ShieldCheck, TriangleAlert, X } from "lucide-react";
 
 export function RightsManagementUI({
@@ -448,7 +449,7 @@ export function RightsManagementUI({
                 >
                   {userList.map((u) => (
                     <option key={u.id} value={u.id}>
-                      {u.full_name} ({u.role_name || u.roleName})
+                      {u.full_name} ({formatRoleName(u.role_name || u.roleName)})
                     </option>
                   ))}
                 </select>
@@ -1739,7 +1740,7 @@ export function RightsManagementUI({
                   <optgroup label="Staff Accounts">
                     {userList.map((u) => (
                       <option key={u.id} value={u.id}>
-                        {u.full_name} ({u.role_name || u.roleName})
+                        {u.full_name} ({formatRoleName(u.role_name || u.roleName)})
                       </option>
                     ))}
                   </optgroup>

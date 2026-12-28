@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import { api } from "../api.js";
 import { PaginationBar } from "../components/PaginationBar.jsx";
 import { SearchableSelect } from "../components/SearchableSelect.jsx";
+import { formatRoleName as canonicalRoleName } from "../utils/roles.js";
 import { Bot, Check, Circle, CircleCheck, CircleX, ClipboardList, Globe, Hourglass, Lock, Monitor, RefreshCw, Search, ShieldCheck, Smartphone, Tablet, TriangleAlert, Users, X } from "lucide-react";
 
 function formatDate(val) {
@@ -35,21 +36,7 @@ function timeAgo(val) {
 }
 
 function formatRoleName(role) {
-  if (!role) return "Staff";
-  switch (role) {
-    case "top_admin":
-      return "SaaS Super Admin";
-    case "business_super_admin":
-      return "Company Super Admin";
-    case "admin":
-      return "Branch Admin";
-    case "manager":
-      return "Branch Manager";
-    case "cashier":
-      return "Cashier / Staff";
-    default:
-      return role.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  }
+  return canonicalRoleName(role) || "Staff";
 }
 
 function getRoleBadgeClass(role) {
@@ -362,11 +349,12 @@ export function TopLoginLogsPage({ context }) {
               className="select-input filter-dropdown"
             >
               <option value="all">All User Roles</option>
-              <option value="top_admin">SaaS Super Admin</option>
-              <option value="business_super_admin">Company Super Admin</option>
-              <option value="admin">Branch Admin</option>
-              <option value="manager">Manager</option>
-              <option value="cashier">Cashier / Staff</option>
+              <option value="top_admin">SaaS Top Admin</option>
+              <option value="business_super_admin">Company Admin</option>
+              <option value="admin">Company Admin</option>
+              <option value="manager">Branch Manager</option>
+              <option value="cashier">Cashier</option>
+              <option value="technician">Technician</option>
             </select>
 
             {/* Company Filter with in-place search combobox */}
