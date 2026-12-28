@@ -3176,6 +3176,7 @@ export function SalesPage({ context, activeSubPage, onNavigateSubPage }) {
                     models={context.models}
                     products={availableProducts}
                     mode="sale"
+                    hideTypeColumn
                     items={editForm.items}
                     onChange={(items) => setEditForm((prev) => ({ ...prev, items }))}
                   />
