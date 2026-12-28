@@ -18,6 +18,7 @@ const STATUS_LABELS = {
   payout_reversed: "Payout Reversed",
   declaration_reversed: "Declaration Reversed",
   legacy_resolved: "Legacy Resolved",
+  legacy_reversed: "Legacy Payout Reversed",
   payable_adjustment: "Payable Adjustment"
 };
 
@@ -33,7 +34,7 @@ export function dividendStatusLabel(status) {
 const HISTORY_BUCKETS = [
   { key: "declared", label: "Declared", types: ["dividend_declared"] },
   { key: "paid", label: "Paid", types: ["dividend_paid_full", "dividend_paid_partial"] },
-  { key: "reversed", label: "Reversed", types: ["payout_reversed", "declaration_reversed"] },
+  { key: "reversed", label: "Reversed", types: ["payout_reversed", "declaration_reversed", "legacy_reversed"] },
   { key: "loss_allocated", label: "Loss Allocated", types: ["loss_allocated"] },
   { key: "legacy_resolved", label: "Legacy Resolved", types: ["legacy_resolved"] },
   { key: "payable_adjustment", label: "Payable Adjustment", types: ["payable_adjustment"] }

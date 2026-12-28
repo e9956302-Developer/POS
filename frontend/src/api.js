@@ -300,6 +300,10 @@ export const api = {
     request(`/partners/${partnerId}/dividend-payout`, { method: "POST", body: JSON.stringify(payload) }),
   dividendHistory: (query = "") => request(`/partners/dividend-history${query}`),
   dividendHistoryEvent: (eventId) => request(`/partners/dividend-history/${eventId}`),
+  reverseDividendHistoryEntry: (eventId, reason) =>
+    request(`/partners/dividend-history/${eventId}/reverse`, { method: "POST", body: JSON.stringify({ reason }) }),
+  editDividendHistoryEntry: (eventId, reason, corrected) =>
+    request(`/partners/dividend-history/${eventId}/edit`, { method: "POST", body: JSON.stringify({ reason, corrected }) }),
   partnerDividendHistory: (partnerId) => request(`/partners/${partnerId}/dividend-history`),
   partnerMigrationReconciliation: () => request("/partners/migration-reconciliation"),
   legacyDividendPayouts: () => request("/partners/legacy-payouts"),

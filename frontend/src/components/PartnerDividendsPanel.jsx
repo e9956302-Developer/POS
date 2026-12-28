@@ -15,6 +15,21 @@ function dateLabel(value) {
   return formatReportDateTime(value);
 }
 
+function accountLabel(value) {
+  const labels = {
+    cash: "Cash",
+    bank_transfer: "Bank",
+    bank: "Bank",
+    mobile_wallet: "Mobile Wallet",
+    wallet: "Mobile Wallet",
+    online: "Mobile Wallet",
+    cheque: "Cheque",
+    card: "Card",
+    other: "Other"
+  };
+  return labels[String(value || "cash").toLowerCase()] || String(value);
+}
+
 export function PartnerDividendsPanel({
   data,
   branchId,
@@ -49,6 +64,11 @@ export function PartnerDividendsPanel({
   const [legacyForms, setLegacyForms] = useState({});
   const [legacyReverseRow, setLegacyReverseRow] = useState(null);
   const [legacyReverseReason, setLegacyReverseReason] = useState("");
+  const [declarationReverse, setDeclarationReverse] = useState(null);
+  const [declarationReverseReason, setDeclarationReverseReason] = useState("");
+  const [historyAction, setHistoryAction] = useState(null);
+  const [historyReason, setHistoryReason] = useState("");
+  const [historyCorrected, setHistoryCorrected] = useState({});
 
   useEffect(() => {
     setPeriodStart(data?.period?.startDate || "");
@@ -215,17 +235,116 @@ export function PartnerDividendsPanel({
     }
   }
 
-  async function reverseDeclaration(declaration) {
-    const reason = window.prompt(`Reason for reversing ${declaration.declaration_number}:`);
-    if (!reason?.trim()) return;
+  // Reverse opens a centred popup naming the declaration and every
+  // payment recorded against it. Confirming reverses those payments
+  // first, then the declaration, in one server transaction; the
+  // period is then free to recalculate and declare again.
+  async function openDeclarationReverse(declaration) {
+    setError("");
+    setMessage("");
+    setDeclarationReverseReason("");
+    setBusy(true);
+    try {
+      const detail = await api.dividendDeclarationDetail(declaration.id);
+      setDeclarationReverse({
+        declaration: detail.declaration,
+        payments: Array.isArray(detail.payments) ? detail.payments : []
+      });
+    } catch (err) {
+      setError(err.message || "Failed to load declaration payments");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmDeclarationReverse() {
+    const declaration = declarationReverse?.declaration;
+    const reason = declarationReverseReason.trim();
+    if (!declaration || !reason) return;
     setBusy(true);
     setError("");
+    setMessage("");
     try {
-      await api.reverseDividendDeclaration(declaration.id, reason.trim());
-      setMessage(`${declaration.declaration_number} reversed.`);
+      const result = await api.reverseDividendDeclaration(declaration.id, reason);
+      const paymentCount = result.reversedPayments?.length || 0;
+      setDeclarationReverse(null);
+      setDeclarationReverseReason("");
+      if (result.periodStart && result.periodEnd) {
+        setPeriodStart(result.periodStart);
+        setPeriodEnd(result.periodEnd);
+        setDeclaredTotal("");
+      }
+      setMessage(
+        `${declaration.declaration_number} reversed${paymentCount ? `; ${paymentCount} dividend payment(s) reversed first` : ""}. ` +
+        `Period ${dateLabel(result.periodStart)} to ${dateLabel(result.periodEnd)} is free — recalculate this period and declare again.`
+      );
       await reloadData();
     } catch (err) {
+      // Popup stays open with the error inside it; nothing was reversed.
       setError(err.message || "Failed to reverse declaration");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Per-entry Reverse/Edit in Dividend History. Edit is reverse +
+  // corrected entry in the same branch, atomically on the server;
+  // the original entry stays in history/audit.
+  function openHistoryAction(mode, event) {
+    setError("");
+    setMessage("");
+    setHistoryReason("");
+    const account = ["cash", "bank_transfer", "mobile_wallet", "cheque"].includes(event.account)
+      ? event.account
+      : "cash";
+    setHistoryCorrected({
+      declaredTotal: String(Math.round(Number(event.declaration_total_declared ?? event.amount ?? 0))),
+      amount: String(Math.round(Number(event.transaction_amount ?? event.amount ?? 0))),
+      adjustmentAmount: String(Number(event.amount ?? 0)),
+      account,
+      payoutDate: event.transaction_date || "",
+      periodStart: event.period_start || event.declaration_period_start || "",
+      periodEnd: event.period_end || event.declaration_period_end || ""
+    });
+    setHistoryAction({ mode, event });
+  }
+
+  async function confirmHistoryAction() {
+    const action = historyAction;
+    const reason = historyReason.trim();
+    if (!action || !reason) return;
+    const { mode, event } = action;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      if (mode === "reverse") {
+        await api.reverseDividendHistoryEntry(event.id, reason);
+        setMessage(`${event.event_title} entry reversed.`);
+      } else {
+        const corrected = { branchId: event.branch_id };
+        if (event.event_type === "dividend_declared") {
+          corrected.declaredTotal = Number(historyCorrected.declaredTotal);
+        } else if (event.event_type === "payable_adjustment") {
+          corrected.amount = Number(historyCorrected.adjustmentAmount);
+        } else if (event.event_type !== "loss_allocated") {
+          corrected.amount = Number(historyCorrected.amount);
+          corrected.account = historyCorrected.account;
+          corrected.payoutDate = historyCorrected.payoutDate;
+          if (event.event_type === "legacy_resolved") {
+            corrected.periodStart = historyCorrected.periodStart;
+            corrected.periodEnd = historyCorrected.periodEnd;
+          }
+        }
+        await api.editDividendHistoryEntry(event.id, reason, corrected);
+        setMessage(`${event.event_title} entry edited: original reversed, corrected entry recorded in ${event.branch_name}.`);
+      }
+      setHistoryAction(null);
+      setHistoryReason("");
+      await reloadData();
+    } catch (err) {
+      // Popup stays open with the error inside it; nothing changed.
+      setError(err.message || `Failed to ${mode} history entry`);
     } finally {
       setBusy(false);
     }
@@ -525,7 +644,7 @@ export function PartnerDividendsPanel({
                   <td style={{ display: "flex", gap: "0.5rem" }}>
                     <button type="button" className="ghost-btn btn-sm" onClick={() => openDeclaration(item.id)}>Details</button>
                     {!item.is_reversed && (
-                      <button type="button" className="secondary-btn btn-sm" disabled={busy} onClick={() => reverseDeclaration(item)}>
+                      <button type="button" className="secondary-btn btn-sm" disabled={busy} onClick={() => openDeclarationReverse(item)}>
                         Reverse
                       </button>
                     )}
@@ -545,7 +664,12 @@ export function PartnerDividendsPanel({
                   {dateLabel(declarationDetail.declaration?.period_start)} to {dateLabel(declarationDetail.declaration?.period_end)} · Declared {money(declarationDetail.declaration?.total_declared)} · Retained {money(declarationDetail.declaration?.retained_amount)}
                 </p>
               </div>
-              <div className="no-print" style={{ display: "flex", gap: "0.5rem", alignItems: "start" }}>
+              <div className="no-print" style={{ display: "flex", gap: "0.5rem", alignItems: "start", flexWrap: "wrap" }}>
+                {!declarationDetail.declaration?.is_reversed && (
+                  <button type="button" className="secondary-btn btn-sm" disabled={busy} onClick={() => openDeclarationReverse(declarationDetail.declaration)}>
+                    Reverse declaration
+                  </button>
+                )}
                 <button type="button" className="secondary-btn btn-sm" onClick={() => window.print()}>Print detail</button>
                 <button
                   type="button"
@@ -573,7 +697,7 @@ export function PartnerDividendsPanel({
             </div>
             {declarationDetail.varianceWarning && (
               <div className="alert warning">
-                Profit changed since declaration: saved {money(declarationDetail.varianceWarning.snapshotProfit)}, recalculated {money(declarationDetail.varianceWarning.recalculatedProfit)}, difference {money(declarationDetail.varianceWarning.difference)}. Saved declaration lines remain unchanged.
+                Profit changed since declaration: saved {money(declarationDetail.varianceWarning.snapshotProfit)}, recalculated {money(declarationDetail.varianceWarning.recalculatedProfit)}, difference {money(declarationDetail.varianceWarning.difference)}. Reverse this declaration (payments reverse first), then recalculate and declare again for the same period.
               </div>
             )}
             <div className="table-responsive">
@@ -603,7 +727,7 @@ export function PartnerDividendsPanel({
         <div className="section-card-header">
           <div>
             <h3>Dividend history</h3>
-            <p className="muted small">History records are append-only and include saved balance snapshots.</p>
+            <p className="muted small">History records are append-only and include saved balance snapshots. Edit reverses the entry and records a corrected entry in the same branch.</p>
           </div>
           <div className="no-print" style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
             <button type="button" className="secondary-btn btn-sm" onClick={() => window.print()}>Print history</button>
@@ -657,7 +781,7 @@ export function PartnerDividendsPanel({
           <label><span>Event type</span>
             <select value={historyEventType} onChange={(event) => setHistoryEventType(event.target.value)}>
               <option value="all">All events</option>
-              {["dividend_declared", "loss_allocated", "dividend_paid_full", "dividend_paid_partial", "payout_reversed", "declaration_reversed"].map((type) => (
+              {["dividend_declared", "loss_allocated", "dividend_paid_full", "dividend_paid_partial", "payout_reversed", "declaration_reversed", "legacy_resolved", "legacy_reversed", "payable_adjustment"].map((type) => (
                 <option key={type} value={type}>{dividendStatusLabel(type)}</option>
               ))}
             </select>
@@ -681,14 +805,24 @@ export function PartnerDividendsPanel({
         )}
         <div className="table-responsive">
           <table className="accounting-data-table" style={{ width: "100%" }}>
-            <thead><tr><th>Date</th><th>Branch</th><th>Declaration</th><th>Partner</th><th>Event</th><th>Voucher</th><th className="num-cell">Amount</th><th>Details</th></tr></thead>
+            <thead><tr><th>Date</th><th>Branch</th><th>Declaration</th><th>Partner</th><th>Event</th><th>Voucher</th><th className="num-cell">Amount</th><th className="no-print">Actions</th></tr></thead>
             <tbody>
               {history.map((event) => (
                 <tr key={event.id}>
                   <td>{dateLabel(event.created_at)}</td><td>{event.branch_name}</td><td>{event.declaration_number || "—"}</td>
                   <td>{event.partner_name || "All partners"}</td><td>{event.event_title}</td><td>{event.voucher_number || "—"}</td>
                   <td className="num-cell">{money(event.amount)}</td>
-                  <td><button type="button" className="ghost-btn btn-sm" onClick={() => openHistoryEvent(event.id)}>Snapshot</button></td>
+                  <td className="no-print">
+                    <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                      <button type="button" className="ghost-btn btn-sm" onClick={() => openHistoryEvent(event.id)}>Snapshot</button>
+                      {event.can_reverse_edit && (
+                        <>
+                          <button type="button" className="secondary-btn btn-sm" disabled={busy} onClick={() => openHistoryAction("edit", event)}>Edit</button>
+                          <button type="button" className="secondary-btn btn-sm" disabled={busy} onClick={() => openHistoryAction("reverse", event)}>Reverse</button>
+                        </>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
               {!history.length && <tr><td colSpan={8}>No matching history events.</td></tr>}
@@ -728,6 +862,197 @@ export function PartnerDividendsPanel({
             value={legacyReverseReason}
             onChange={(event) => setLegacyReverseReason(event.target.value)}
             placeholder="Why was this payout entered wrongly?"
+            style={{ width: "100%", marginTop: "0.25rem" }}
+          />
+        </label>
+        {error && <div className="alert error" role="alert" style={{ marginTop: "0.75rem" }}>{error}</div>}
+      </ConfirmModal>
+      <ConfirmModal
+        isOpen={Boolean(declarationReverse)}
+        title="Reverse dividend declaration"
+        message={declarationReverse ? (
+          <div>
+            <p>
+              Reverse {declarationReverse.declaration.declaration_number}
+              {declarationReverse.declaration.branch_name ? ` — ${declarationReverse.declaration.branch_name}` : ""},
+              period {dateLabel(declarationReverse.declaration.period_start)} to {dateLabel(declarationReverse.declaration.period_end)},
+              declared {money(declarationReverse.declaration.total_declared)} ({dividendStatusLabel(declarationReverse.declaration.status)})?
+            </p>
+            {declarationReverse.payments.length > 0 ? (
+              <>
+                <p><strong>Payment already made — will be reversed first</strong>, restoring the cash/bank account each was paid from:</p>
+                <ul style={{ margin: "0.5rem 0", paddingInlineStart: "1.25rem" }}>
+                  {declarationReverse.payments.map((payment) => (
+                    <li key={payment.allocation_id} style={{ marginBottom: "0.5rem" }}>
+                      <strong>{payment.voucher_number}</strong> · {dateLabel(payment.transaction_date)}
+                      <br />
+                      {payment.partner_name} — <strong>{money(payment.allocated_amount)}</strong> from {accountLabel(payment.account || payment.payment_method)}
+                      {Number(payment.transaction_amount) !== Number(payment.allocated_amount)
+                        ? ` (payment total ${money(payment.transaction_amount)}; the whole payment will be reversed)`
+                        : ""}
+                      {Number(payment.other_declaration_allocations || 0) > 0
+                        ? ` — also covers ${money(payment.other_declaration_amount)} on another declaration, which becomes payable again`
+                        : ""}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p>No dividend payments are recorded against this declaration.</p>
+            )}
+            <p>
+              Then the declaration is reversed. History and audit stay recorded, and the period is freed
+              so you can recalculate it and declare again.
+            </p>
+          </div>
+        ) : null}
+        confirmText={busy ? "Reversing..." : "Reverse payments and declaration"}
+        confirmDisabled={busy || !declarationReverseReason.trim()}
+        onConfirm={confirmDeclarationReverse}
+        onCancel={() => { if (!busy) { setDeclarationReverse(null); setDeclarationReverseReason(""); } }}
+      >
+        <label style={{ display: "block", marginTop: "0.75rem" }}>
+          <span>Reason *</span>
+          <input
+            type="text"
+            value={declarationReverseReason}
+            onChange={(event) => setDeclarationReverseReason(event.target.value)}
+            placeholder="Why is this declaration being reversed? e.g. order updated, recalculate"
+            style={{ width: "100%", marginTop: "0.25rem" }}
+          />
+        </label>
+        {error && <div className="alert error" role="alert" style={{ marginTop: "0.75rem" }}>{error}</div>}
+      </ConfirmModal>
+      <ConfirmModal
+        isOpen={Boolean(historyAction)}
+        title={historyAction?.mode === "edit" ? "Edit dividend history entry" : "Reverse dividend history entry"}
+        message={historyAction ? (
+          <div>
+            <p>
+              <strong>{historyAction.event.event_title}</strong>
+              {historyAction.event.declaration_number ? ` — ${historyAction.event.declaration_number}` : ""}
+              {historyAction.event.voucher_number ? ` · ${historyAction.event.voucher_number}` : ""}
+              <br />
+              {historyAction.event.branch_name}
+              {historyAction.event.partner_name ? ` · ${historyAction.event.partner_name}` : " · All partners"}
+              {" · "}{money(historyAction.event.amount)}
+              {historyAction.event.account ? ` from ${accountLabel(historyAction.event.account)}` : ""}
+              {historyAction.event.transaction_date ? ` · ${dateLabel(historyAction.event.transaction_date)}` : ` · ${dateLabel(historyAction.event.created_at)}`}
+            </p>
+            {historyAction.mode === "edit" ? (
+              <p>
+                Edit reverses this entry and records a corrected entry in the same branch
+                ({historyAction.event.branch_name}), in one step. If the corrected entry is
+                not valid, nothing changes. Original stays in history/audit.
+              </p>
+            ) : (
+              <p>
+                Reverse undoes this entry
+                {historyAction.event.event_type === "dividend_declared" || historyAction.event.event_type === "loss_allocated"
+                  ? ", including payments recorded against the declaration first"
+                  : ""}
+                . It stays in history/audit.
+              </p>
+            )}
+          </div>
+        ) : null}
+        confirmText={busy ? "Saving..." : historyAction?.mode === "edit" ? "Reverse and record corrected entry" : "Reverse entry"}
+        confirmDisabled={busy || !historyReason.trim()}
+        onConfirm={confirmHistoryAction}
+        onCancel={() => { if (!busy) { setHistoryAction(null); setHistoryReason(""); } }}
+      >
+        {historyAction?.mode === "edit" && historyAction.event.event_type === "dividend_declared" && (
+          <label style={{ display: "block", marginTop: "0.75rem" }}>
+            <span>Corrected declared total (PKR) *</span>
+            <input
+              type="number" min="0" step="1"
+              value={historyCorrected.declaredTotal || ""}
+              onChange={(e) => setHistoryCorrected((prev) => ({ ...prev, declaredTotal: e.target.value }))}
+              style={{ width: "100%", marginTop: "0.25rem" }}
+            />
+            <span className="muted small">Same branch, same period {dateLabel(historyAction.event.declaration_period_start)} to {dateLabel(historyAction.event.declaration_period_end)}; profit recalculated.</span>
+          </label>
+        )}
+        {historyAction?.mode === "edit" && historyAction.event.event_type === "loss_allocated" && (
+          <p className="muted small" style={{ marginTop: "0.75rem" }}>
+            Corrected loss is recalculated for the same branch and period {dateLabel(historyAction.event.declaration_period_start)} to {dateLabel(historyAction.event.declaration_period_end)}.
+          </p>
+        )}
+        {historyAction?.mode === "edit" && ["dividend_paid_full", "dividend_paid_partial", "legacy_resolved"].includes(historyAction.event.event_type) && (
+          <div style={{ display: "grid", gap: "0.75rem", marginTop: "0.75rem" }}>
+            <label>
+              <span>Corrected amount (PKR) *</span>
+              <input
+                type="number" min="1" step="1"
+                value={historyCorrected.amount || ""}
+                onChange={(e) => setHistoryCorrected((prev) => ({ ...prev, amount: e.target.value }))}
+                style={{ width: "100%", marginTop: "0.25rem" }}
+              />
+            </label>
+            <label>
+              <span>Paid From (Account) *</span>
+              <select
+                value={historyCorrected.account || "cash"}
+                onChange={(e) => setHistoryCorrected((prev) => ({ ...prev, account: e.target.value }))}
+                style={{ width: "100%", marginTop: "0.25rem" }}
+              >
+                <option value="cash">Cash Drawer</option>
+                <option value="bank_transfer">Bank Account</option>
+                <option value="mobile_wallet">Mobile Wallet</option>
+                <option value="cheque">Cheque</option>
+              </select>
+            </label>
+            <label>
+              <span>Corrected payment date *</span>
+              <input
+                type="date"
+                value={historyCorrected.payoutDate || ""}
+                onChange={(e) => setHistoryCorrected((prev) => ({ ...prev, payoutDate: e.target.value }))}
+                style={{ width: "100%", marginTop: "0.25rem" }}
+              />
+            </label>
+            {historyAction.event.event_type === "legacy_resolved" && (
+              <>
+                <label>
+                  <span>Corrected period start *</span>
+                  <input
+                    type="date"
+                    value={historyCorrected.periodStart || ""}
+                    onChange={(e) => setHistoryCorrected((prev) => ({ ...prev, periodStart: e.target.value }))}
+                    style={{ width: "100%", marginTop: "0.25rem" }}
+                  />
+                </label>
+                <label>
+                  <span>Corrected period end *</span>
+                  <input
+                    type="date"
+                    value={historyCorrected.periodEnd || ""}
+                    onChange={(e) => setHistoryCorrected((prev) => ({ ...prev, periodEnd: e.target.value }))}
+                    style={{ width: "100%", marginTop: "0.25rem" }}
+                  />
+                </label>
+              </>
+            )}
+          </div>
+        )}
+        {historyAction?.mode === "edit" && historyAction.event.event_type === "payable_adjustment" && (
+          <label style={{ display: "block", marginTop: "0.75rem" }}>
+            <span>Corrected adjustment amount (PKR, + or −) *</span>
+            <input
+              type="number" step="1"
+              value={historyCorrected.adjustmentAmount || ""}
+              onChange={(e) => setHistoryCorrected((prev) => ({ ...prev, adjustmentAmount: e.target.value }))}
+              style={{ width: "100%", marginTop: "0.25rem" }}
+            />
+          </label>
+        )}
+        <label style={{ display: "block", marginTop: "0.75rem" }}>
+          <span>Reason *</span>
+          <input
+            type="text"
+            value={historyReason}
+            onChange={(event) => setHistoryReason(event.target.value)}
+            placeholder="Why is this entry being corrected?"
             style={{ width: "100%", marginTop: "0.25rem" }}
           />
         </label>
