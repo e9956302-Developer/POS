@@ -70,3 +70,31 @@ test("variance warning points at reverse-then-redeclare, not unchanged lines", (
   assert.match(panel, /Reverse this declaration \(payments reverse first\), then recalculate and declare again for the same period\./);
   assert.doesNotMatch(panel, /Saved declaration lines remain unchanged/);
 });
+
+test("history entries have per-entry Edit and Reverse when actionable", () => {
+  assert.match(panel, /event\.can_reverse_edit && \(/);
+  assert.match(panel, /openHistoryAction\("edit", event\)/);
+  assert.match(panel, /openHistoryAction\("reverse", event\)/);
+  assert.match(panel, />Edit<\/button>/);
+  assert.match(panel, />Reverse<\/button>/);
+  assert.match(panel, /<th className="no-print">Actions<\/th>/);
+});
+
+test("history Edit popup: corrected fields per type, same branch, reason mandatory", () => {
+  assert.match(panel, /title=\{historyAction\?\.mode === "edit" \? "Edit dividend history entry" : "Reverse dividend history entry"\}/);
+  assert.match(panel, /Corrected declared total \(PKR\) \*/);
+  assert.match(panel, /Corrected amount \(PKR\) \*/);
+  assert.match(panel, /Paid From \(Account\) \*/);
+  assert.match(panel, /Corrected payment date \*/);
+  assert.match(panel, /Corrected period start \*/);
+  assert.match(panel, /Corrected adjustment amount \(PKR, \+ or −\) \*/);
+  assert.match(panel, /corrected entry in the same branch/);
+  assert.match(panel, /confirmDisabled=\{busy \|\| !historyReason\.trim\(\)\}/);
+  assert.match(panel, /api\.editDividendHistoryEntry\(event\.id, reason, corrected\)/);
+  assert.match(panel, /api\.reverseDividendHistoryEntry\(event\.id, reason\)/);
+  assert.match(panel, /const corrected = \{ branchId: event\.branch_id \};/);
+});
+
+test("history filter includes legacy and adjustment entries", () => {
+  assert.match(panel, /"legacy_resolved", "legacy_reversed", "payable_adjustment"/);
+});

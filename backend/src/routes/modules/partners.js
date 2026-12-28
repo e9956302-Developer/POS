@@ -961,6 +961,203 @@ async function generateDeclarationNumber(connection, businessId, type = "dividen
   return `${prefix}-${year}-${String(seq).padStart(4, "0")}`;
 }
 
+// Create a declaration/loss allocation inside an open DB transaction.
+// Shared by POST /declarations and history Edit (reverse old +
+// corrected declaration atomically, same branch and period).
+async function createDeclarationInTx(connection, { businessId, userId, branchId, startDate, endDate, periodLabel, declaredTotal, editNote = null, editedFromDeclarationId = null }) {
+  await connection.execute(
+    "SELECT id FROM branches WHERE id = ? AND business_id = ? FOR UPDATE",
+    [branchId, businessId]
+  );
+  const [lockedLegacy] = await connection.execute(
+    `SELECT id, voucher_number FROM partner_transactions
+     WHERE business_id = ? AND branch_id = ? AND COALESCE(is_legacy_review, 0) = 1 AND COALESCE(is_reversed, 0) = 0
+     LIMIT 1 FOR UPDATE`,
+    [businessId, branchId]
+  );
+  if (lockedLegacy.length) {
+    throw badRequest(
+      `Cannot declare new dividends for this branch until legacy payout ${lockedLegacy[0].voucher_number} (Legacy — Needs Review) is assigned period dates.`
+    );
+  }
+  const [lockedOverlap] = await connection.execute(
+    `SELECT id, declaration_number, period_start, period_end
+     FROM dividend_declarations
+     WHERE business_id = ? AND branch_id = ? AND COALESCE(is_reversed, 0) = 0
+       AND period_start IS NOT NULL AND period_end IS NOT NULL
+       AND period_start <= ? AND period_end >= ?
+     LIMIT 1 FOR UPDATE`,
+    [businessId, branchId, endDate, startDate]
+  );
+  if (lockedOverlap.length) {
+    throw badRequest(
+      `Period ${startDate} to ${endDate} overlaps with existing ${lockedOverlap[0].declaration_number} (${dateValue(lockedOverlap[0].period_start)} to ${dateValue(lockedOverlap[0].period_end)}).`
+    );
+  }
+  // Shares, profit, and equity are computed INSIDE the locked transaction
+  // (branch row locked above) so concurrent declarations cannot both pass
+  // the distributable cap against stale balances.
+  const weightedShares = await getDayWeightedShares(businessId, Number(branchId), startDate, endDate, connection);
+  const activeShareHolders = weightedShares.filter((sh) => Number(sh.sharePercentage) > 0);
+  const totalSharePct = activeShareHolders.reduce((sum, it) => sum + Number(it.sharePercentage || 0), 0);
+  if (activeShareHolders.length === 0 || Math.abs(totalSharePct - 100) > 0.0001) {
+    throw badRequest(
+      `Branch shares are not configured to 100% for this period (currently ${totalSharePct.toFixed(2)}%). Configure branch shares first.`
+    );
+  }
+  const breakdown = await computeBranchProfitBreakdown(businessId, Number(branchId), startDate, endDate, connection);
+  const netProfit = Math.round(breakdown.netProfit);
+  const isLoss = netProfit <= 0;
+  const equityList = await computePartnerEquity(businessId, { branchId: Number(branchId), conn: connection });
+  const consolidatedPayable = await getConsolidatedPayableByPartner(connection, businessId);
+  const allocatedItems = largestRemainderAllocate(Math.abs(netProfit), activeShareHolders);
+  const allocationsByPartner = new Map(allocatedItems.map((item) => [item.partnerId, item.allocated]));
+
+  const declType = isLoss ? "loss_allocation" : "dividend";
+  const declarationNumber = await generateDeclarationNumber(connection, businessId, declType);
+
+  // Compute each partner's positive distributable balance after profit allocation
+  const partnerCalcs = weightedShares.map((item) => {
+    const eq = equityList.find((e) => e.id === item.partnerId);
+    const profitBefore = round2(eq?.currentProfitAccount || 0);
+    const allocatedAmount = allocationsByPartner.get(item.partnerId) || 0;
+    const allocatedSigned = isLoss ? -allocatedAmount : allocatedAmount;
+    const profitAfterAlloc = round2(profitBefore + allocatedSigned);
+    const maxDistributable = isLoss ? 0 : Math.max(0, Math.floor(profitAfterAlloc));
+    return {
+      ...item,
+      profitBefore,
+      allocatedSigned,
+      profitAfterAlloc,
+      maxDistributable,
+      consolidatedPayableBefore: round2(consolidatedPayable.get(Number(item.partnerId)) || 0)
+    };
+  });
+
+  const totalDistributable = partnerCalcs.reduce((s, p) => s + p.maxDistributable, 0);
+  let targetDeclared = 0;
+
+  if (!isLoss) {
+    const declaredNumber = declaredTotal !== undefined && declaredTotal !== null ? Number(declaredTotal) : totalDistributable;
+    if (!Number.isFinite(declaredNumber)) {
+      throw badRequest("Declared dividend total must be a valid number");
+    }
+    targetDeclared = Math.round(declaredNumber);
+    if (targetDeclared < 0) {
+      throw badRequest("Declared dividend total cannot be negative");
+    }
+    if (targetDeclared > totalDistributable) {
+      throw badRequest(
+        `Declared dividend (PKR ${targetDeclared.toLocaleString()}) cannot exceed total distributable profit after loss/drawing carryforward (PKR ${totalDistributable.toLocaleString()}).`
+      );
+    }
+  }
+
+  // Split declared total across partners with positive distributable balance
+  const eligibleForDiv = partnerCalcs.filter((p) => p.maxDistributable > 0);
+  const divSplits = allocateWithCaps(targetDeclared, eligibleForDiv, "maxDistributable");
+
+  const finalLines = partnerCalcs.map((p) => {
+    const split = divSplits.find((d) => d.partnerId === p.partnerId);
+    let declaredAmt = split ? split.allocated : 0;
+    if (declaredAmt > p.maxDistributable) {
+      declaredAmt = p.maxDistributable;
+    }
+    return {
+      ...p,
+      declaredAmt
+    };
+  });
+
+  const actualDeclaredTotal = finalLines.reduce((s, l) => s + l.declaredAmt, 0);
+  const retainedAmount = isLoss ? 0 : retainedAfterDeclaration(totalDistributable, actualDeclaredTotal);
+  const declStatus = isLoss ? "loss_allocated" : "open";
+
+  const [ddRes] = await connection.execute(
+    `INSERT INTO dividend_declarations
+     (business_id, branch_id, declaration_number, declaration_type, period_start, period_end, period_label,
+      profit_breakdown_json, net_profit, total_declared, retained_amount, status, declared_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      businessId,
+      branchId,
+      declarationNumber,
+      declType,
+      startDate,
+      endDate,
+      periodLabel || `${startDate} to ${endDate}`,
+      JSON.stringify(breakdown),
+      netProfit,
+      actualDeclaredTotal,
+      retainedAmount,
+      declStatus,
+      userId
+    ]
+  );
+  const resultDeclarationId = ddRes.insertId;
+
+  const historySnapshots = [];
+  for (const line of finalLines) {
+    const lineStatus = isLoss ? "loss_allocated" : line.declaredAmt > 0 ? "unpaid" : "paid";
+    await connection.execute(
+      `INSERT INTO dividend_declaration_lines
+       (declaration_id, business_id, branch_id, partner_id, share_percentage,
+        allocated_amount, declared_amount, paid_amount, remaining_payable, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      [
+        resultDeclarationId,
+        businessId,
+        branchId,
+        line.partnerId,
+        line.sharePercentage,
+        line.allocatedSigned,
+        line.declaredAmt,
+        line.declaredAmt,
+        lineStatus
+      ]
+    );
+
+    historySnapshots.push({
+      partnerId: line.partnerId,
+      sharePercentage: line.sharePercentage,
+      declaredAmount: line.declaredAmt,
+      paidBefore: 0,
+      paidInEvent: 0,
+      paidAfter: 0,
+      remainingBefore: 0,
+      remainingAfter: line.declaredAmt,
+      statusAfter: lineStatus,
+      consolidatedPayableBefore: line.consolidatedPayableBefore,
+      consolidatedPayableAfter: round2(line.consolidatedPayableBefore + line.declaredAmt)
+    });
+  }
+
+  await recordDividendHistoryEvent(connection, {
+    businessId: businessId,
+    branchId: Number(branchId),
+    declarationId: resultDeclarationId,
+    eventType: isLoss ? "loss_allocated" : "dividend_declared",
+    eventTitle: isLoss ? "Loss Allocated" : "Dividend Declared",
+    periodStart: startDate,
+    periodEnd: endDate,
+    amount: isLoss ? Math.abs(netProfit) : actualDeclaredTotal,
+    notes: isLoss
+      ? `Allocated branch loss of PKR ${Math.abs(netProfit).toLocaleString()}`
+      : `Declared PKR ${actualDeclaredTotal.toLocaleString()} (Retained: PKR ${retainedAmount.toLocaleString()})`,
+    createdBy: userId,
+    snapshots: historySnapshots
+  });
+
+  await createAuditLog(connection, {
+    userId: userId,
+    actionType: isLoss ? "allocate_loss" : "declare_dividend",
+    entityType: "dividend_declaration",
+    entityId: resultDeclarationId,
+    details: { declarationNumber, branchId: Number(branchId), startDate, endDate, netProfit, totalDeclared: actualDeclaredTotal, ...(editedFromDeclarationId ? { editedFromDeclarationId } : {}) }
+  });
+    return { id: resultDeclarationId, declarationNumber, isLoss, netProfit, totalDeclared: actualDeclaredTotal, branchId: Number(branchId), periodStart: startDate, periodEnd: endDate };
+}
+
 // POST: Declare Dividend or Allocate Loss for a Branch & Explicit Period
 partnersRouter.post(
   "/declarations",
@@ -979,208 +1176,18 @@ partnersRouter.post(
     }
     await assertBranchAccess(req.user, branchId);
 
-    let resultDeclarationId;
-    let declarationNumber;
-    let isLoss = false;
-    let netProfit = 0;
-
+    let result;
     await withTransaction(async (connection) => {
-      await connection.execute(
-        "SELECT id FROM branches WHERE id = ? AND business_id = ? FOR UPDATE",
-        [branchId, req.user.business_id]
-      );
-      const [lockedLegacy] = await connection.execute(
-        `SELECT id, voucher_number FROM partner_transactions
-         WHERE business_id = ? AND branch_id = ? AND COALESCE(is_legacy_review, 0) = 1 AND COALESCE(is_reversed, 0) = 0
-         LIMIT 1 FOR UPDATE`,
-        [req.user.business_id, branchId]
-      );
-      if (lockedLegacy.length) {
-        throw badRequest(
-          `Cannot declare new dividends for this branch until legacy payout ${lockedLegacy[0].voucher_number} (Legacy — Needs Review) is assigned period dates.`
-        );
-      }
-      const [lockedOverlap] = await connection.execute(
-        `SELECT id, declaration_number, period_start, period_end
-         FROM dividend_declarations
-         WHERE business_id = ? AND branch_id = ? AND COALESCE(is_reversed, 0) = 0
-           AND period_start IS NOT NULL AND period_end IS NOT NULL
-           AND period_start <= ? AND period_end >= ?
-         LIMIT 1 FOR UPDATE`,
-        [req.user.business_id, branchId, endDate, startDate]
-      );
-      if (lockedOverlap.length) {
-        throw badRequest(
-          `Period ${startDate} to ${endDate} overlaps with existing ${lockedOverlap[0].declaration_number} (${dateValue(lockedOverlap[0].period_start)} to ${dateValue(lockedOverlap[0].period_end)}).`
-        );
-      }
-      // Shares, profit, and equity are computed INSIDE the locked transaction
-      // (branch row locked above) so concurrent declarations cannot both pass
-      // the distributable cap against stale balances.
-      const weightedShares = await getDayWeightedShares(req.user.business_id, Number(branchId), startDate, endDate, connection);
-      const activeShareHolders = weightedShares.filter((sh) => Number(sh.sharePercentage) > 0);
-      const totalSharePct = activeShareHolders.reduce((sum, it) => sum + Number(it.sharePercentage || 0), 0);
-      if (activeShareHolders.length === 0 || Math.abs(totalSharePct - 100) > 0.0001) {
-        throw badRequest(
-          `Branch shares are not configured to 100% for this period (currently ${totalSharePct.toFixed(2)}%). Configure branch shares first.`
-        );
-      }
-      const breakdown = await computeBranchProfitBreakdown(req.user.business_id, Number(branchId), startDate, endDate, connection);
-      netProfit = Math.round(breakdown.netProfit);
-      isLoss = netProfit <= 0;
-      const equityList = await computePartnerEquity(req.user.business_id, { branchId: Number(branchId), conn: connection });
-      const consolidatedPayable = await getConsolidatedPayableByPartner(connection, req.user.business_id);
-      const allocatedItems = largestRemainderAllocate(Math.abs(netProfit), activeShareHolders);
-      const allocationsByPartner = new Map(allocatedItems.map((item) => [item.partnerId, item.allocated]));
-
-      const declType = isLoss ? "loss_allocation" : "dividend";
-      declarationNumber = await generateDeclarationNumber(connection, req.user.business_id, declType);
-
-      // Compute each partner's positive distributable balance after profit allocation
-      const partnerCalcs = weightedShares.map((item) => {
-        const eq = equityList.find((e) => e.id === item.partnerId);
-        const profitBefore = round2(eq?.currentProfitAccount || 0);
-        const allocatedAmount = allocationsByPartner.get(item.partnerId) || 0;
-        const allocatedSigned = isLoss ? -allocatedAmount : allocatedAmount;
-        const profitAfterAlloc = round2(profitBefore + allocatedSigned);
-        const maxDistributable = isLoss ? 0 : Math.max(0, Math.floor(profitAfterAlloc));
-        return {
-          ...item,
-          profitBefore,
-          allocatedSigned,
-          profitAfterAlloc,
-          maxDistributable,
-          consolidatedPayableBefore: round2(consolidatedPayable.get(Number(item.partnerId)) || 0)
-        };
-      });
-
-      const totalDistributable = partnerCalcs.reduce((s, p) => s + p.maxDistributable, 0);
-      let targetDeclared = 0;
-
-      if (!isLoss) {
-        const declaredNumber = declaredTotal !== undefined && declaredTotal !== null ? Number(declaredTotal) : totalDistributable;
-        if (!Number.isFinite(declaredNumber)) {
-          throw badRequest("Declared dividend total must be a valid number");
-        }
-        targetDeclared = Math.round(declaredNumber);
-        if (targetDeclared < 0) {
-          throw badRequest("Declared dividend total cannot be negative");
-        }
-        if (targetDeclared > totalDistributable) {
-          throw badRequest(
-            `Declared dividend (PKR ${targetDeclared.toLocaleString()}) cannot exceed total distributable profit after loss/drawing carryforward (PKR ${totalDistributable.toLocaleString()}).`
-          );
-        }
-      }
-
-      // Split declared total across partners with positive distributable balance
-      const eligibleForDiv = partnerCalcs.filter((p) => p.maxDistributable > 0);
-      const divSplits = allocateWithCaps(targetDeclared, eligibleForDiv, "maxDistributable");
-
-      const finalLines = partnerCalcs.map((p) => {
-        const split = divSplits.find((d) => d.partnerId === p.partnerId);
-        let declaredAmt = split ? split.allocated : 0;
-        if (declaredAmt > p.maxDistributable) {
-          declaredAmt = p.maxDistributable;
-        }
-        return {
-          ...p,
-          declaredAmt
-        };
-      });
-
-      const actualDeclaredTotal = finalLines.reduce((s, l) => s + l.declaredAmt, 0);
-      const retainedAmount = isLoss ? 0 : retainedAfterDeclaration(totalDistributable, actualDeclaredTotal);
-      const declStatus = isLoss ? "loss_allocated" : "open";
-
-      const [ddRes] = await connection.execute(
-        `INSERT INTO dividend_declarations
-         (business_id, branch_id, declaration_number, declaration_type, period_start, period_end, period_label,
-          profit_breakdown_json, net_profit, total_declared, retained_amount, status, declared_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          req.user.business_id,
-          branchId,
-          declarationNumber,
-          declType,
-          startDate,
-          endDate,
-          periodLabel || `${startDate} to ${endDate}`,
-          JSON.stringify(breakdown),
-          netProfit,
-          actualDeclaredTotal,
-          retainedAmount,
-          declStatus,
-          req.user.id
-        ]
-      );
-      resultDeclarationId = ddRes.insertId;
-
-      const historySnapshots = [];
-      for (const line of finalLines) {
-        const lineStatus = isLoss ? "loss_allocated" : line.declaredAmt > 0 ? "unpaid" : "paid";
-        await connection.execute(
-          `INSERT INTO dividend_declaration_lines
-           (declaration_id, business_id, branch_id, partner_id, share_percentage,
-            allocated_amount, declared_amount, paid_amount, remaining_payable, status)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
-          [
-            resultDeclarationId,
-            req.user.business_id,
-            branchId,
-            line.partnerId,
-            line.sharePercentage,
-            line.allocatedSigned,
-            line.declaredAmt,
-            line.declaredAmt,
-            lineStatus
-          ]
-        );
-
-        historySnapshots.push({
-          partnerId: line.partnerId,
-          sharePercentage: line.sharePercentage,
-          declaredAmount: line.declaredAmt,
-          paidBefore: 0,
-          paidInEvent: 0,
-          paidAfter: 0,
-          remainingBefore: 0,
-          remainingAfter: line.declaredAmt,
-          statusAfter: lineStatus,
-          consolidatedPayableBefore: line.consolidatedPayableBefore,
-          consolidatedPayableAfter: round2(line.consolidatedPayableBefore + line.declaredAmt)
-        });
-      }
-
-      await recordDividendHistoryEvent(connection, {
-        businessId: req.user.business_id,
-        branchId: Number(branchId),
-        declarationId: resultDeclarationId,
-        eventType: isLoss ? "loss_allocated" : "dividend_declared",
-        eventTitle: isLoss ? "Loss Allocated" : "Dividend Declared",
-        periodStart: startDate,
-        periodEnd: endDate,
-        amount: isLoss ? Math.abs(netProfit) : actualDeclaredTotal,
-        notes: isLoss
-          ? `Allocated branch loss of PKR ${Math.abs(netProfit).toLocaleString()}`
-          : `Declared PKR ${actualDeclaredTotal.toLocaleString()} (Retained: PKR ${retainedAmount.toLocaleString()})`,
-        createdBy: req.user.id,
-        snapshots: historySnapshots
-      });
-
-      await createAuditLog(connection, {
-        userId: req.user.id,
-        actionType: isLoss ? "allocate_loss" : "declare_dividend",
-        entityType: "dividend_declaration",
-        entityId: resultDeclarationId,
-        details: { declarationNumber, branchId: Number(branchId), startDate, endDate, netProfit, totalDeclared: actualDeclaredTotal }
+      result = await createDeclarationInTx(connection, {
+        businessId: req.user.business_id, userId: req.user.id,
+        branchId, startDate, endDate, periodLabel, declaredTotal
       });
     });
 
     res.status(201).json({
-      id: resultDeclarationId,
-      declarationNumber,
-      message: isLoss ? "Loss allocated successfully" : "Dividend declared successfully"
+      id: result.id,
+      declarationNumber: result.declarationNumber,
+      message: result.isLoss ? "Loss allocated successfully" : "Dividend declared successfully"
     });
   })
 );
@@ -1334,6 +1341,152 @@ partnersRouter.get(
   })
 );
 
+// Reverse a declaration inside an open DB transaction: payments
+// recorded against it first (whole payment), then the declaration.
+// Shared by POST /declarations/:id/reverse and history Reverse/Edit.
+async function reverseDeclarationInTx(connection, { businessId, userId, declarationId, reason }) {
+    const trimmedReason = String(reason).trim();
+  const [declRows] = await connection.execute(
+    `SELECT * FROM dividend_declarations WHERE id = ? AND business_id = ? FOR UPDATE`,
+    [declarationId, businessId]
+  );
+  if (!declRows.length) throw badRequest("Declaration not found");
+  const decl = declRows[0];
+  if (decl.is_reversed) throw badRequest("Declaration is already reversed");
+
+  // Every payment with an active allocation to this declaration,
+  // oldest first. Each payment is reversed whole (see helper).
+  const [activeAllocations] = await connection.execute(
+    `SELECT dpa.partner_transaction_id, dpa.allocated_amount
+     FROM dividend_payout_allocations dpa
+     JOIN partner_transactions pt ON pt.id = dpa.partner_transaction_id
+     WHERE dpa.declaration_id = ? AND COALESCE(dpa.is_reversed, 0) = 0
+     ORDER BY pt.transaction_date ASC, pt.id ASC, dpa.id ASC
+     FOR UPDATE`,
+    [decl.id]
+  );
+  const paymentTxIds = [...new Set(activeAllocations.map((a) => Number(a.partner_transaction_id)))];
+  const allocatedHereByTx = new Map();
+  for (const a of activeAllocations) {
+    const txId = Number(a.partner_transaction_id);
+    allocatedHereByTx.set(txId, round2((allocatedHereByTx.get(txId) || 0) + Number(a.allocated_amount || 0)));
+  }
+
+  const reversedPayments = [];
+  for (const txId of paymentTxIds) {
+    const [txRows] = await connection.execute(
+      `SELECT * FROM partner_transactions WHERE id = ? AND business_id = ? FOR UPDATE`,
+      [txId, businessId]
+    );
+    if (!txRows.length) throw badRequest("A dividend payment recorded against this declaration was not found");
+    const tx = txRows[0];
+    if (tx.transaction_type !== "dividend_payout") {
+      throw badRequest(`Payment ${tx.voucher_number || tx.id} recorded against this declaration is not a dividend payout`);
+    }
+    const { reversedAllocations } = await reversePartnerTransactionInTx(connection, {
+      businessId: businessId,
+      userId: userId,
+      tx,
+      reason: trimmedReason,
+      viaDeclarationNumber: decl.declaration_number
+    });
+    const [partnerRows] = await connection.execute(
+      `SELECT name FROM partners WHERE id = ?`,
+      [tx.partner_id]
+    );
+    reversedPayments.push({
+      transactionId: tx.id,
+      voucherNumber: tx.voucher_number,
+      partnerId: tx.partner_id,
+      partnerName: partnerRows[0]?.name || null,
+      amount: round2(tx.amount),
+      allocatedToDeclaration: allocatedHereByTx.get(txId) || 0,
+      account: tx.account || tx.payment_method,
+      paymentMethod: tx.payment_method,
+      reversedAllocations
+    });
+  }
+
+  // Lines after payment reversals: paid_amount is back to what is
+  // still genuinely paid (normally 0), remaining_payable restored.
+  const [lines] = await connection.execute(
+    `SELECT * FROM dividend_declaration_lines WHERE declaration_id = ? FOR UPDATE`,
+    [decl.id]
+  );
+  const consolidatedBefore = await getConsolidatedPayableByPartner(connection, businessId);
+
+  await connection.execute(
+    `UPDATE dividend_declarations
+     SET is_reversed = 1, status = 'reversed', reversed_at = NOW(), reversed_by = ?, reversal_reason = ?
+     WHERE id = ?`,
+    [userId, trimmedReason, decl.id]
+  );
+
+  for (const l of lines) {
+    await connection.execute(
+      `UPDATE dividend_declaration_lines SET status = 'reversed', remaining_payable = 0 WHERE id = ?`,
+      [l.id]
+    );
+  }
+  const consolidatedAfter = await getConsolidatedPayableByPartner(connection, businessId);
+  const snapshots = lines.map((l) => ({
+    partnerId: l.partner_id,
+    sharePercentage: l.share_percentage,
+    declaredAmount: l.declared_amount,
+    paidBefore: round2(l.paid_amount),
+    paidInEvent: 0,
+    paidAfter: round2(l.paid_amount),
+    remainingBefore: round2(l.remaining_payable),
+    remainingAfter: 0,
+    statusAfter: "reversed",
+    consolidatedPayableBefore: consolidatedBefore.get(Number(l.partner_id)) || 0,
+    consolidatedPayableAfter: consolidatedAfter.get(Number(l.partner_id)) || 0
+  }));
+
+  await recordDividendHistoryEvent(connection, {
+    businessId: businessId,
+    branchId: decl.branch_id,
+    declarationId: decl.id,
+    eventType: "declaration_reversed",
+    eventTitle: "Declaration Reversed",
+    periodStart: dateValue(decl.period_start),
+    periodEnd: dateValue(decl.period_end),
+    amount: decl.total_declared,
+    notes: trimmedReason,
+    createdBy: userId,
+    snapshots
+  });
+
+  await createAuditLog(connection, {
+    userId: userId,
+    actionType: "reverse_declaration",
+    entityType: "dividend_declaration",
+    entityId: decl.id,
+    details: {
+      declarationNumber: decl.declaration_number,
+      reason: trimmedReason,
+      reversedPayments: reversedPayments.map((payment) => ({
+        transactionId: payment.transactionId,
+        voucherNumber: payment.voucherNumber,
+        partnerId: payment.partnerId,
+        amount: payment.amount,
+        allocatedToDeclaration: payment.allocatedToDeclaration,
+        account: payment.account
+      }))
+    }
+  });
+
+  return {
+    declarationId: decl.id,
+    declarationNumber: decl.declaration_number,
+    branchId: decl.branch_id,
+    periodStart: dateValue(decl.period_start),
+    periodEnd: dateValue(decl.period_end),
+    reversedPayments
+  };
+
+}
+
 // POST: Reverse a declaration. Payments recorded against it are
 // reversed first (whole payment, cash/bank restored, allocations
 // undone), then the declaration itself — all in one DB transaction,
@@ -1349,150 +1502,13 @@ partnersRouter.post(
     if (!reason || !String(reason).trim()) {
       throw badRequest("A mandatory reason is required to reverse a declaration");
     }
-    const trimmedReason = String(reason).trim();
     let result;
-
     await withTransaction(async (connection) => {
-      const [declRows] = await connection.execute(
-        `SELECT * FROM dividend_declarations WHERE id = ? AND business_id = ? FOR UPDATE`,
-        [req.params.id, req.user.business_id]
-      );
-      if (!declRows.length) throw badRequest("Declaration not found");
-      const decl = declRows[0];
-      if (decl.is_reversed) throw badRequest("Declaration is already reversed");
-
-      // Every payment with an active allocation to this declaration,
-      // oldest first. Each payment is reversed whole (see helper).
-      const [activeAllocations] = await connection.execute(
-        `SELECT dpa.partner_transaction_id, dpa.allocated_amount
-         FROM dividend_payout_allocations dpa
-         JOIN partner_transactions pt ON pt.id = dpa.partner_transaction_id
-         WHERE dpa.declaration_id = ? AND COALESCE(dpa.is_reversed, 0) = 0
-         ORDER BY pt.transaction_date ASC, pt.id ASC, dpa.id ASC
-         FOR UPDATE`,
-        [decl.id]
-      );
-      const paymentTxIds = [...new Set(activeAllocations.map((a) => Number(a.partner_transaction_id)))];
-      const allocatedHereByTx = new Map();
-      for (const a of activeAllocations) {
-        const txId = Number(a.partner_transaction_id);
-        allocatedHereByTx.set(txId, round2((allocatedHereByTx.get(txId) || 0) + Number(a.allocated_amount || 0)));
-      }
-
-      const reversedPayments = [];
-      for (const txId of paymentTxIds) {
-        const [txRows] = await connection.execute(
-          `SELECT * FROM partner_transactions WHERE id = ? AND business_id = ? FOR UPDATE`,
-          [txId, req.user.business_id]
-        );
-        if (!txRows.length) throw badRequest("A dividend payment recorded against this declaration was not found");
-        const tx = txRows[0];
-        if (tx.transaction_type !== "dividend_payout") {
-          throw badRequest(`Payment ${tx.voucher_number || tx.id} recorded against this declaration is not a dividend payout`);
-        }
-        const { reversedAllocations } = await reversePartnerTransactionInTx(connection, {
-          businessId: req.user.business_id,
-          userId: req.user.id,
-          tx,
-          reason: trimmedReason,
-          viaDeclarationNumber: decl.declaration_number
-        });
-        const [partnerRows] = await connection.execute(
-          `SELECT name FROM partners WHERE id = ?`,
-          [tx.partner_id]
-        );
-        reversedPayments.push({
-          transactionId: tx.id,
-          voucherNumber: tx.voucher_number,
-          partnerId: tx.partner_id,
-          partnerName: partnerRows[0]?.name || null,
-          amount: round2(tx.amount),
-          allocatedToDeclaration: allocatedHereByTx.get(txId) || 0,
-          account: tx.account || tx.payment_method,
-          paymentMethod: tx.payment_method,
-          reversedAllocations
-        });
-      }
-
-      // Lines after payment reversals: paid_amount is back to what is
-      // still genuinely paid (normally 0), remaining_payable restored.
-      const [lines] = await connection.execute(
-        `SELECT * FROM dividend_declaration_lines WHERE declaration_id = ? FOR UPDATE`,
-        [decl.id]
-      );
-      const consolidatedBefore = await getConsolidatedPayableByPartner(connection, req.user.business_id);
-
-      await connection.execute(
-        `UPDATE dividend_declarations
-         SET is_reversed = 1, status = 'reversed', reversed_at = NOW(), reversed_by = ?, reversal_reason = ?
-         WHERE id = ?`,
-        [req.user.id, trimmedReason, decl.id]
-      );
-
-      for (const l of lines) {
-        await connection.execute(
-          `UPDATE dividend_declaration_lines SET status = 'reversed', remaining_payable = 0 WHERE id = ?`,
-          [l.id]
-        );
-      }
-      const consolidatedAfter = await getConsolidatedPayableByPartner(connection, req.user.business_id);
-      const snapshots = lines.map((l) => ({
-        partnerId: l.partner_id,
-        sharePercentage: l.share_percentage,
-        declaredAmount: l.declared_amount,
-        paidBefore: round2(l.paid_amount),
-        paidInEvent: 0,
-        paidAfter: round2(l.paid_amount),
-        remainingBefore: round2(l.remaining_payable),
-        remainingAfter: 0,
-        statusAfter: "reversed",
-        consolidatedPayableBefore: consolidatedBefore.get(Number(l.partner_id)) || 0,
-        consolidatedPayableAfter: consolidatedAfter.get(Number(l.partner_id)) || 0
-      }));
-
-      await recordDividendHistoryEvent(connection, {
-        businessId: req.user.business_id,
-        branchId: decl.branch_id,
-        declarationId: decl.id,
-        eventType: "declaration_reversed",
-        eventTitle: "Declaration Reversed",
-        periodStart: dateValue(decl.period_start),
-        periodEnd: dateValue(decl.period_end),
-        amount: decl.total_declared,
-        notes: trimmedReason,
-        createdBy: req.user.id,
-        snapshots
+      result = await reverseDeclarationInTx(connection, {
+        businessId: req.user.business_id, userId: req.user.id,
+        declarationId: req.params.id, reason
       });
-
-      await createAuditLog(connection, {
-        userId: req.user.id,
-        actionType: "reverse_declaration",
-        entityType: "dividend_declaration",
-        entityId: decl.id,
-        details: {
-          declarationNumber: decl.declaration_number,
-          reason: trimmedReason,
-          reversedPayments: reversedPayments.map((payment) => ({
-            transactionId: payment.transactionId,
-            voucherNumber: payment.voucherNumber,
-            partnerId: payment.partnerId,
-            amount: payment.amount,
-            allocatedToDeclaration: payment.allocatedToDeclaration,
-            account: payment.account
-          }))
-        }
-      });
-
-      result = {
-        declarationId: decl.id,
-        declarationNumber: decl.declaration_number,
-        branchId: decl.branch_id,
-        periodStart: dateValue(decl.period_start),
-        periodEnd: dateValue(decl.period_end),
-        reversedPayments
-      };
     });
-
     res.json({
       success: true,
       message: result.reversedPayments.length
@@ -1502,6 +1518,212 @@ partnersRouter.post(
     });
   })
 );
+
+// Record a dividend payout inside an open DB transaction (FIFO or
+// explicit allocations). Shared by POST /:id/dividend-payout and
+// history Edit (reverse old payment + corrected payment atomically,
+// same branch and partner).
+async function createDividendPayoutInTx(connection, { businessId, userId, partner, partnerId, requestedBranchId, pDate, numAmount, account, paymentMethod, referenceDetails, notes, allocations, editedFromTransactionId = null }) {
+  // Fetch partner's open declaration lines oldest first
+  const branchCond = requestedBranchId ? "AND ddl.branch_id = ?" : "";
+  const lineParams = requestedBranchId
+    ? [businessId, partnerId, requestedBranchId]
+    : [businessId, partnerId];
+
+  const [openLines] = await connection.execute(
+    `SELECT ddl.*, dd.declaration_number, dd.period_start, dd.period_end, dd.branch_id AS decl_branch_id
+     FROM dividend_declaration_lines ddl
+     JOIN dividend_declarations dd ON dd.id = ddl.declaration_id
+     WHERE ddl.business_id = ? AND ddl.partner_id = ?
+       AND COALESCE(dd.is_reversed, 0) = 0
+       AND ddl.remaining_payable > 0
+       ${branchCond}
+     ORDER BY dd.period_start ASC, dd.id ASC, ddl.id ASC
+     FOR UPDATE`,
+    lineParams
+  );
+
+  const totalRemaining = round2(openLines.reduce((s, l) => s + Number(l.remaining_payable || 0), 0));
+  if (numAmount > totalRemaining) {
+    throw badRequest(
+      `Payout amount (PKR ${numAmount.toLocaleString()}) exceeds ${partner.name}'s remaining Dividend Payable (PKR ${totalRemaining.toLocaleString()}).`
+    );
+  }
+
+  // Build allocations (either explicit or FIFO)
+  let allocList = [];
+  if (Array.isArray(allocations) && allocations.length > 0) {
+    const allocationAmounts = new Map();
+    for (const a of allocations) {
+      const val = round2(a.allocatedAmount ?? a.amount ?? 0);
+      if (val < 0) throw badRequest("Negative allocation amounts are not allowed");
+      if (val === 0) continue;
+      const line = openLines.find((l) => l.id === Number(a.declarationLineId));
+      if (!line) throw badRequest(`Declaration line #${a.declarationLineId} is not open for this partner`);
+      const combined = round2((allocationAmounts.get(line.id) || 0) + val);
+      if (combined > Number(line.remaining_payable)) {
+        throw badRequest(
+          `Allocation (PKR ${combined.toLocaleString()}) exceeds remaining payable (PKR ${Number(line.remaining_payable).toLocaleString()}) on ${line.declaration_number}`
+        );
+      }
+      allocationAmounts.set(line.id, combined);
+    }
+    const sumAlloc = round2([...allocationAmounts.values()].reduce((sum, val) => sum + val, 0));
+    if (Math.abs(sumAlloc - numAmount) > 0.01) {
+      throw badRequest(`Total allocated (PKR ${sumAlloc.toLocaleString()}) must equal payout amount (PKR ${numAmount.toLocaleString()})`);
+    }
+    for (const [lineId, val] of allocationAmounts) {
+      allocList.push({ line: openLines.find((line) => line.id === lineId), amount: val });
+    }
+  } else {
+    let rem = numAmount;
+    for (const line of openLines) {
+      if (rem <= 0) break;
+      const take = round2(Math.min(Number(line.remaining_payable), rem));
+      if (take > 0) {
+        allocList.push({ line, amount: take });
+        rem = round2(rem - take);
+      }
+    }
+  }
+
+  const allocationBranches = [...new Set(allocList.map((item) => Number(item.line.decl_branch_id)))];
+  if (requestedBranchId && allocationBranches.some((id) => id !== requestedBranchId)) {
+    throw badRequest("A payout can only allocate declarations from the selected branch");
+  }
+  if (!requestedBranchId && allocationBranches.length > 1) {
+    throw badRequest("Select a branch before paying declarations from multiple branches");
+  }
+  const effectiveBranchId = requestedBranchId || allocationBranches[0];
+  if (!effectiveBranchId) {
+    throw badRequest("Select a branch with an outstanding declared dividend");
+  }
+  const [branchRows] = await connection.execute(
+    "SELECT id FROM branches WHERE id = ? AND business_id = ? FOR UPDATE",
+    [effectiveBranchId, businessId]
+  );
+  if (!branchRows.length) throw badRequest("Branch not found");
+  const availBal = await getAccountBalance(businessId, effectiveBranchId, account, connection);
+  if (availBal < numAmount) {
+    throw badRequest(
+      `Insufficient balance in account "${account}": available PKR ${availBal.toLocaleString()}, required PKR ${numAmount.toLocaleString()}.`
+    );
+  }
+
+  const voucherNumber = await generateVoucherNumber(connection, businessId, "dividend_payout");
+  const [txRes] = await connection.execute(
+    `INSERT INTO partner_transactions
+     (business_id, branch_id, partner_id, transaction_type, direction, amount,
+      payment_method, account, affected_component, component_balance_before, component_balance_after,
+      transaction_date, voucher_number,
+      period_label, reference_details, notes, created_by)
+     VALUES (?, ?, ?, 'dividend_payout', 'out', ?, ?, ?, 'dividend_payable', ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      businessId,
+      effectiveBranchId,
+      partnerId,
+      numAmount,
+      paymentMethod,
+      account,
+      totalRemaining,
+      round2(totalRemaining - numAmount),
+      pDate,
+      voucherNumber,
+      allocList.map((a) => a.line.declaration_number).join(", "),
+      referenceDetails || null,
+      notes || null,
+      userId
+    ]
+  );
+  const createdTxId = txRes.insertId;
+
+  for (const item of allocList) {
+    const l = item.line;
+    const consolidatedBefore = await getConsolidatedPayableByPartner(connection, businessId);
+    const paidBefore = round2(l.paid_amount);
+    const remBefore = round2(l.remaining_payable);
+    const nextPaid = round2(paidBefore + item.amount);
+    const nextRem = round2(Math.max(0, remBefore - item.amount));
+    const nextLineStatus = nextRem <= 0 ? "paid" : "partially_paid";
+
+    await connection.execute(
+      `INSERT INTO dividend_payout_allocations
+       (business_id, partner_transaction_id, declaration_id, declaration_line_id, partner_id, allocated_amount)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [businessId, createdTxId, l.declaration_id, l.id, partnerId, item.amount]
+    );
+
+    await connection.execute(
+      `UPDATE dividend_declaration_lines
+       SET paid_amount = ?, remaining_payable = ?, status = ?
+       WHERE id = ?`,
+      [nextPaid, nextRem, nextLineStatus, l.id]
+    );
+
+    // Recompute parent declaration status
+    const [allDeclLines] = await connection.execute(
+      `SELECT * FROM dividend_declaration_lines WHERE declaration_id = ? FOR UPDATE`,
+      [l.declaration_id]
+    );
+    const anyPaid = allDeclLines.some((dl) => Number(dl.paid_amount) > 0);
+    const allZeroRem = allDeclLines.every((dl) => Number(dl.remaining_payable) <= 0);
+    const declStatus = allZeroRem ? "fully_disbursed" : anyPaid ? "partially_disbursed" : "open";
+    await connection.execute(`UPDATE dividend_declarations SET status = ? WHERE id = ?`, [declStatus, l.declaration_id]);
+    const consolidatedAfter = await getConsolidatedPayableByPartner(connection, businessId);
+
+    // Record immutable history event with ALL-partner snapshot for this declaration
+    const snapshots = allDeclLines.map((dl) => {
+      const isTarget = dl.partner_id === partnerId;
+      const dlPaidBefore = isTarget ? paidBefore : round2(dl.paid_amount);
+      const dlRemBefore = isTarget ? remBefore : round2(dl.remaining_payable);
+      const dlPaidInEv = isTarget ? item.amount : 0;
+      const dlPaidAfter = round2(dl.paid_amount);
+      const dlRemAfter = round2(dl.remaining_payable);
+      return {
+        partnerId: dl.partner_id,
+        sharePercentage: dl.share_percentage,
+        declaredAmount: dl.declared_amount,
+        paidBefore: dlPaidBefore,
+        paidInEvent: dlPaidInEv,
+        paidAfter: dlPaidAfter,
+        remainingBefore: dlRemBefore,
+        remainingAfter: dlRemAfter,
+        statusAfter: dl.status,
+        consolidatedPayableBefore: consolidatedBefore.get(Number(dl.partner_id)) || 0,
+        consolidatedPayableAfter: consolidatedAfter.get(Number(dl.partner_id)) || 0
+      };
+    });
+
+    await recordDividendHistoryEvent(connection, {
+      businessId: businessId,
+      branchId: l.decl_branch_id,
+      declarationId: l.declaration_id,
+      partnerId,
+      partnerTransactionId: createdTxId,
+      eventType: nextRem <= 0 ? "dividend_paid_full" : "dividend_paid_partial",
+      eventTitle: nextRem <= 0 ? "Dividend Paid (Full)" : "Dividend Paid (Partial)",
+      periodStart: dateValue(l.period_start),
+      periodEnd: dateValue(l.period_end),
+      amount: item.amount,
+      voucherNumber,
+      account,
+      paymentMethod,
+      referenceDetails: referenceDetails || null,
+      notes: notes || null,
+      createdBy: userId,
+      snapshots
+    });
+  }
+
+  await createAuditLog(connection, {
+    userId: userId,
+    actionType: "partner_dividend_payout",
+    entityType: "partner_transaction",
+    entityId: createdTxId,
+    details: { partnerId, amount: numAmount, account, voucherNumber, allocationsCount: allocList.length, ...(editedFromTransactionId ? { editedFromTransactionId } : {}) }
+  });
+  return { id: createdTxId, voucherNumber, amount: numAmount, branchId: effectiveBranchId };
+}
 
 // POST: Pay Dividend (individual, partial, or FIFO across multiple declarations)
 partnersRouter.post(
@@ -1546,213 +1768,18 @@ partnersRouter.post(
     );
     if (!partner) throw badRequest("Partner not found");
 
-    let createdTxId;
-    let voucherNumber;
-
+    let result;
     await withTransaction(async (connection) => {
-      // Fetch partner's open declaration lines oldest first
-      const branchCond = requestedBranchId ? "AND ddl.branch_id = ?" : "";
-      const lineParams = requestedBranchId
-        ? [req.user.business_id, partnerId, requestedBranchId]
-        : [req.user.business_id, partnerId];
-
-      const [openLines] = await connection.execute(
-        `SELECT ddl.*, dd.declaration_number, dd.period_start, dd.period_end, dd.branch_id AS decl_branch_id
-         FROM dividend_declaration_lines ddl
-         JOIN dividend_declarations dd ON dd.id = ddl.declaration_id
-         WHERE ddl.business_id = ? AND ddl.partner_id = ?
-           AND COALESCE(dd.is_reversed, 0) = 0
-           AND ddl.remaining_payable > 0
-           ${branchCond}
-         ORDER BY dd.period_start ASC, dd.id ASC, ddl.id ASC
-         FOR UPDATE`,
-        lineParams
-      );
-
-      const totalRemaining = round2(openLines.reduce((s, l) => s + Number(l.remaining_payable || 0), 0));
-      if (numAmount > totalRemaining) {
-        throw badRequest(
-          `Payout amount (PKR ${numAmount.toLocaleString()}) exceeds ${partner.name}'s remaining Dividend Payable (PKR ${totalRemaining.toLocaleString()}).`
-        );
-      }
-
-      // Build allocations (either explicit or FIFO)
-      let allocList = [];
-      if (Array.isArray(allocations) && allocations.length > 0) {
-        const allocationAmounts = new Map();
-        for (const a of allocations) {
-          const val = round2(a.allocatedAmount ?? a.amount ?? 0);
-          if (val < 0) throw badRequest("Negative allocation amounts are not allowed");
-          if (val === 0) continue;
-          const line = openLines.find((l) => l.id === Number(a.declarationLineId));
-          if (!line) throw badRequest(`Declaration line #${a.declarationLineId} is not open for this partner`);
-          const combined = round2((allocationAmounts.get(line.id) || 0) + val);
-          if (combined > Number(line.remaining_payable)) {
-            throw badRequest(
-              `Allocation (PKR ${combined.toLocaleString()}) exceeds remaining payable (PKR ${Number(line.remaining_payable).toLocaleString()}) on ${line.declaration_number}`
-            );
-          }
-          allocationAmounts.set(line.id, combined);
-        }
-        const sumAlloc = round2([...allocationAmounts.values()].reduce((sum, val) => sum + val, 0));
-        if (Math.abs(sumAlloc - numAmount) > 0.01) {
-          throw badRequest(`Total allocated (PKR ${sumAlloc.toLocaleString()}) must equal payout amount (PKR ${numAmount.toLocaleString()})`);
-        }
-        for (const [lineId, val] of allocationAmounts) {
-          allocList.push({ line: openLines.find((line) => line.id === lineId), amount: val });
-        }
-      } else {
-        let rem = numAmount;
-        for (const line of openLines) {
-          if (rem <= 0) break;
-          const take = round2(Math.min(Number(line.remaining_payable), rem));
-          if (take > 0) {
-            allocList.push({ line, amount: take });
-            rem = round2(rem - take);
-          }
-        }
-      }
-
-      const allocationBranches = [...new Set(allocList.map((item) => Number(item.line.decl_branch_id)))];
-      if (requestedBranchId && allocationBranches.some((id) => id !== requestedBranchId)) {
-        throw badRequest("A payout can only allocate declarations from the selected branch");
-      }
-      if (!requestedBranchId && allocationBranches.length > 1) {
-        throw badRequest("Select a branch before paying declarations from multiple branches");
-      }
-      const effectiveBranchId = requestedBranchId || allocationBranches[0];
-      if (!effectiveBranchId) {
-        throw badRequest("Select a branch with an outstanding declared dividend");
-      }
-      const [branchRows] = await connection.execute(
-        "SELECT id FROM branches WHERE id = ? AND business_id = ? FOR UPDATE",
-        [effectiveBranchId, req.user.business_id]
-      );
-      if (!branchRows.length) throw badRequest("Branch not found");
-      const availBal = await getAccountBalance(req.user.business_id, effectiveBranchId, account, connection);
-      if (availBal < numAmount) {
-        throw badRequest(
-          `Insufficient balance in account "${account}": available PKR ${availBal.toLocaleString()}, required PKR ${numAmount.toLocaleString()}.`
-        );
-      }
-
-      voucherNumber = await generateVoucherNumber(connection, req.user.business_id, "dividend_payout");
-      const [txRes] = await connection.execute(
-        `INSERT INTO partner_transactions
-         (business_id, branch_id, partner_id, transaction_type, direction, amount,
-          payment_method, account, affected_component, component_balance_before, component_balance_after,
-          transaction_date, voucher_number,
-          period_label, reference_details, notes, created_by)
-         VALUES (?, ?, ?, 'dividend_payout', 'out', ?, ?, ?, 'dividend_payable', ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          req.user.business_id,
-          effectiveBranchId,
-          partnerId,
-          numAmount,
-          paymentMethod,
-          account,
-          totalRemaining,
-          round2(totalRemaining - numAmount),
-          pDate,
-          voucherNumber,
-          allocList.map((a) => a.line.declaration_number).join(", "),
-          referenceDetails || null,
-          notes || null,
-          req.user.id
-        ]
-      );
-      createdTxId = txRes.insertId;
-
-      for (const item of allocList) {
-        const l = item.line;
-        const consolidatedBefore = await getConsolidatedPayableByPartner(connection, req.user.business_id);
-        const paidBefore = round2(l.paid_amount);
-        const remBefore = round2(l.remaining_payable);
-        const nextPaid = round2(paidBefore + item.amount);
-        const nextRem = round2(Math.max(0, remBefore - item.amount));
-        const nextLineStatus = nextRem <= 0 ? "paid" : "partially_paid";
-
-        await connection.execute(
-          `INSERT INTO dividend_payout_allocations
-           (business_id, partner_transaction_id, declaration_id, declaration_line_id, partner_id, allocated_amount)
-           VALUES (?, ?, ?, ?, ?, ?)`,
-          [req.user.business_id, createdTxId, l.declaration_id, l.id, partnerId, item.amount]
-        );
-
-        await connection.execute(
-          `UPDATE dividend_declaration_lines
-           SET paid_amount = ?, remaining_payable = ?, status = ?
-           WHERE id = ?`,
-          [nextPaid, nextRem, nextLineStatus, l.id]
-        );
-
-        // Recompute parent declaration status
-        const [allDeclLines] = await connection.execute(
-          `SELECT * FROM dividend_declaration_lines WHERE declaration_id = ? FOR UPDATE`,
-          [l.declaration_id]
-        );
-        const anyPaid = allDeclLines.some((dl) => Number(dl.paid_amount) > 0);
-        const allZeroRem = allDeclLines.every((dl) => Number(dl.remaining_payable) <= 0);
-        const declStatus = allZeroRem ? "fully_disbursed" : anyPaid ? "partially_disbursed" : "open";
-        await connection.execute(`UPDATE dividend_declarations SET status = ? WHERE id = ?`, [declStatus, l.declaration_id]);
-        const consolidatedAfter = await getConsolidatedPayableByPartner(connection, req.user.business_id);
-
-        // Record immutable history event with ALL-partner snapshot for this declaration
-        const snapshots = allDeclLines.map((dl) => {
-          const isTarget = dl.partner_id === partnerId;
-          const dlPaidBefore = isTarget ? paidBefore : round2(dl.paid_amount);
-          const dlRemBefore = isTarget ? remBefore : round2(dl.remaining_payable);
-          const dlPaidInEv = isTarget ? item.amount : 0;
-          const dlPaidAfter = round2(dl.paid_amount);
-          const dlRemAfter = round2(dl.remaining_payable);
-          return {
-            partnerId: dl.partner_id,
-            sharePercentage: dl.share_percentage,
-            declaredAmount: dl.declared_amount,
-            paidBefore: dlPaidBefore,
-            paidInEvent: dlPaidInEv,
-            paidAfter: dlPaidAfter,
-            remainingBefore: dlRemBefore,
-            remainingAfter: dlRemAfter,
-            statusAfter: dl.status,
-            consolidatedPayableBefore: consolidatedBefore.get(Number(dl.partner_id)) || 0,
-            consolidatedPayableAfter: consolidatedAfter.get(Number(dl.partner_id)) || 0
-          };
-        });
-
-        await recordDividendHistoryEvent(connection, {
-          businessId: req.user.business_id,
-          branchId: l.decl_branch_id,
-          declarationId: l.declaration_id,
-          partnerId,
-          partnerTransactionId: createdTxId,
-          eventType: nextRem <= 0 ? "dividend_paid_full" : "dividend_paid_partial",
-          eventTitle: nextRem <= 0 ? "Dividend Paid (Full)" : "Dividend Paid (Partial)",
-          periodStart: dateValue(l.period_start),
-          periodEnd: dateValue(l.period_end),
-          amount: item.amount,
-          voucherNumber,
-          account,
-          paymentMethod,
-          referenceDetails: referenceDetails || null,
-          notes: notes || null,
-          createdBy: req.user.id,
-          snapshots
-        });
-      }
-
-      await createAuditLog(connection, {
-        userId: req.user.id,
-        actionType: "partner_dividend_payout",
-        entityType: "partner_transaction",
-        entityId: createdTxId,
-        details: { partnerId, amount: numAmount, account, voucherNumber, allocationsCount: allocList.length }
+      result = await createDividendPayoutInTx(connection, {
+        businessId: req.user.business_id, userId: req.user.id,
+        partner, partnerId, requestedBranchId, pDate, numAmount,
+        account, paymentMethod, referenceDetails, notes, allocations
       });
     });
 
     res.status(201).json({
-      id: createdTxId,
-      voucherNumber,
+      id: result.id,
+      voucherNumber: result.voucherNumber,
       amount: numAmount,
       message: "Dividend payout recorded successfully"
     });
@@ -1791,6 +1818,442 @@ partnersRouter.post(
   })
 );
 
+// Which history entries can still be reversed/edited. Reversal
+// records themselves (payout_reversed, declaration_reversed,
+// legacy_reversed) and entries whose declaration/payment is already
+// reversed are not actionable again.
+function historyEventActionable(event) {
+  switch (event.event_type) {
+    case "dividend_declared":
+    case "loss_allocated":
+      return Boolean(event.declaration_id) && !Number(event.declaration_is_reversed || 0);
+    case "payable_adjustment":
+      return Boolean(event.declaration_id) && !Number(event.declaration_is_reversed || 0)
+        && !Number(event.adjustment_is_reversed || 0);
+    case "dividend_paid_full":
+    case "dividend_paid_partial":
+      return Boolean(event.partner_transaction_id) && !Number(event.transaction_is_reversed || 0);
+    case "legacy_resolved":
+      return Boolean(event.partner_transaction_id && event.declaration_id) && !Number(event.transaction_is_reversed || 0);
+    default:
+      return false;
+  }
+}
+
+// Reverse one resolved legacy payout entry precisely: only that
+// payment and its slice of the legacy declaration are undone, other
+// legacy payouts attached to the same declaration stay untouched.
+// Cash/bank effect is undone by reversing the transaction; history
+// and audit are retained.
+async function reverseLegacyResolvedInTx(connection, { businessId, userId, event, reason }) {
+  const trimmedReason = String(reason).trim();
+  const [txRows] = await connection.execute(
+    `SELECT * FROM partner_transactions WHERE id = ? AND business_id = ? FOR UPDATE`,
+    [event.partner_transaction_id, businessId]
+  );
+  if (!txRows.length) throw badRequest("Legacy payout not found");
+  const tx = txRows[0];
+  if (tx.transaction_type !== "dividend_payout") throw badRequest("History entry is not a legacy dividend payout");
+  if (Number(tx.is_reversed || 0)) throw badRequest("Legacy payout is already reversed");
+  if (Number(tx.branch_id) !== Number(event.branch_id)) throw badRequest("Legacy payout branch does not match the history entry");
+
+  const [declRows] = await connection.execute(
+    `SELECT * FROM dividend_declarations WHERE id = ? AND business_id = ? FOR UPDATE`,
+    [event.declaration_id, businessId]
+  );
+  if (!declRows.length) throw badRequest("Legacy declaration not found");
+  const decl = declRows[0];
+
+  const [allocs] = await connection.execute(
+    `SELECT * FROM dividend_payout_allocations
+     WHERE partner_transaction_id = ? AND declaration_id = ? AND COALESCE(is_reversed, 0) = 0
+     ORDER BY id ASC FOR UPDATE`,
+    [tx.id, decl.id]
+  );
+  if (!allocs.length) throw badRequest("Legacy payout is already reversed");
+  const amount = round2(allocs.reduce((sum, a) => sum + Number(a.allocated_amount || 0), 0));
+  const consolidatedBefore = await getConsolidatedPayableByPartner(connection, businessId);
+
+  await connection.execute(
+    `UPDATE partner_transactions
+     SET is_reversed = 1, reversed_at = NOW(), reversed_by = ?, reversal_reason = ?
+     WHERE id = ?`,
+    [userId, trimmedReason, tx.id]
+  );
+
+  const snapshots = [];
+  for (const a of allocs) {
+    await connection.execute(`UPDATE dividend_payout_allocations SET is_reversed = 1 WHERE id = ?`, [a.id]);
+    const [lineRows] = await connection.execute(
+      `SELECT * FROM dividend_declaration_lines WHERE id = ? FOR UPDATE`,
+      [a.declaration_line_id]
+    );
+    if (!lineRows.length) continue;
+    const l = lineRows[0];
+    const allocated = round2(a.allocated_amount);
+    const newAllocated = round2(Number(l.allocated_amount) - allocated);
+    const newDeclared = round2(Number(l.declared_amount) - allocated);
+    const paidBefore = round2(l.paid_amount);
+    const newPaid = round2(Math.max(0, paidBefore - allocated));
+    const remaining = round2(l.remaining_payable);
+    const newStatus = newDeclared <= 0 ? "reversed" : remaining <= 0 ? "paid" : newPaid > 0 ? "partially_paid" : "unpaid";
+    await connection.execute(
+      `UPDATE dividend_declaration_lines
+       SET allocated_amount = ?, declared_amount = ?, paid_amount = ?, status = ?
+       WHERE id = ?`,
+      [newAllocated, newDeclared, newPaid, newStatus, l.id]
+    );
+    snapshots.push({
+      partnerId: l.partner_id,
+      sharePercentage: l.share_percentage,
+      declaredAmount: newDeclared,
+      paidBefore,
+      paidInEvent: -allocated,
+      paidAfter: newPaid,
+      remainingBefore: remaining,
+      remainingAfter: remaining,
+      statusAfter: newStatus,
+      consolidatedPayableBefore: consolidatedBefore.get(Number(l.partner_id)) || 0,
+      consolidatedPayableAfter: consolidatedBefore.get(Number(l.partner_id)) || 0
+    });
+  }
+
+  const newTotalDeclared = round2(Number(decl.total_declared) - amount);
+  const [remainingAllocs] = await connection.execute(
+    `SELECT id FROM dividend_payout_allocations WHERE declaration_id = ? AND COALESCE(is_reversed, 0) = 0 LIMIT 1`,
+    [decl.id]
+  );
+  if (newTotalDeclared <= 0 && !remainingAllocs.length) {
+    await connection.execute(
+      `UPDATE dividend_declarations
+       SET total_declared = ?, net_profit = net_profit - ?, is_reversed = 1, status = 'reversed',
+           reversed_at = NOW(), reversed_by = ?, reversal_reason = ?
+       WHERE id = ?`,
+      [Math.max(0, newTotalDeclared), amount, userId, trimmedReason, decl.id]
+    );
+  } else {
+    const [allLines] = await connection.execute(
+      `SELECT * FROM dividend_declaration_lines WHERE declaration_id = ? FOR UPDATE`,
+      [decl.id]
+    );
+    const anyPaid = allLines.some((dl) => Number(dl.paid_amount) > 0);
+    const allZeroRem = allLines.every((dl) => Number(dl.remaining_payable) <= 0);
+    const declStatus = allZeroRem ? "fully_disbursed" : anyPaid ? "partially_disbursed" : "open";
+    await connection.execute(
+      `UPDATE dividend_declarations SET total_declared = ?, net_profit = net_profit - ?, status = ? WHERE id = ?`,
+      [newTotalDeclared, amount, declStatus, decl.id]
+    );
+  }
+
+  await recordDividendHistoryEvent(connection, {
+    businessId,
+    branchId: tx.branch_id,
+    declarationId: decl.id,
+    partnerId: tx.partner_id,
+    partnerTransactionId: tx.id,
+    eventType: "legacy_reversed",
+    eventTitle: "Legacy Payout Reversed",
+    periodStart: dateValue(decl.period_start),
+    periodEnd: dateValue(decl.period_end),
+    amount,
+    voucherNumber: tx.voucher_number,
+    account: tx.account || tx.payment_method,
+    paymentMethod: tx.payment_method,
+    notes: trimmedReason,
+    createdBy: userId,
+    snapshots
+  });
+
+  await createAuditLog(connection, {
+    userId,
+    actionType: "reverse_legacy_dividend_payout",
+    entityType: "partner_transaction",
+    entityId: tx.id,
+    details: { voucherNumber: tx.voucher_number, declarationId: decl.id, declarationNumber: decl.declaration_number, amount, reason: trimmedReason }
+  });
+
+  return {
+    transactionId: tx.id,
+    voucherNumber: tx.voucher_number,
+    partnerId: tx.partner_id,
+    amount,
+    account: tx.account || tx.payment_method,
+    declarationId: decl.id,
+    declarationNumber: decl.declaration_number
+  };
+}
+
+async function lockHistoryEvent(connection, businessId, eventId) {
+  const [rows] = await connection.execute(
+    `SELECT dhe.*, dd.declaration_number, dd.declaration_type,
+            dd.period_start AS declaration_period_start, dd.period_end AS declaration_period_end,
+            dd.period_label AS declaration_period_label, dd.total_declared AS declaration_total_declared,
+            COALESCE(dd.is_reversed, 0) AS declaration_is_reversed,
+            COALESCE(ptx.is_reversed, 0) AS transaction_is_reversed,
+            EXISTS (SELECT 1 FROM dividend_history_events linked
+                     WHERE linked.linked_event_id = dhe.id) AS adjustment_is_reversed
+     FROM dividend_history_events dhe
+     LEFT JOIN dividend_declarations dd ON dd.id = dhe.declaration_id
+     LEFT JOIN partner_transactions ptx ON ptx.id = dhe.partner_transaction_id
+     WHERE dhe.id = ? AND dhe.business_id = ?
+     FOR UPDATE`,
+    [eventId, businessId]
+  );
+  if (!rows.length) throw badRequest("History event not found");
+  return rows[0];
+}
+
+function assertHistoryActionable(event) {
+  if (["payout_reversed", "declaration_reversed", "legacy_reversed"].includes(event.event_type)) {
+    throw badRequest("This history entry is a reversal record and cannot be reversed or edited");
+  }
+  if (!historyEventActionable(event)) {
+    throw badRequest("This history entry has already been reversed");
+  }
+}
+
+// POST: Reverse one Dividend History entry (declaration, payment,
+// legacy payout, or payable adjustment), atomically, with audit.
+partnersRouter.post(
+  "/dividend-history/:eventId/reverse",
+  requirePermission("admin"),
+  asyncHandler(async (req, res) => {
+    assertAdminRole(req);
+    const reason = String(req.body.reason || "").trim();
+    if (!reason) throw badRequest("A mandatory reason is required to reverse a history entry");
+
+    let result;
+    await withTransaction(async (connection) => {
+      const event = await lockHistoryEvent(connection, req.user.business_id, req.params.eventId);
+      await assertBranchAccess(req.user, event.branch_id);
+      assertHistoryActionable(event);
+      const base = { businessId: req.user.business_id, userId: req.user.id };
+
+      if (event.event_type === "dividend_declared" || event.event_type === "loss_allocated") {
+        result = await reverseDeclarationInTx(connection, { ...base, declarationId: event.declaration_id, reason });
+      } else if (event.event_type === "dividend_paid_full" || event.event_type === "dividend_paid_partial") {
+        const [txRows] = await connection.execute(
+          `SELECT * FROM partner_transactions WHERE id = ? AND business_id = ? FOR UPDATE`,
+          [event.partner_transaction_id, req.user.business_id]
+        );
+        if (!txRows.length) throw badRequest("Dividend payment not found");
+        if (Number(txRows[0].is_reversed || 0)) throw badRequest("Dividend payment is already reversed");
+        const { reversedAllocations } = await reversePartnerTransactionInTx(connection, { ...base, tx: txRows[0], reason });
+        result = { transactionId: txRows[0].id, voucherNumber: txRows[0].voucher_number, amount: round2(txRows[0].amount), reversedAllocations };
+      } else if (event.event_type === "legacy_resolved") {
+        result = await reverseLegacyResolvedInTx(connection, { ...base, event, reason });
+      } else if (event.event_type === "payable_adjustment") {
+        const [lineRows] = await connection.execute(
+          `SELECT id FROM dividend_declaration_lines WHERE declaration_id = ? AND partner_id = ? FOR UPDATE`,
+          [event.declaration_id, event.partner_id]
+        );
+        if (!lineRows.length) throw badRequest("Declaration line not found for this adjustment");
+        result = await adjustPayableInTx(connection, {
+          ...base, user: req.user, lineId: lineRows[0].id,
+          amount: round2(-Number(event.amount || 0)),
+          reason: `Reverse payable adjustment: ${reason}`,
+          linkedEventId: event.id
+        });
+      } else {
+        throw badRequest("This history entry cannot be reversed");
+      }
+
+      await createAuditLog(connection, {
+        userId: req.user.id,
+        actionType: "reverse_dividend_history_entry",
+        entityType: "dividend_history_event",
+        entityId: event.id,
+        details: { eventType: event.event_type, branchId: event.branch_id, declarationId: event.declaration_id, partnerTransactionId: event.partner_transaction_id, reason }
+      });
+      result = { eventId: event.id, eventType: event.event_type, branchId: event.branch_id, ...result };
+    });
+
+    res.json({ success: true, message: "History entry reversed successfully", ...result });
+  })
+);
+
+// POST: Edit one Dividend History entry via reverse + corrected entry,
+// atomically, in the same branch. If the corrected entry fails any
+// validation the whole edit rolls back and the original stays live.
+partnersRouter.post(
+  "/dividend-history/:eventId/edit",
+  requirePermission("admin"),
+  asyncHandler(async (req, res) => {
+    assertAdminRole(req);
+    const reason = String(req.body.reason || "").trim();
+    if (!reason) throw badRequest("A mandatory reason is required to edit a history entry");
+    const corrected = req.body.corrected || {};
+
+    let result;
+    await withTransaction(async (connection) => {
+      const event = await lockHistoryEvent(connection, req.user.business_id, req.params.eventId);
+      await assertBranchAccess(req.user, event.branch_id);
+      assertHistoryActionable(event);
+      if (corrected.branchId !== undefined && corrected.branchId !== null && corrected.branchId !== ""
+        && Number(corrected.branchId) !== Number(event.branch_id)) {
+        throw badRequest("Corrected entry must stay in the same branch as the original entry");
+      }
+      if (corrected.partnerId !== undefined && corrected.partnerId !== null && corrected.partnerId !== ""
+        && event.partner_id && Number(corrected.partnerId) !== Number(event.partner_id)) {
+        throw badRequest("Corrected entry must stay with the same partner as the original entry");
+      }
+      const base = { businessId: req.user.business_id, userId: req.user.id };
+      const editNote = `Corrected entry replacing history #${event.id}: ${reason}`;
+
+      if (event.event_type === "dividend_declared" || event.event_type === "loss_allocated") {
+        const periodStart = dateValue(event.declaration_period_start);
+        const periodEnd = dateValue(event.declaration_period_end);
+        if ((corrected.periodStart && corrected.periodStart !== periodStart)
+          || (corrected.periodEnd && corrected.periodEnd !== periodEnd)) {
+          throw badRequest("Corrected declaration must keep the same period; reverse it and declare a new period instead");
+        }
+        let declaredTotal;
+        if (event.event_type === "dividend_declared") {
+          declaredTotal = Number(corrected.declaredTotal);
+          if (!Number.isFinite(declaredTotal) || declaredTotal < 0) {
+            throw badRequest("Corrected declared total must be a non-negative number");
+          }
+        }
+        const reversed = await reverseDeclarationInTx(connection, { ...base, declarationId: event.declaration_id, reason });
+        const created = await createDeclarationInTx(connection, {
+          ...base,
+          branchId: event.branch_id,
+          startDate: periodStart,
+          endDate: periodEnd,
+          periodLabel: event.declaration_period_label || `${periodStart} to ${periodEnd}`,
+          declaredTotal,
+          editNote,
+          editedFromDeclarationId: event.declaration_id
+        });
+        result = { reversed, correctedDeclaration: created };
+      } else if (event.event_type === "dividend_paid_full" || event.event_type === "dividend_paid_partial") {
+        const [txRows] = await connection.execute(
+          `SELECT * FROM partner_transactions WHERE id = ? AND business_id = ? FOR UPDATE`,
+          [event.partner_transaction_id, req.user.business_id]
+        );
+        if (!txRows.length) throw badRequest("Dividend payment not found");
+        const oldTx = txRows[0];
+        if (Number(oldTx.is_reversed || 0)) throw badRequest("Dividend payment is already reversed");
+        const numAmount = round2(corrected.amount);
+        if (!numAmount || numAmount <= 0) throw badRequest("Corrected payout amount must be greater than zero");
+        const pDate = String(corrected.payoutDate || dateValue(oldTx.transaction_date) || todayString()).slice(0, 10);
+        if (!isIsoDate(pDate)) throw badRequest("Corrected payout date must be a valid YYYY-MM-DD date");
+        if (pDate > todayString()) throw badRequest("Corrected payout date cannot be in the future");
+        const { account, paymentMethod } = resolveAccountMethod({
+          account: corrected.account || oldTx.account || oldTx.payment_method,
+          paymentMethod: corrected.paymentMethod || corrected.account || oldTx.payment_method || oldTx.account
+        });
+        const [partnerRows] = await connection.execute(
+          `SELECT * FROM partners WHERE id = ? AND business_id = ?`,
+          [oldTx.partner_id, req.user.business_id]
+        );
+        if (!partnerRows.length) throw badRequest("Partner not found");
+
+        await reversePartnerTransactionInTx(connection, { ...base, tx: oldTx, reason });
+        const created = await createDividendPayoutInTx(connection, {
+          ...base,
+          partner: partnerRows[0],
+          partnerId: oldTx.partner_id,
+          requestedBranchId: Number(event.branch_id),
+          pDate,
+          numAmount,
+          account,
+          paymentMethod,
+          referenceDetails: corrected.referenceDetails ?? oldTx.reference_details,
+          notes: corrected.notes ?? oldTx.notes,
+          allocations: null,
+          editedFromTransactionId: oldTx.id
+        });
+        result = {
+          reversedTransactionId: oldTx.id,
+          reversedVoucherNumber: oldTx.voucher_number,
+          correctedPayment: created
+        };
+      } else if (event.event_type === "legacy_resolved") {
+        const [txRows] = await connection.execute(
+          `SELECT * FROM partner_transactions WHERE id = ? AND business_id = ? FOR UPDATE`,
+          [event.partner_transaction_id, req.user.business_id]
+        );
+        if (!txRows.length) throw badRequest("Legacy payout not found");
+        const oldTx = txRows[0];
+        const numAmount = round2(corrected.amount);
+        if (!numAmount || numAmount <= 0) throw badRequest("Corrected legacy payout amount must be greater than zero");
+        const pDate = String(corrected.payoutDate || dateValue(oldTx.transaction_date) || todayString()).slice(0, 10);
+        if (!isIsoDate(pDate)) throw badRequest("Corrected legacy payout date must be a valid YYYY-MM-DD date");
+        if (pDate > todayString()) throw badRequest("Corrected legacy payout date cannot be in the future");
+        const periodStart = String(corrected.periodStart || dateValue(event.period_start) || "").slice(0, 10);
+        const periodEnd = String(corrected.periodEnd || dateValue(event.period_end) || "").slice(0, 10);
+        if (!isIsoDate(periodStart) || !isIsoDate(periodEnd)) throw badRequest("Corrected legacy period must be valid YYYY-MM-DD dates");
+        if (periodStart > periodEnd) throw badRequest("Corrected legacy period start cannot be after period end");
+        const { account, paymentMethod } = resolveAccountMethod({
+          account: corrected.account || oldTx.account || oldTx.payment_method,
+          paymentMethod: corrected.paymentMethod || corrected.account || oldTx.payment_method || oldTx.account
+        });
+
+        const reversed = await reverseLegacyResolvedInTx(connection, { ...base, event, reason });
+        const voucherNumber = await generateVoucherNumber(connection, req.user.business_id, "dividend_payout");
+        const [txRes] = await connection.execute(
+          `INSERT INTO partner_transactions
+           (business_id, branch_id, partner_id, transaction_type, direction, amount,
+            payment_method, account, affected_component, transaction_date, voucher_number,
+            period_label, reference_details, notes, is_legacy_review, created_by)
+           VALUES (?, ?, ?, 'dividend_payout', 'out', ?, ?, ?, 'dividend_payable', ?, ?, ?, ?, ?, 1, ?)`,
+          [
+            req.user.business_id, event.branch_id, oldTx.partner_id, numAmount,
+            paymentMethod, account, pDate, voucherNumber,
+            `${periodStart} to ${periodEnd}`,
+            corrected.referenceDetails ?? oldTx.reference_details,
+            corrected.notes ?? oldTx.notes,
+            req.user.id
+          ]
+        );
+        const resolved = await resolveLegacyPayoutInTx(connection, {
+          ...base, user: req.user, txId: txRes.insertId, periodStart, periodEnd, reason: editNote
+        });
+        result = {
+          reversed,
+          correctedLegacyPayout: { transactionId: txRes.insertId, voucherNumber, amount: numAmount, account, ...resolved }
+        };
+      } else if (event.event_type === "payable_adjustment") {
+        const correctedAmount = round2(corrected.amount);
+        if (!Number.isFinite(correctedAmount) || correctedAmount === 0) {
+          throw badRequest("Corrected adjustment amount must be a non-zero number");
+        }
+        const [lineRows] = await connection.execute(
+          `SELECT id FROM dividend_declaration_lines WHERE declaration_id = ? AND partner_id = ? FOR UPDATE`,
+          [event.declaration_id, event.partner_id]
+        );
+        if (!lineRows.length) throw badRequest("Declaration line not found for this adjustment");
+        await adjustPayableInTx(connection, {
+          ...base, user: req.user, lineId: lineRows[0].id,
+          amount: round2(-Number(event.amount || 0)),
+          reason: `Reverse payable adjustment for edit: ${reason}`,
+          linkedEventId: event.id
+        });
+        const adjusted = await adjustPayableInTx(connection, {
+          ...base, user: req.user, lineId: lineRows[0].id,
+          amount: correctedAmount,
+          reason: editNote
+        });
+        result = { correctedAdjustment: adjusted };
+      } else {
+        throw badRequest("This history entry cannot be edited");
+      }
+
+      await createAuditLog(connection, {
+        userId: req.user.id,
+        actionType: "edit_dividend_history_entry",
+        entityType: "dividend_history_event",
+        entityId: event.id,
+        details: { eventType: event.event_type, branchId: event.branch_id, declarationId: event.declaration_id, partnerTransactionId: event.partner_transaction_id, reason, corrected }
+      });
+      result = { eventId: event.id, eventType: event.event_type, branchId: event.branch_id, ...result };
+    });
+
+    res.json({ success: true, message: "History entry edited successfully (reversed and corrected entry recorded)", ...result });
+  })
+);
+
 // GET: Filterable Dividend History
 partnersRouter.get(
   "/dividend-history",
@@ -1798,11 +2261,18 @@ partnersRouter.get(
     assertAdminRole(req);
     const { branchId, partnerId, declarationId, eventType, status, from, to } = req.query;
     let sql = `
-      SELECT dhe.*, b.name AS branch_name, dd.declaration_number, pt.name AS partner_name, u.full_name AS created_by_name
+      SELECT dhe.*, b.name AS branch_name, dd.declaration_number, pt.name AS partner_name, u.full_name AS created_by_name,
+             dd.declaration_type, dd.period_start AS declaration_period_start, dd.period_end AS declaration_period_end,
+             dd.total_declared AS declaration_total_declared, COALESCE(dd.is_reversed, 0) AS declaration_is_reversed,
+             ptx.amount AS transaction_amount, ptx.transaction_date, COALESCE(ptx.is_reversed, 0) AS transaction_is_reversed,
+             COALESCE(ptx.is_legacy_review, 0) AS transaction_is_legacy_review,
+             EXISTS (SELECT 1 FROM dividend_history_events linked
+                      WHERE linked.linked_event_id = dhe.id) AS adjustment_is_reversed
       FROM dividend_history_events dhe
       JOIN branches b ON b.id = dhe.branch_id
       LEFT JOIN dividend_declarations dd ON dd.id = dhe.declaration_id
       LEFT JOIN partners pt ON pt.id = dhe.partner_id
+      LEFT JOIN partner_transactions ptx ON ptx.id = dhe.partner_transaction_id
       LEFT JOIN users u ON u.id = dhe.created_by
       WHERE dhe.business_id = :businessId
     `;
@@ -1840,7 +2310,16 @@ partnersRouter.get(
       params.to = to;
     }
     sql += " ORDER BY dhe.created_at DESC, dhe.id DESC";
-    res.json(await query(sql, params));
+    const rows = await query(sql, params);
+    res.json(rows.map((row) => ({
+      ...row,
+      declaration_period_start: dateValue(row.declaration_period_start),
+      declaration_period_end: dateValue(row.declaration_period_end),
+      period_start: dateValue(row.period_start),
+      period_end: dateValue(row.period_end),
+      transaction_date: dateValue(row.transaction_date),
+      can_reverse_edit: historyEventActionable(row)
+    })));
   })
 );
 
@@ -1957,6 +2436,148 @@ partnersRouter.get(
   })
 );
 
+// Resolve a legacy payout inside an open DB transaction. Shared by
+// POST /legacy-payouts/:id/resolve and history Edit of a legacy entry
+// (reverse old + corrected legacy payout resolved, atomically).
+async function resolveLegacyPayoutInTx(connection, { businessId, userId, user, txId, periodStart, periodEnd, reason }) {
+  const trimmedReason = String(reason).trim();
+  let declarationId;
+  let declarationNumber;
+  const [txRows] = await connection.execute(
+    `SELECT * FROM partner_transactions
+     WHERE id = ? AND business_id = ? AND transaction_type = 'dividend_payout'
+       AND COALESCE(is_legacy_review, 0) = 1 AND COALESCE(is_reversed, 0) = 0
+     FOR UPDATE`,
+    [txId, businessId]
+  );
+  const tx = txRows[0];
+  if (!tx) throw badRequest("Legacy payout not found or already resolved");
+  await assertBranchAccess(user, tx.branch_id);
+  await connection.execute("SELECT id FROM branches WHERE id = ? AND business_id = ? FOR UPDATE", [tx.branch_id, businessId]);
+
+  const [overlap] = await connection.execute(
+    `SELECT id, declaration_number, declaration_type, period_start, period_end
+     FROM dividend_declarations
+     WHERE business_id = ? AND branch_id = ? AND COALESCE(is_reversed, 0) = 0
+       AND period_start IS NOT NULL AND period_end IS NOT NULL
+       AND period_start <= ? AND period_end >= ?
+     FOR UPDATE`,
+    [businessId, tx.branch_id, periodEnd, periodStart]
+  );
+  const amount = round2(tx.amount);
+  let lineId;
+  const attachable = overlap.find((d) => d.declaration_type === "legacy_review"
+    && dateValue(d.period_start) === periodStart && dateValue(d.period_end) === periodEnd);
+  if (overlap.length && !attachable) {
+    const d = overlap[0];
+    throw badRequest(`Period ${periodStart} to ${periodEnd} overlaps with existing ${d.declaration_number} (${dateValue(d.period_start)} to ${dateValue(d.period_end)}).`);
+  }
+  if (attachable) {
+    declarationId = attachable.id;
+    declarationNumber = attachable.declaration_number;
+    const [lines] = await connection.execute(
+      "SELECT * FROM dividend_declaration_lines WHERE declaration_id = ? AND partner_id = ? FOR UPDATE",
+      [declarationId, tx.partner_id]
+    );
+    if (lines.length) {
+      lineId = lines[0].id;
+      await connection.execute(
+        `UPDATE dividend_declaration_lines
+         SET allocated_amount = allocated_amount + ?, declared_amount = declared_amount + ?,
+             paid_amount = paid_amount + ?, remaining_payable = 0, status = 'paid'
+         WHERE id = ?`,
+        [amount, amount, amount, lineId]
+      );
+    } else {
+      const [ins] = await connection.execute(
+        `INSERT INTO dividend_declaration_lines
+         (declaration_id, business_id, branch_id, partner_id, share_percentage,
+          allocated_amount, declared_amount, paid_amount, remaining_payable, status)
+         VALUES (?, ?, ?, ?, 0, ?, ?, ?, 0, 'paid')`,
+        [declarationId, businessId, tx.branch_id, tx.partner_id, amount, amount, amount]
+      );
+      lineId = ins.insertId;
+    }
+    await connection.execute(
+      "UPDATE dividend_declarations SET total_declared = total_declared + ?, net_profit = net_profit + ? WHERE id = ?",
+      [amount, amount, declarationId]
+    );
+  } else {
+    declarationNumber = await generateDeclarationNumber(connection, businessId, "dividend");
+    const [dd] = await connection.execute(
+      `INSERT INTO dividend_declarations
+       (business_id, branch_id, declaration_number, declaration_type, period_start, period_end, period_label,
+        profit_breakdown_json, net_profit, total_declared, retained_amount, status, declared_by)
+       VALUES (?, ?, ?, 'legacy_review', ?, ?, ?, ?, ?, ?, 0, 'fully_disbursed', ?)`,
+      [businessId, tx.branch_id, declarationNumber, periodStart, periodEnd,
+       `${periodStart} to ${periodEnd}`,
+       JSON.stringify({ legacy: true, profitBreakdown: "not recorded", resolvedFromVoucher: tx.voucher_number }),
+       amount, amount, userId]
+    );
+    declarationId = dd.insertId;
+    const [ins] = await connection.execute(
+      `INSERT INTO dividend_declaration_lines
+       (declaration_id, business_id, branch_id, partner_id, share_percentage,
+        allocated_amount, declared_amount, paid_amount, remaining_payable, status)
+       VALUES (?, ?, ?, ?, 0, ?, ?, ?, 0, 'paid')`,
+      [declarationId, businessId, tx.branch_id, tx.partner_id, amount, amount, amount]
+    );
+    lineId = ins.insertId;
+  }
+
+  await connection.execute(
+    `INSERT INTO dividend_payout_allocations
+     (business_id, partner_transaction_id, declaration_id, declaration_line_id, partner_id, allocated_amount)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [businessId, tx.id, declarationId, lineId, tx.partner_id, amount]
+  );
+  await connection.execute(
+    "UPDATE partner_transactions SET is_legacy_review = 0 WHERE id = ?",
+    [tx.id]
+  );
+
+  const consolidated = await getConsolidatedPayableByPartner(connection, businessId);
+  await recordDividendHistoryEvent(connection, {
+    businessId: businessId,
+    branchId: Number(tx.branch_id),
+    declarationId,
+    partnerId: Number(tx.partner_id),
+    partnerTransactionId: Number(tx.id),
+    eventType: "legacy_resolved",
+    eventTitle: "Legacy Payout Resolved",
+    periodStart,
+    periodEnd,
+    amount,
+    voucherNumber: tx.voucher_number,
+    account: tx.account || tx.payment_method || null,
+    paymentMethod: tx.payment_method || null,
+    referenceDetails: tx.reference_details || null,
+    notes: trimmedReason,
+    createdBy: userId,
+    snapshots: [{
+      partnerId: Number(tx.partner_id),
+      sharePercentage: 0,
+      declaredAmount: amount,
+      paidBefore: 0,
+      paidInEvent: amount,
+      paidAfter: amount,
+      remainingBefore: 0,
+      remainingAfter: 0,
+      statusAfter: "paid",
+      consolidatedPayableBefore: round2(consolidated.get(Number(tx.partner_id)) || 0),
+      consolidatedPayableAfter: round2(consolidated.get(Number(tx.partner_id)) || 0)
+    }]
+  });
+  await createAuditLog(connection, {
+    userId: userId,
+    actionType: "resolve_legacy_dividend_payout",
+    entityType: "partner_transaction",
+    entityId: Number(tx.id),
+    details: { voucherNumber: tx.voucher_number, declarationId, declarationNumber, periodStart, periodEnd, amount, reason: trimmedReason }
+  });
+  return { declarationId, declarationNumber };
+}
+
 // POST: Resolve a legacy payout by assigning its true period dates.
 // Creates (or attaches to) a legacy declaration for that branch+period with a
 // fully-paid line for this partner, so equity reconciles and the branch unblocks.
@@ -1972,146 +2593,96 @@ partnersRouter.post(
     if (periodStart > periodEnd) throw badRequest("periodStart cannot be after periodEnd");
     if (!reason || !String(reason).trim()) throw badRequest("A reason is required to resolve a legacy payout");
 
-    let declarationId;
-    let declarationNumber;
+    let result;
     await withTransaction(async (connection) => {
-      const [txRows] = await connection.execute(
-        `SELECT * FROM partner_transactions
-         WHERE id = ? AND business_id = ? AND transaction_type = 'dividend_payout'
-           AND COALESCE(is_legacy_review, 0) = 1 AND COALESCE(is_reversed, 0) = 0
-         FOR UPDATE`,
-        [req.params.id, req.user.business_id]
-      );
-      const tx = txRows[0];
-      if (!tx) throw badRequest("Legacy payout not found or already resolved");
-      await assertBranchAccess(req.user, tx.branch_id);
-      await connection.execute("SELECT id FROM branches WHERE id = ? AND business_id = ? FOR UPDATE", [tx.branch_id, req.user.business_id]);
-
-      const [overlap] = await connection.execute(
-        `SELECT id, declaration_number, declaration_type, period_start, period_end
-         FROM dividend_declarations
-         WHERE business_id = ? AND branch_id = ? AND COALESCE(is_reversed, 0) = 0
-           AND period_start IS NOT NULL AND period_end IS NOT NULL
-           AND period_start <= ? AND period_end >= ?
-         FOR UPDATE`,
-        [req.user.business_id, tx.branch_id, periodEnd, periodStart]
-      );
-      const amount = round2(tx.amount);
-      let lineId;
-      const attachable = overlap.find((d) => d.declaration_type === "legacy_review"
-        && dateValue(d.period_start) === periodStart && dateValue(d.period_end) === periodEnd);
-      if (overlap.length && !attachable) {
-        const d = overlap[0];
-        throw badRequest(`Period ${periodStart} to ${periodEnd} overlaps with existing ${d.declaration_number} (${dateValue(d.period_start)} to ${dateValue(d.period_end)}).`);
-      }
-      if (attachable) {
-        declarationId = attachable.id;
-        declarationNumber = attachable.declaration_number;
-        const [lines] = await connection.execute(
-          "SELECT * FROM dividend_declaration_lines WHERE declaration_id = ? AND partner_id = ? FOR UPDATE",
-          [declarationId, tx.partner_id]
-        );
-        if (lines.length) {
-          lineId = lines[0].id;
-          await connection.execute(
-            `UPDATE dividend_declaration_lines
-             SET allocated_amount = allocated_amount + ?, declared_amount = declared_amount + ?,
-                 paid_amount = paid_amount + ?, remaining_payable = 0, status = 'paid'
-             WHERE id = ?`,
-            [amount, amount, amount, lineId]
-          );
-        } else {
-          const [ins] = await connection.execute(
-            `INSERT INTO dividend_declaration_lines
-             (declaration_id, business_id, branch_id, partner_id, share_percentage,
-              allocated_amount, declared_amount, paid_amount, remaining_payable, status)
-             VALUES (?, ?, ?, ?, 0, ?, ?, ?, 0, 'paid')`,
-            [declarationId, req.user.business_id, tx.branch_id, tx.partner_id, amount, amount, amount]
-          );
-          lineId = ins.insertId;
-        }
-        await connection.execute(
-          "UPDATE dividend_declarations SET total_declared = total_declared + ?, net_profit = net_profit + ? WHERE id = ?",
-          [amount, amount, declarationId]
-        );
-      } else {
-        declarationNumber = await generateDeclarationNumber(connection, req.user.business_id, "dividend");
-        const [dd] = await connection.execute(
-          `INSERT INTO dividend_declarations
-           (business_id, branch_id, declaration_number, declaration_type, period_start, period_end, period_label,
-            profit_breakdown_json, net_profit, total_declared, retained_amount, status, declared_by)
-           VALUES (?, ?, ?, 'legacy_review', ?, ?, ?, ?, ?, ?, 0, 'fully_disbursed', ?)`,
-          [req.user.business_id, tx.branch_id, declarationNumber, periodStart, periodEnd,
-           `${periodStart} to ${periodEnd}`,
-           JSON.stringify({ legacy: true, profitBreakdown: "not recorded", resolvedFromVoucher: tx.voucher_number }),
-           amount, amount, req.user.id]
-        );
-        declarationId = dd.insertId;
-        const [ins] = await connection.execute(
-          `INSERT INTO dividend_declaration_lines
-           (declaration_id, business_id, branch_id, partner_id, share_percentage,
-            allocated_amount, declared_amount, paid_amount, remaining_payable, status)
-           VALUES (?, ?, ?, ?, 0, ?, ?, ?, 0, 'paid')`,
-          [declarationId, req.user.business_id, tx.branch_id, tx.partner_id, amount, amount, amount]
-        );
-        lineId = ins.insertId;
-      }
-
-      await connection.execute(
-        `INSERT INTO dividend_payout_allocations
-         (business_id, partner_transaction_id, declaration_id, declaration_line_id, partner_id, allocated_amount)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [req.user.business_id, tx.id, declarationId, lineId, tx.partner_id, amount]
-      );
-      await connection.execute(
-        "UPDATE partner_transactions SET is_legacy_review = 0 WHERE id = ?",
-        [tx.id]
-      );
-
-      const consolidated = await getConsolidatedPayableByPartner(connection, req.user.business_id);
-      await recordDividendHistoryEvent(connection, {
-        businessId: req.user.business_id,
-        branchId: Number(tx.branch_id),
-        declarationId,
-        partnerId: Number(tx.partner_id),
-        partnerTransactionId: Number(tx.id),
-        eventType: "legacy_resolved",
-        eventTitle: "Legacy Payout Resolved",
-        periodStart,
-        periodEnd,
-        amount,
-        voucherNumber: tx.voucher_number,
-        account: tx.account || tx.payment_method || null,
-        paymentMethod: tx.payment_method || null,
-        referenceDetails: tx.reference_details || null,
-        notes: String(reason).trim(),
-        createdBy: req.user.id,
-        snapshots: [{
-          partnerId: Number(tx.partner_id),
-          sharePercentage: 0,
-          declaredAmount: amount,
-          paidBefore: 0,
-          paidInEvent: amount,
-          paidAfter: amount,
-          remainingBefore: 0,
-          remainingAfter: 0,
-          statusAfter: "paid",
-          consolidatedPayableBefore: round2(consolidated.get(Number(tx.partner_id)) || 0),
-          consolidatedPayableAfter: round2(consolidated.get(Number(tx.partner_id)) || 0)
-        }]
-      });
-      await createAuditLog(connection, {
-        userId: req.user.id,
-        actionType: "resolve_legacy_dividend_payout",
-        entityType: "partner_transaction",
-        entityId: Number(tx.id),
-        details: { voucherNumber: tx.voucher_number, declarationId, declarationNumber, periodStart, periodEnd, amount, reason: String(reason).trim() }
+      result = await resolveLegacyPayoutInTx(connection, {
+        businessId: req.user.business_id, userId: req.user.id, user: req.user,
+        txId: req.params.id, periodStart, periodEnd, reason
       });
     });
 
-    res.json({ declarationId, declarationNumber, message: "Legacy payout resolved; branch unblocked for new declarations" });
+    res.json({ declarationId: result.declarationId, declarationNumber: result.declarationNumber, message: "Legacy payout resolved; branch unblocked for new declarations" });
   })
 );
+
+// Adjust one partner's payable line inside an open DB transaction.
+// Shared by POST /declaration-lines/:lineId/adjust and history
+// Reverse/Edit of a payable-adjustment entry.
+async function adjustPayableInTx(connection, { businessId, userId, user, lineId, amount, reason, linkedEventId = null }) {
+  const [lines] = await connection.execute(
+    `SELECT ddl.*, dd.declaration_number, dd.period_start, dd.period_end, dd.is_reversed AS declaration_reversed
+     FROM dividend_declaration_lines ddl
+     JOIN dividend_declarations dd ON dd.id = ddl.declaration_id
+     WHERE ddl.id = ? AND ddl.business_id = ?
+     FOR UPDATE`,
+    [lineId, businessId]
+  );
+  const line = lines[0];
+  if (!line) throw badRequest("Declaration line not found");
+  if (Number(line.declaration_reversed || 0) === 1) throw badRequest("Cannot adjust a line on a reversed declaration");
+  await assertBranchAccess(user, line.branch_id);
+
+  const newDeclared = round2(Number(line.declared_amount) + amount);
+  const newRemaining = round2(Number(line.remaining_payable) + amount);
+  if (newRemaining < 0) {
+    throw badRequest(`Adjustment exceeds remaining payable of PKR ${Number(line.remaining_payable).toLocaleString()} on this line.`);
+  }
+  if (newDeclared < Number(line.paid_amount)) {
+    throw badRequest("Declared amount cannot fall below the amount already paid on this line.");
+  }
+  if (amount > 0) {
+    const [eq] = await computePartnerEquity(businessId, { branchId: Number(line.branch_id), partnerId: Number(line.partner_id), conn: connection });
+    if (amount > Math.max(0, Math.floor(eq?.currentProfitAccount || 0))) {
+      throw badRequest(`Adjustment exceeds partner's retained Current / Profit balance of PKR ${round2(eq?.currentProfitAccount || 0).toLocaleString()} in this branch.`);
+    }
+  }
+  const newStatus = newRemaining === 0 ? "paid" : Number(line.paid_amount) > 0 ? "partially_paid" : "unpaid";
+  await connection.execute(
+    "UPDATE dividend_declaration_lines SET declared_amount = ?, remaining_payable = ?, status = ? WHERE id = ?",
+    [newDeclared, newRemaining, newStatus, line.id]
+  );
+  await connection.execute(
+    "UPDATE dividend_declarations SET total_declared = total_declared + ? WHERE id = ?",
+    [amount, line.declaration_id]
+  );
+  const consolidated = await getConsolidatedPayableByPartner(connection, businessId);
+  const consolidatedAfter = round2(consolidated.get(Number(line.partner_id)) || 0);
+  await recordDividendHistoryEvent(connection, {
+    businessId: businessId,
+    branchId: Number(line.branch_id),
+    declarationId: Number(line.declaration_id),
+    partnerId: Number(line.partner_id),
+    eventType: "payable_adjustment",
+    eventTitle: "Dividend Payable Adjustment",
+    linkedEventId,
+    periodStart: dateValue(line.period_start),
+    periodEnd: dateValue(line.period_end),
+    amount,
+    notes: reason,
+    createdBy: userId,
+    snapshots: [{
+      partnerId: Number(line.partner_id),
+      sharePercentage: Number(line.share_percentage || 0),
+      declaredAmount: newDeclared,
+      paidBefore: round2(line.paid_amount),
+      paidInEvent: 0,
+      paidAfter: round2(line.paid_amount),
+      remainingBefore: round2(line.remaining_payable),
+      remainingAfter: newRemaining,
+      statusAfter: newStatus,
+      consolidatedPayableBefore: round2(consolidatedAfter - amount),
+      consolidatedPayableAfter: consolidatedAfter
+    }]
+  });
+  await createAuditLog(connection, {
+    userId: userId,
+    actionType: "adjust_dividend_payable",
+    entityType: "dividend_declaration_line",
+    entityId: Number(line.id),
+    details: { declarationNumber: line.declaration_number, partnerId: Number(line.partner_id), amount, reason, newDeclared, newRemaining }
+  });
+  return { lineId: Number(line.id), declaredAmount: newDeclared, remainingPayable: newRemaining, status: newStatus };
+}
 
 // POST: Authorised adjustment of one partner's payable line (reason mandatory).
 // Positive amount increases declared+remaining (Current/Profit falls); negative
@@ -2128,78 +2699,10 @@ partnersRouter.post(
 
     let result;
     await withTransaction(async (connection) => {
-      const [lines] = await connection.execute(
-        `SELECT ddl.*, dd.declaration_number, dd.period_start, dd.period_end, dd.is_reversed AS declaration_reversed
-         FROM dividend_declaration_lines ddl
-         JOIN dividend_declarations dd ON dd.id = ddl.declaration_id
-         WHERE ddl.id = ? AND ddl.business_id = ?
-         FOR UPDATE`,
-        [req.params.lineId, req.user.business_id]
-      );
-      const line = lines[0];
-      if (!line) throw badRequest("Declaration line not found");
-      if (Number(line.declaration_reversed || 0) === 1) throw badRequest("Cannot adjust a line on a reversed declaration");
-      await assertBranchAccess(req.user, line.branch_id);
-
-      const newDeclared = round2(Number(line.declared_amount) + amount);
-      const newRemaining = round2(Number(line.remaining_payable) + amount);
-      if (newRemaining < 0) {
-        throw badRequest(`Adjustment exceeds remaining payable of PKR ${Number(line.remaining_payable).toLocaleString()} on this line.`);
-      }
-      if (newDeclared < Number(line.paid_amount)) {
-        throw badRequest("Declared amount cannot fall below the amount already paid on this line.");
-      }
-      if (amount > 0) {
-        const [eq] = await computePartnerEquity(req.user.business_id, { branchId: Number(line.branch_id), partnerId: Number(line.partner_id), conn: connection });
-        if (amount > Math.max(0, Math.floor(eq?.currentProfitAccount || 0))) {
-          throw badRequest(`Adjustment exceeds partner's retained Current / Profit balance of PKR ${round2(eq?.currentProfitAccount || 0).toLocaleString()} in this branch.`);
-        }
-      }
-      const newStatus = newRemaining === 0 ? "paid" : Number(line.paid_amount) > 0 ? "partially_paid" : "unpaid";
-      await connection.execute(
-        "UPDATE dividend_declaration_lines SET declared_amount = ?, remaining_payable = ?, status = ? WHERE id = ?",
-        [newDeclared, newRemaining, newStatus, line.id]
-      );
-      await connection.execute(
-        "UPDATE dividend_declarations SET total_declared = total_declared + ? WHERE id = ?",
-        [amount, line.declaration_id]
-      );
-      const consolidated = await getConsolidatedPayableByPartner(connection, req.user.business_id);
-      const consolidatedAfter = round2(consolidated.get(Number(line.partner_id)) || 0);
-      await recordDividendHistoryEvent(connection, {
-        businessId: req.user.business_id,
-        branchId: Number(line.branch_id),
-        declarationId: Number(line.declaration_id),
-        partnerId: Number(line.partner_id),
-        eventType: "payable_adjustment",
-        eventTitle: "Dividend Payable Adjustment",
-        periodStart: dateValue(line.period_start),
-        periodEnd: dateValue(line.period_end),
-        amount,
-        notes: reason,
-        createdBy: req.user.id,
-        snapshots: [{
-          partnerId: Number(line.partner_id),
-          sharePercentage: Number(line.share_percentage || 0),
-          declaredAmount: newDeclared,
-          paidBefore: round2(line.paid_amount),
-          paidInEvent: 0,
-          paidAfter: round2(line.paid_amount),
-          remainingBefore: round2(line.remaining_payable),
-          remainingAfter: newRemaining,
-          statusAfter: newStatus,
-          consolidatedPayableBefore: round2(consolidatedAfter - amount),
-          consolidatedPayableAfter: consolidatedAfter
-        }]
+      result = await adjustPayableInTx(connection, {
+        businessId: req.user.business_id, userId: req.user.id, user: req.user,
+        lineId: req.params.lineId, amount, reason
       });
-      await createAuditLog(connection, {
-        userId: req.user.id,
-        actionType: "adjust_dividend_payable",
-        entityType: "dividend_declaration_line",
-        entityId: Number(line.id),
-        details: { declarationNumber: line.declaration_number, partnerId: Number(line.partner_id), amount, reason, newDeclared, newRemaining }
-      });
-      result = { lineId: Number(line.id), declaredAmount: newDeclared, remainingPayable: newRemaining, status: newStatus };
     });
 
     res.json({ ...result, message: "Payable adjustment recorded" });
