@@ -133,7 +133,7 @@ export function TopDashboard({ context, onNavigate }) {
         <div className="hero-text">
           <h1>SaaS Platform Control Center</h1>
           <p className="muted">
-            Global real-time overview of MobilePOS client businesses, branch subscriptions, revenue, and pending verifications.
+            Global real-time overview of DigitalMarkaz360 client businesses, branch subscriptions, revenue, and pending verifications.
           </p>
         </div>
         <div className="hero-actions">

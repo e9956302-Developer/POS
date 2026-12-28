@@ -14,7 +14,8 @@ export const ROLE_LABELS = {
 export function formatRoleName(role) {
   if (!role) return "";
   const key = String(role).trim().toLowerCase();
-  return ROLE_LABELS[key] || role;
+  if (ROLE_LABELS[key]) return ROLE_LABELS[key];
+  return key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 export function roleKey(userOrRole) {

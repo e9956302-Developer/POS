@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { PaginationBar } from "../components/PaginationBar.jsx";
 import { SectionCard } from "../components/SectionCard.jsx";
+import { formatRoleName as canonicalRoleName } from "../utils/roles.js";
 import { Search, ShieldCheck, Trash2, X } from "lucide-react";
 
 function formatPKR(val) {
@@ -20,21 +21,7 @@ function formatDate(val) {
 }
 
 function formatRoleName(role) {
-  if (!role) return "Staff";
-  switch (role) {
-    case "top_admin":
-      return "SaaS Admin";
-    case "business_super_admin":
-      return "Company Admin";
-    case "admin":
-      return "Admin";
-    case "manager":
-      return "Manager";
-    case "cashier":
-      return "Cashier";
-    default:
-      return role.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  }
+  return canonicalRoleName(role) || "Staff";
 }
 
 export function TopDeletedTransactionsPage({ context }) {
@@ -510,7 +497,7 @@ export function TopDeletedTransactionsPage({ context }) {
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem", fontSize: "0.9rem" }}>
                   <div>
                     <span className="muted small">Deleted By:</span>{" "}
-                    <strong>{inspectItem.deleted_by_name || "Unknown Staff"}</strong> ({inspectItem.deleted_by_role || "User"})
+                    <strong>{inspectItem.deleted_by_name || "Unknown Staff"}</strong> ({formatRoleName(inspectItem.deleted_by_role)})
                     <div className="muted small">{inspectItem.deleted_by_email || ""}</div>
                   </div>
                   <div>
