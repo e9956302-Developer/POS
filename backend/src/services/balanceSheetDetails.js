@@ -1,6 +1,7 @@
 import { query } from "../db/pool.js";
 import { round2, computeBranchProfitBreakdown } from "./partnerEquity.js";
-import { computeBalanceSheet, normalizeAccount } from "./balanceSheet.js";
+import { computeBalanceSheet } from "./balanceSheet.js";
+import { accountExpr, ACCOUNT_LABELS, normalizeAccount } from "./accountFlows.js";
 
 // Structured drill-down for every Balance Sheet consolidated head
 // (owner-approved 28 Dec 2026). Clicking a head shows the records behind
@@ -15,11 +16,6 @@ export const BALANCE_SHEET_LINE_KEYS = [
   "unallocated_retained_profit", "opening_balances_net"
 ];
 
-const ACCOUNT_LABELS = {
-  cash: "Cash", bank_transfer: "Bank", mobile_wallet: "Mobile wallet",
-  cheque: "Cheque", card: "Card", other: "Other"
-};
-
 const col = (key, label, type = "text") => ({ key, label, type });
 const num = (value) => round2(value || 0);
 const dateOnly = (value) => {
@@ -31,14 +27,6 @@ const detailRow = (id, label, amount, fields = {}, extra = {}) => ({
   id: String(id), label, amount: num(amount), fields, ...extra
 });
 const eventText = (events) => events.filter(Boolean).join("; ") || null;
-
-function accountExpr(alias) {
-  return `CASE LOWER(COALESCE(${alias}.account, ${alias}.payment_method, 'cash'))
-            WHEN 'bank' THEN 'bank_transfer'
-            WHEN 'wallet' THEN 'mobile_wallet'
-            WHEN 'online' THEN 'mobile_wallet'
-            ELSE LOWER(COALESCE(${alias}.account, ${alias}.payment_method, 'cash')) END`;
-}
 
 function scopeFor(businessId, branchId, asOf) {
   const oneBranch = branchId !== null && branchId !== undefined && branchId !== "all";

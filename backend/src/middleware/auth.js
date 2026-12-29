@@ -175,6 +175,55 @@ export function isPackagePageAllowed(pageKey, allowedPages) {
       allowedPages.includes("admin")
     );
   }
+
+  // Ledgers under Reports (Batch 0): gated on the existing right/package
+  // that already governs each ledger's data; no new package module.
+  // Mirror: frontend rightsManagementService.js + utils/ledgers.js.
+  if (pageKey.startsWith("reports_ledgers")) {
+    switch (pageKey) {
+      case "reports_ledgers_party":
+        return allowedPages.includes("parties");
+      case "reports_ledgers_partner":
+      case "reports_ledgers_dividend":
+        return (
+          allowedPages.includes("partner_shares") ||
+          allowedPages.includes("partners") ||
+          allowedPages.includes("admin")
+        );
+      case "reports_ledgers_employee":
+        return (
+          allowedPages.includes("employees") ||
+          allowedPages.includes("salaries") ||
+          allowedPages.includes("payroll") ||
+          allowedPages.includes("admin")
+        );
+      case "reports_ledgers_cash":
+        return allowedPages.includes("cash_register");
+      case "reports_ledgers_bank":
+        return allowedPages.includes("cash_register") || allowedPages.includes("admin");
+      case "reports_ledgers_receivables":
+        return (
+          allowedPages.includes("reports_receivables") ||
+          allowedPages.includes("reports") ||
+          allowedPages.includes("parties")
+        );
+      case "reports_ledgers_payables":
+        return (
+          allowedPages.includes("reports_payables") ||
+          allowedPages.includes("reports") ||
+          allowedPages.includes("purchases") ||
+          allowedPages.includes("parties")
+        );
+      case "reports_ledgers":
+        return [
+          "reports_ledgers_party", "reports_ledgers_partner", "reports_ledgers_employee",
+          "reports_ledgers_cash", "reports_ledgers_bank", "reports_ledgers_receivables",
+          "reports_ledgers_payables", "reports_ledgers_dividend"
+        ].some((key) => isPackagePageAllowed(key, allowedPages));
+      default:
+        return false;
+    }
+  }
   // Reports
   if (pageKey === "reports" || pageKey === "pnl" || pageKey === "reports_balance_sheet") {
     return (
@@ -647,6 +696,20 @@ function rowsToUser(raw) {
   return raw;
 }
 
+// Ledgers under Reports (Batch 0): route key -> existing permission that
+// already governs that ledger's data. Partner/Dividend are Company-Admin
+// only. Frontend mirror: frontend/src/utils/ledgers.js.
+export const LEDGER_PERMISSION_MAP = {
+  reports_ledgers_party: { permission: "parties" },
+  reports_ledgers_partner: { permission: "admin", companyAdminOnly: true },
+  reports_ledgers_employee: { permission: "employees" },
+  reports_ledgers_cash: { permission: "cash_register" },
+  reports_ledgers_bank: { permission: "bank_accounts" },
+  reports_ledgers_receivables: { permission: "reports_receivables" },
+  reports_ledgers_payables: { permission: "reports_payables" },
+  reports_ledgers_dividend: { permission: "admin", companyAdminOnly: true }
+};
+
 export const SUB_ENTITY_TO_MODULE_MAP = {
   models: "inventory",
   products: "inventory",
@@ -682,11 +745,50 @@ export const SUB_ENTITY_TO_MODULE_MAP = {
   payables: "reports",
   technician_workbench: "repairs",
   warranty_claims: "repairs",
-  bank_accounts: "cash_register"
+  bank_accounts: "cash_register",
+  reports_ledgers_party: "parties",
+  reports_ledgers_employee: "employees",
+  reports_ledgers_cash: "cash_register",
+  reports_ledgers_bank: "cash_register",
+  reports_ledgers_receivables: "reports_receivables",
+  reports_ledgers_payables: "reports_payables"
 };
 
 export function hasPermission(user, pageKey, actionKey = "view") {
   if (!user) return false;
+
+  // Ledgers under Reports: per-ledger gate BEFORE the generic reports
+  // package rule, the Company Admin blanket grant and Manager fallbacks,
+  // so a stray saved grant can never widen a ledger. Cashier/Technician
+  // stay blocked from Reports entirely; Partner/Dividend ledgers are
+  // Company-Admin only.
+  if (pageKey === "reports_ledgers" || LEDGER_PERMISSION_MAP[pageKey]) {
+    if (actionKey !== "view" || user.role_name === "top_admin" || user.role_name === "cashier" || user.role_name === "technician") {
+      return false;
+    }
+    if (pageKey === "reports_ledgers") {
+      return Object.keys(LEDGER_PERMISSION_MAP).some((key) => hasPermission(user, key, actionKey));
+    }
+    const ledger = LEDGER_PERMISSION_MAP[pageKey];
+    const companyAdmin = ["business_super_admin", "admin"].includes(user.role_name);
+    if (ledger.companyAdminOnly && !companyAdmin) {
+      return false;
+    }
+    if (
+      Array.isArray(user.allowedPages) &&
+      user.allowedPages.length > 0 &&
+      !isPackagePageAllowed(pageKey, user.allowedPages) &&
+      !(ledger.companyAdminOnly && companyAdmin)
+    ) {
+      return false;
+    }
+    if (companyAdmin) {
+      return true;
+    }
+    // Package already checked for the ledger itself; delegate the rights
+    // check to the existing permission without re-narrowing by package.
+    return hasPermission({ ...user, allowedPages: null }, ledger.permission, actionKey);
+  }
 
   // 1. Top Admin has unrestricted access to all resources and actions across SaaS platform
   if (user.role_name === "top_admin") {
@@ -703,6 +805,7 @@ export function hasPermission(user, pageKey, actionKey = "view") {
   if (pageKey === "branches" && actionKey === "view") {
     return true;
   }
+
 
   // 3. Subscription package entitlement enforcement:
   // If the branch subscription specifies allowedPages, enforce package feature boundaries

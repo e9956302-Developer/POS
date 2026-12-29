@@ -50,6 +50,14 @@ export const FORM_TO_MODULE_MAP = {
   receivables: "reports_receivables",
   payables: "reports_payables",
   bank_accounts: "cash_register",
+  reports_ledgers_party: "parties",
+  reports_ledgers_partner: "partner_shares",
+  reports_ledgers_employee: "employees",
+  reports_ledgers_cash: "cash_register",
+  reports_ledgers_bank: "cash_register",
+  reports_ledgers_receivables: "reports_receivables",
+  reports_ledgers_payables: "reports_payables",
+  reports_ledgers_dividend: "partner_shares",
   reports_balance_sheet: "reports",
   pnl: "dashboard",
   tax_rates: "admin",
@@ -137,6 +145,55 @@ export function isPackagePageAllowed(pageKey, allowedPages) {
       allowedPages.includes("partners") ||
       allowedPages.includes("admin")
     );
+  }
+
+  // Ledgers under Reports (Batch 0): gated on the existing right/package
+  // that already governs each ledger's data; no new package module.
+  // Mirror: frontend rightsManagementService.js + utils/ledgers.js.
+  if (pageKey.startsWith("reports_ledgers")) {
+    switch (pageKey) {
+      case "reports_ledgers_party":
+        return allowedPages.includes("parties");
+      case "reports_ledgers_partner":
+      case "reports_ledgers_dividend":
+        return (
+          allowedPages.includes("partner_shares") ||
+          allowedPages.includes("partners") ||
+          allowedPages.includes("admin")
+        );
+      case "reports_ledgers_employee":
+        return (
+          allowedPages.includes("employees") ||
+          allowedPages.includes("salaries") ||
+          allowedPages.includes("payroll") ||
+          allowedPages.includes("admin")
+        );
+      case "reports_ledgers_cash":
+        return allowedPages.includes("cash_register");
+      case "reports_ledgers_bank":
+        return allowedPages.includes("cash_register") || allowedPages.includes("admin");
+      case "reports_ledgers_receivables":
+        return (
+          allowedPages.includes("reports_receivables") ||
+          allowedPages.includes("reports") ||
+          allowedPages.includes("parties")
+        );
+      case "reports_ledgers_payables":
+        return (
+          allowedPages.includes("reports_payables") ||
+          allowedPages.includes("reports") ||
+          allowedPages.includes("purchases") ||
+          allowedPages.includes("parties")
+        );
+      case "reports_ledgers":
+        return [
+          "reports_ledgers_party", "reports_ledgers_partner", "reports_ledgers_employee",
+          "reports_ledgers_cash", "reports_ledgers_bank", "reports_ledgers_receivables",
+          "reports_ledgers_payables", "reports_ledgers_dividend"
+        ].some((key) => isPackagePageAllowed(key, allowedPages));
+      default:
+        return false;
+    }
   }
   // Reports
   if (pageKey === "reports" || pageKey === "pnl" || pageKey === "reports_balance_sheet") {

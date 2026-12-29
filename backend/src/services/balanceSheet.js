@@ -1,5 +1,11 @@
 import { query } from "../db/pool.js";
 import { round2, computeBranchProfitBreakdown } from "./partnerEquity.js";
+import {
+  ACCOUNT_KEYS, getAccountFlowRows, normalizeAccount, summarizeAccountFlows
+} from "./accountFlows.js";
+
+export { normalizeAccount };
+export const BALANCE_SHEET_ACCOUNTS = ACCOUNT_KEYS;
 
 // =========================================================================
 // BALANCE SHEET (owner-approved defaults, 27 Dec 2026)
@@ -33,32 +39,6 @@ import { round2, computeBranchProfitBreakdown } from "./partnerEquity.js";
 // difference therefore also exposes later movements. Nothing is hidden.
 // =========================================================================
 
-export const BALANCE_SHEET_ACCOUNTS = [
-  "cash",
-  "bank_transfer",
-  "mobile_wallet",
-  "cheque",
-  "card",
-  "other"
-];
-
-export function normalizeAccount(raw) {
-  const value = String(raw || "cash").trim().toLowerCase();
-  if (value === "bank") return "bank_transfer";
-  if (value === "wallet" || value === "online") return "mobile_wallet";
-  return value || "cash";
-}
-
-// Same account normalisation as cash register / getAccountBalance, applied
-// to every money flow so one account means one account everywhere here.
-function accountExpr(alias) {
-  return `CASE LOWER(COALESCE(${alias}.account, ${alias}.payment_method, 'cash'))
-            WHEN 'bank' THEN 'bank_transfer'
-            WHEN 'wallet' THEN 'mobile_wallet'
-            WHEN 'online' THEN 'mobile_wallet'
-            ELSE LOWER(COALESCE(${alias}.account, ${alias}.payment_method, 'cash')) END`;
-}
-
 function line(key, label, amount, details = []) {
   return { key, label, amount: round2(amount), details };
 }
@@ -81,117 +61,11 @@ export async function computeBalanceSheet(businessId, branchId, asOf) {
     : "";
 
   // ---- Cash and bank accounts, per account ------------------------------
-  const openingAccounts = await query(
-    `SELECT aob.account, COALESCE(SUM(aob.opening_amount), 0) AS total
-     FROM account_opening_balances aob
-     WHERE aob.business_id = :businessId ${bc("aob")}
-       AND aob.balance_date <= :asOf
-     GROUP BY aob.account`,
-    params
+  // Shared account-flow definition (accountFlows.js): the same rows the
+  // Cash/Bank Ledgers show, so head and ledger always reconcile.
+  const accountRows = summarizeAccountFlows(
+    await getAccountFlowRows(businessId, oneBranch ? Number(branchId) : null, { asOf })
   );
-  const paymentFlows = await query(
-    `SELECT ${accountExpr("p")} AS account,
-            COALESCE(SUM(CASE WHEN p.direction = 'in' THEN p.amount ELSE 0 END), 0) AS total_in,
-            COALESCE(SUM(CASE WHEN p.direction = 'out' THEN p.amount ELSE 0 END), 0) AS total_out
-     FROM payments p
-     JOIN branches b ON b.id = p.branch_id
-     WHERE b.business_id = :businessId ${bc("p")}
-       AND p.payment_date <= :asOf
-       AND COALESCE(p.status, 'posted') != 'reversed'
-       AND COALESCE(p.voucher_kind, 'payment') != 'advance_application'
-       AND NOT EXISTS (
-         SELECT 1 FROM sale_orders so_void
-         WHERE p.reference_type = 'sale' AND so_void.id = p.reference_id
-           AND COALESCE(so_void.is_deleted, 0) = 1
-       )
-       AND NOT EXISTS (
-         SELECT 1 FROM purchase_orders po_void
-         WHERE p.reference_type = 'purchase' AND po_void.id = p.reference_id
-           AND COALESCE(po_void.is_deleted, 0) = 1
-       )
-     GROUP BY ${accountExpr("p")}`,
-    params
-  );
-  const expenseFlows = await query(
-    `SELECT ${accountExpr("e")} AS account, COALESCE(SUM(e.amount), 0) AS total
-     FROM expenses e
-     JOIN branches b ON b.id = e.branch_id
-     WHERE b.business_id = :businessId ${bc("e")}
-       AND e.expense_date <= :asOf
-       AND COALESCE(e.is_deleted, 0) = 0
-     GROUP BY ${accountExpr("e")}`,
-    params
-  );
-  const partnerFlows = await query(
-    `SELECT ${accountExpr("pt")} AS account,
-            COALESCE(SUM(CASE WHEN pt.direction = 'in' THEN pt.amount ELSE 0 END), 0) AS total_in,
-            COALESCE(SUM(CASE WHEN pt.direction = 'out' THEN pt.amount ELSE 0 END), 0) AS total_out
-     FROM partner_transactions pt
-     WHERE pt.business_id = :businessId ${bc("pt")}
-       AND pt.transaction_date <= :asOf
-       AND COALESCE(pt.is_reversed, 0) = 0
-     GROUP BY ${accountExpr("pt")}`,
-    params
-  );
-  // Salary advances are granted in cash but create no payment/expense row;
-  // the cash left the drawer, so cash is reduced here and the advance is
-  // shown as its own asset below. Repair advances are likewise received
-  // with no payment row; undelivered advances are a liability below and
-  // delivered-ticket advances/refunds are cash held/returned.
-  const [advanceCashRow] = await query(
-    `SELECT COALESCE(SUM(ea.amount), 0) AS total
-     FROM employee_advances ea
-     WHERE ea.business_id = :businessId ${bc("ea")}
-       AND ea.advance_date <= :asOf
-       AND ea.status IN ('pending', 'deducted')`,
-    params
-  );
-  const [repairCashRow] = await query(
-    `SELECT COALESCE(SUM(rt.advance_paid), 0) AS advances_received,
-            COALESCE(SUM(CASE WHEN rt.status = 'delivered' THEN COALESCE(rt.refund_amount, 0) ELSE 0 END), 0) AS refunds_paid
-     FROM repair_tickets rt
-     WHERE rt.business_id = :businessId ${bc("rt")}
-       AND rt.received_date <= :asOf
-       AND rt.status != 'cancelled'`,
-    params
-  );
-
-  const accounts = new Map();
-  const accountOf = (name) => {
-    const key = normalizeAccount(name);
-    if (!accounts.has(key)) {
-      accounts.set(key, { account: key, opening: 0, paymentsIn: 0, paymentsOut: 0, expenses: 0, partnerIn: 0, partnerOut: 0, other: 0 });
-    }
-    return accounts.get(key);
-  };
-  for (const row of openingAccounts) accountOf(row.account).opening += Number(row.total || 0);
-  for (const row of paymentFlows) {
-    const acc = accountOf(row.account);
-    acc.paymentsIn += Number(row.total_in || 0);
-    acc.paymentsOut += Number(row.total_out || 0);
-  }
-  for (const row of expenseFlows) accountOf(row.account).expenses += Number(row.total || 0);
-  for (const row of partnerFlows) {
-    const acc = accountOf(row.account);
-    acc.partnerIn += Number(row.total_in || 0);
-    acc.partnerOut += Number(row.total_out || 0);
-  }
-  const salaryAdvanceCashOut = Number(advanceCashRow?.total || 0);
-  const repairCashNet = Number(repairCashRow?.advances_received || 0) - Number(repairCashRow?.refunds_paid || 0);
-  if (salaryAdvanceCashOut || repairCashNet) {
-    accountOf("cash").other += repairCashNet - salaryAdvanceCashOut;
-  }
-  if (!accounts.size) accountOf("cash");
-
-  const accountRows = [...accounts.values()]
-    .map((acc) => ({
-      ...acc,
-      balance: round2(
-        acc.opening + acc.paymentsIn - acc.paymentsOut - acc.expenses +
-        acc.partnerIn - acc.partnerOut + acc.other
-      )
-    }))
-    .sort((a, b) => a.account.localeCompare(b.account));
   const cashAndBank = round2(accountRows.reduce((s, a) => s + a.balance, 0));
   const openingCashBank = round2(accountRows.reduce((s, a) => s + a.opening, 0));
 

@@ -1,5 +1,6 @@
 import { query } from "../db/pool.js";
 import { dateValue } from "../middleware/auth.js";
+import { getSharedAccountBalance } from "./accountFlows.js";
 
 // Expense categories that are not operating costs and must never reduce branch profit.
 export const NON_OPERATING_EXPENSE_CATEGORIES = [
@@ -103,72 +104,13 @@ export function allocateWithCaps(totalRupees, items, capField) {
 }
 
 export async function getAccountBalance(businessId, branchId, account = "cash", conn = null) {
-  const exec = conn
-    ? async (sql, params) => {
-        const [rows] = await conn.execute(sql, params);
-        return rows;
-      }
-    : async (sql, params) => query(sql, params);
-
-  const acc = String(account || "cash");
-  const branchFilter = branchId ? "AND b.id = ?" : "";
-  const branchFilterPt = branchId ? "AND pt.branch_id = ?" : "";
-
-  const pmtParams = branchId ? [businessId, acc, Number(branchId)] : [businessId, acc];
-  const [pmtRow] = await exec(
-    `SELECT
-       COALESCE(SUM(CASE WHEN p.direction = 'in' THEN p.amount ELSE 0 END), 0) AS totalIn,
-       COALESCE(SUM(CASE WHEN p.direction = 'out' THEN p.amount ELSE 0 END), 0) AS totalOut
-     FROM payments p
-     JOIN branches b ON b.id = p.branch_id
-     WHERE b.business_id = ?
-       AND COALESCE(p.status, 'posted') != 'reversed'
-       AND COALESCE(p.voucher_kind, 'payment') != 'advance_application'
-       AND COALESCE(p.account, p.payment_method, 'cash') = ?
-       ${branchFilter}`,
-    pmtParams
-  );
-
-  // Expenses reduce the account they were actually paid from. Legacy rows with
-  // no recorded account/method default to cash (their historical treatment).
-  const expParams = branchId ? [businessId, acc, Number(branchId)] : [businessId, acc];
-  const [expRow] = await exec(
-    `SELECT COALESCE(SUM(e.amount), 0) AS totalExp
-     FROM expenses e
-     JOIN branches b ON b.id = e.branch_id
-     WHERE b.business_id = ?
-       AND CASE LOWER(COALESCE(e.account, e.payment_method, 'cash'))
-         WHEN 'bank' THEN 'bank_transfer'
-         WHEN 'wallet' THEN 'mobile_wallet'
-         WHEN 'online' THEN 'mobile_wallet'
-         ELSE LOWER(COALESCE(e.account, e.payment_method, 'cash')) END = ?
-       AND COALESCE(e.is_deleted, 0) = 0
-       ${branchFilter}`,
-    expParams
-  );
-  const expOut = Number(expRow?.totalExp || 0);
-
-  const ptParams = branchId ? [businessId, acc, Number(branchId)] : [businessId, acc];
-  const [ptRow] = await exec(
-    `SELECT
-       COALESCE(SUM(CASE WHEN pt.direction = 'in' THEN pt.amount ELSE 0 END), 0) AS ptIn,
-       COALESCE(SUM(CASE WHEN pt.direction = 'out' THEN pt.amount ELSE 0 END), 0) AS ptOut
-     FROM partner_transactions pt
-     WHERE pt.business_id = ?
-       AND COALESCE(pt.is_reversed, 0) = 0
-       AND COALESCE(pt.account, pt.payment_method, 'cash') = ?
-       ${branchFilterPt}`,
-    ptParams
-  );
-
-  const balance =
-    Number(pmtRow?.totalIn || 0) -
-    Number(pmtRow?.totalOut || 0) -
-    expOut +
-    Number(ptRow?.ptIn || 0) -
-    Number(ptRow?.ptOut || 0);
-
-  return round2(balance);
+  // Shared account-flow definition (accountFlows.js, Ledgers Batch 2):
+  // opening balances, payments, expenses, partner transactions, salary
+  // advances and repair advances/refunds — the same balance the Balance
+  // Sheet and Cash/Bank Ledgers show. Previously this omitted opening,
+  // salary-advance and repair flows and exact-matched the account, so it
+  // disagreed with the Balance Sheet.
+  return getSharedAccountBalance(businessId, branchId, account, conn);
 }
 
 export async function computePartnerEquity(businessId, { branchId = null, partnerId = null, conn = null } = {}) {
