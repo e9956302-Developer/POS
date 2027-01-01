@@ -52,7 +52,7 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
         setMfaCode("");
         setRecoveryCode("");
       } else if (result?.mfaSetupRequired) {
-        // Top admin hasn't enrolled MFA yet — show inline enrollment flow
+        // User hasn't enrolled MFA yet (mandatory all portals) — inline enrollment
         setEnrollmentToken(result.enrollmentToken);
         setEnrollData(null);
         setEnrollCode("");
@@ -153,13 +153,13 @@ export function LoginPage({ onLogin, onCompleteLogin, error, onBackToLanding, on
       <div className="login-main-center">
       {step === "mfa_enroll" ? (
         /* ========================================================
-           STEP: FORCED MFA ENROLLMENT (top_admin first login)
+           STEP: FORCED MFA ENROLLMENT (first login, all portals)
            ======================================================== */
         <div className="login-card login-mfa-step">
           <div className="login-mfa-icon-badge"><ShieldCheck size={20} /></div>
           <h2 className="login-title">Set up two-factor authentication</h2>
           <p className="muted small" style={{ margin: "0 0 1rem" }}>
-            Two-factor authentication is required for SaaS Top Admin accounts. Set it up to continue.
+            Two-factor authentication is required for all accounts. Set it up to continue.
           </p>
 
           {activeError && <div className="alert error" style={{ marginBottom: "1rem" }}>{activeError}</div>}

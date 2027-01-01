@@ -26,11 +26,14 @@ export function decideTopAdminLoginStep({ mfaEnabled }, envLike = process.env) {
   return mfaEnabled ? "challenge" : "enroll";
 }
 
-// Non-Top-Admin roles keep their existing behaviour on this branch: MFA is
-// challenged only when the user has voluntarily enrolled. (Company/Employee
-// suspension lives on its own branch and is not changed here.)
+// Non-Top-Admin roles: MFA is mandatory for all portals (owner ruling
+// 1 Jan 2027, re-enabling what was temporarily suspended 22 Dec 2026).
+// Enrolled users are challenged at every login; unenrolled users must
+// enroll an authenticator before entering their portal. The emergency
+// suspension kill-switch lives in mfaPolicy.js and is checked by the
+// login route before this decision.
 export function decideOtherRoleLoginStep({ mfaEnabled }) {
-  return mfaEnabled ? "challenge" : "complete";
+  return mfaEnabled ? "challenge" : "enroll";
 }
 
 // A restricted-scope token (MFA enrollment/verification ticket) must never

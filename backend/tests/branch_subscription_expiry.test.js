@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import { app } from "../src/app.js";
 import { env } from "../src/config/env.js";
 import { query } from "../src/db/pool.js";
+import { generateTotpSecret, generateTotpToken } from "../src/utils/totp.js";
 import { dateValue } from "../src/middleware/auth.js";
 
 let server;
@@ -28,6 +29,28 @@ let partyAId;
 let partyBId;
 let productIdA;
 let productIdB;
+
+
+// MFA is mandatory for all portals (owner ruling 1 Jan 2027): enroll the
+// test user directly in the DB, then complete the authenticator challenge
+// so the returned data is the completed-login response.
+async function loginWithMfa(email, password) {
+  const secret = generateTotpSecret(20);
+  await query("UPDATE users SET mfa_enabled = 1, mfa_secret = ? WHERE email = ?", [secret, email]);
+  const res = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password })
+  });
+  const data = await res.json();
+  if (!data.mfaRequired) return { status: res.status, data };
+  const verifyRes = await fetch(`${baseUrl}/api/auth/mfa/verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mfaTicket: data.mfaTicket, code: generateTotpToken(secret) })
+  });
+  return { status: verifyRes.status, data: await verifyRes.json() };
+}
 
 before(async () => {
   await new Promise((resolve) => {
@@ -204,16 +227,9 @@ after(async () => {
 
 test("Expired branch: Manager login succeeds but returns expired subscriptionPlan status", async () => {
   const [manager] = await query("SELECT email FROM users WHERE id = ?", [branchAManagerId]);
-  const res = await fetch(`${baseUrl}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      email: manager.email,
-      password: "testPass123"
-    })
-  });
+  const res = await loginWithMfa(manager.email, "testPass123");
 
-  const data = await res.json();
+  const data = res.data;
   if (res.status !== 200) {
     console.error("LOGIN FAILED:", res.status, data);
   }
@@ -228,17 +244,10 @@ test("Expired branch: Manager login succeeds but returns expired subscriptionPla
 
 test("Expired branch: Cashier login succeeds but returns expired subscriptionPlan status", async () => {
   const [cashier] = await query("SELECT email FROM users WHERE id = ?", [branchACashierId]);
-  const res = await fetch(`${baseUrl}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      email: cashier.email,
-      password: "testPass123"
-    })
-  });
+  const res = await loginWithMfa(cashier.email, "testPass123");
 
   assert.equal(res.status, 200, "Cashier login must stay allowed to see the blocking notice");
-  const data = await res.json();
+  const data = res.data;
   assert.ok(data.token);
   assert.equal(data.user.subscriptionPlan.status, "expired");
   assert.equal(data.user.subscriptionPlan.isExpired, true);
@@ -389,17 +398,10 @@ test("Company Admin can view dashboard stats on company dashboard even when a br
 test("Same company's other branch (Active) works normally throughout", async () => {
   // 1. Manager of Branch B logs in
   const [managerB] = await query("SELECT email FROM users WHERE id = ?", [branchBManagerId]);
-  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      email: managerB.email,
-      password: "testPass123"
-    })
-  });
+  const loginRes = await loginWithMfa(managerB.email, "testPass123");
 
   assert.equal(loginRes.status, 200);
-  const loginData = await loginRes.json();
+  const loginData = loginRes.data;
   assert.equal(loginData.user.subscriptionPlan.status, "active");
   assert.equal(loginData.user.subscriptionPlan.isExpired, false);
 
@@ -513,17 +515,10 @@ test("Edge case: Branch with NO subscription record at all is BLOCKED like an ex
 
   // 1. Manager of Branch C logs in
   const [managerC] = await query("SELECT email FROM users WHERE id = ?", [branchCManagerId]);
-  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      email: managerC.email,
-      password: "testPass123"
-    })
-  });
+  const loginRes = await loginWithMfa(managerC.email, "testPass123");
 
   assert.equal(loginRes.status, 200);
-  const loginData = await loginRes.json();
+  const loginData = loginRes.data;
   assert.equal(loginData.user.subscriptionPlan.status, "expired");
   assert.equal(loginData.user.subscriptionPlan.isExpired, true);
 

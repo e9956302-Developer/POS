@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import { app } from "../src/app.js";
 import { env } from "../src/config/env.js";
 import { query } from "../src/db/pool.js";
+import { generateTotpSecret, generateTotpToken } from "../src/utils/totp.js";
 
 let server;
 let baseUrl;
@@ -16,6 +17,7 @@ let cashierUserId;
 let cashierEmail;
 let testBusinessId;
 let testBranchId;
+let cashierMfaSecret;
 
 before(async () => {
   await new Promise((resolve) => {
@@ -55,11 +57,13 @@ before(async () => {
   ]);
   testBranchId = brRes.insertId;
 
-  // Create Cashier User
+  // Create Cashier User (MFA enrolled: mandatory for all portals since
+  // 1 Jan 2027, so a successful login completes the authenticator step)
+  cashierMfaSecret = generateTotpSecret(20);
   const cashRes = await query(
-    `INSERT INTO users (business_id, branch_id, role_id, full_name, email, password_hash, is_active)
-     VALUES (?, ?, ?, 'Test Cashier Jane', ?, ?, 1)`,
-    [testBusinessId, testBranchId, cashierRole.id, cashierEmail, initialHash]
+    `INSERT INTO users (business_id, branch_id, role_id, full_name, email, password_hash, is_active, mfa_enabled, mfa_secret)
+     VALUES (?, ?, ?, 'Test Cashier Jane', ?, ?, 1, 1, ?)`,
+    [testBusinessId, testBranchId, cashierRole.id, cashierEmail, initialHash, cashierMfaSecret]
   );
   cashierUserId = cashRes.insertId;
   cashierToken = jwt.sign({ userId: cashierUserId }, env.jwtSecret, { expiresIn: "1h" });
@@ -104,6 +108,18 @@ test("Login Logging: Successful login records user, system, OS, browser, IP, and
   });
 
   assert.equal(loginRes.status, 200, "Cashier login must succeed");
+  const loginData = await loginRes.json();
+  assert.equal(loginData.mfaRequired, true, "Enrolled cashier must be MFA-challenged");
+  const verifyRes = await fetch(`${baseUrl}/api/auth/mfa/verify`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "User-Agent": userAgent,
+      "X-Forwarded-For": "203.0.113.45"
+    },
+    body: JSON.stringify({ mfaTicket: loginData.mfaTicket, code: generateTotpToken(cashierMfaSecret) })
+  });
+  assert.equal(verifyRes.status, 200, "Cashier MFA verify must succeed");
 
   // Query user_login_logs directly to verify persistence
   const logs = await query(
