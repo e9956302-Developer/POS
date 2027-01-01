@@ -314,7 +314,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                     className="small muted"
                     style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}
                   >
-                    <span><ShieldCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> Mandatory for SaaS Top Admin
+                    <span><ShieldCheck size={18} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /></span> {mfaStatus.totpSuspended ? "Temporarily disabled for this portal" : "Mandatory — cannot be disabled"}
                   </span>
                 )}
               </div>
@@ -328,7 +328,7 @@ export function MfaSetupModal({ isOpen, onClose, user, currentUser, onMfaUpdated
                 <strong><TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" style={{ verticalAlign: "-0.125em", flexShrink: 0 }} /> Warning: Disabling Two-Factor Authentication</strong>
                 <p style={{ margin: "4px 0 0", fontSize: "0.85rem" }}>
                   {isSelf
-                    ? "Disabling 2FA reduces your account security. Your backup recovery codes will also be voided."
+                    ? "Two-factor authentication is mandatory: at your next login you must set up an authenticator again before entering your portal. Your backup recovery codes will also be voided."
                     : `You are resetting 2FA for ${targetName} (${targetEmail}). This will clear their authenticator secret and invalidate any existing recovery codes.`}
                 </p>
               </div>

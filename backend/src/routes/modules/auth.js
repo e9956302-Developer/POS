@@ -33,7 +33,7 @@ import {
   decideTopAdminLoginStep,
   decideOtherRoleLoginStep
 } from "../../services/topAdminMfaPolicy.js";
-import { isTotpSuspendedForRole, shouldChallengeTotp } from "../../services/mfaPolicy.js";
+import { isTotpSuspendedForRole, shouldChallengeTotp, shouldEnrollTotp } from "../../services/mfaPolicy.js";
 
 export const authRouter = Router();
 
@@ -419,24 +419,51 @@ authRouter.post(
       });
     }
 
-    // Other roles (Company Admin / Employee incl. Manager, cashier): TOTP was
-    // voluntary-only here. While TOTP_SUSPENDED_COMPANY_EMPLOYEE is on
-    // (default), login is password-only even for enrolled users; secrets and
-    // recovery codes stay stored for re-enable. Audit records the suspension.
-    // When re-enabled (flag false), enrolled users are challenged exactly as
-    // before via decideOtherRoleLoginStep / shouldChallengeTotp.
+    // Other roles (Company Admin / Employee incl. Manager, Cashier,
+    // Technician): MFA is mandatory for all portals again (owner ruling
+    // 1 Jan 2027). Enrolled users are challenged at every login;
+    // unenrolled users must set up an authenticator before entering
+    // their portal. Only the emergency kill-switch
+    // TOTP_SUSPENDED_COMPANY_EMPLOYEE=true restores password-only login
+    // here; secrets and recovery codes stay stored either way.
     if (isTotpSuspendedForRole(user.role_name, env.totpSuspendedCompanyEmployee)) {
       return await completeSuccessfulLogin(user, req, res, {
         auditNote: `Authenticator suspended for ${user.role_name} portal (TOTP_SUSPENDED_COMPANY_EMPLOYEE=true)`
       });
     }
+    const otherRoleStep = decideOtherRoleLoginStep({ mfaEnabled: Boolean(user.mfa_enabled) });
     if (
+      otherRoleStep === "enroll" &&
+      shouldEnrollTotp({
+        roleName: user.role_name,
+        mfaEnabled: user.mfa_enabled,
+        suspended: env.totpSuspendedCompanyEmployee
+      })
+    ) {
+      const enrollmentToken = jwt.sign(
+        { userId: user.id, scope: "mfa_enroll" },
+        env.jwtSecret,
+        { expiresIn: "15m" }
+      );
+      return res.json({
+        mfaSetupRequired: true,
+        enrollmentToken,
+        message: "MFA setup is mandatory. Configure your TOTP authenticator app to proceed.",
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.full_name,
+          roleName: user.role_name
+        }
+      });
+    }
+    if (
+      otherRoleStep === "challenge" &&
       shouldChallengeTotp({
         roleName: user.role_name,
         mfaEnabled: user.mfa_enabled,
         suspended: env.totpSuspendedCompanyEmployee
-      }) &&
-      decideOtherRoleLoginStep({ mfaEnabled: Boolean(user.mfa_enabled) }) === "challenge"
+      })
     ) {
       const mfaTicket = jwt.sign(
         { userId: user.id, scope: "mfa_verify" },
@@ -446,11 +473,11 @@ authRouter.post(
       return res.json({
         mfaRequired: true,
         mfaTicket,
-        message: "MFA code required."
+        message: "Enter the 6-digit code from your authenticator app or a recovery code."
       });
     }
 
-    // Standard non-MFA login (Staff/Manager/Admin)
+    // Unreachable while MFA is enforced; kept as the kill-switch fallthrough.
     return await completeSuccessfulLogin(user, req, res);
   })
 );
@@ -845,7 +872,7 @@ authRouter.post(
 );
 
 // =========================================================================
-// 3b. UNAUTHENTICATED MFA ENROLLMENT (for forced top_admin first-login)
+// 3b. UNAUTHENTICATED MFA ENROLLMENT (forced first-login, all portals)
 //     Accepts the short-lived enrollmentToken JWT instead of a session cookie.
 // =========================================================================
 authRouter.get(
@@ -865,8 +892,17 @@ authRouter.get(
       return res.status(401).json({ message: "Invalid enrollment token" });
     }
 
-    const [user] = await query("SELECT id, email, full_name FROM users WHERE id = ?", [payload.userId]);
+    const [user] = await query(
+      "SELECT u.id, u.email, u.full_name, r.name AS role_name FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?",
+      [payload.userId]
+    );
     if (!user) return res.status(404).json({ message: "User not found" });
+    if (isTotpSuspendedForRole(user.role_name, env.totpSuspendedCompanyEmployee)) {
+      return res.status(403).json({
+        message: "Authenticator is temporarily disabled for Company Admin and Employee portals.",
+        totpSuspended: true
+      });
+    }
 
     const secret = generateTotpSecret(20);
     const uri = generateTotpUri(user.email, "DigitalMarkaz360", secret);
@@ -911,8 +947,17 @@ authRouter.post(
       return res.status(400).json({ message: "Invalid confirmation code. Ensure your device clock is synchronized." });
     }
 
-    const [user] = await query("SELECT id, email, full_name FROM users WHERE id = ?", [payload.userId]);
+    const [user] = await query(
+      "SELECT u.id, u.email, u.full_name, r.name AS role_name FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?",
+      [payload.userId]
+    );
     if (!user) return res.status(404).json({ message: "User not found" });
+    if (isTotpSuspendedForRole(user.role_name, env.totpSuspendedCompanyEmployee)) {
+      return res.status(403).json({
+        message: "Authenticator is temporarily disabled for Company Admin and Employee portals.",
+        totpSuspended: true
+      });
+    }
 
     await query(
       "UPDATE users SET mfa_secret = ?, mfa_enabled = 1, mfa_enrolled_at = NOW() WHERE id = ?",
@@ -1042,6 +1087,31 @@ authRouter.post(
 
     if (!refreshToken || !sessionId) {
       return res.status(401).json({ message: "Refresh token and sessionId are required" });
+    }
+
+    // MFA is mandatory for all portals (1 Jan 2027): a session belonging
+    // to an unenrolled user (e.g. opened before the re-enable, or after
+    // a self-disable) must not be extended by refresh. The user logs in
+    // again and is forced through authenticator setup. The emergency
+    // suspension kill-switch exempts Company Admin / Employee portals.
+    const [sessionUser] = await query(
+      `SELECT u.id, u.mfa_enabled, r.name AS role_name
+       FROM user_sessions s
+       JOIN users u ON u.id = s.user_id
+       JOIN roles r ON r.id = u.role_id
+       WHERE s.session_id = ?`,
+      [sessionId]
+    );
+    if (
+      sessionUser &&
+      !sessionUser.mfa_enabled &&
+      !isTotpSuspendedForRole(sessionUser.role_name, env.totpSuspendedCompanyEmployee)
+    ) {
+      await revokeSession(sessionId, sessionUser.id, "mfa_enrollment_required");
+      return res.status(401).json({
+        message: "Two-factor authentication setup is required. Please log in again to set up your authenticator app.",
+        mfaSetupRequired: true
+      });
     }
 
     const rotated = await rotateSession(sessionId, refreshToken, req);

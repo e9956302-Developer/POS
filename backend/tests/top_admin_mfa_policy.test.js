@@ -54,9 +54,9 @@ test("unenrolled Top Admin must enroll; enrolled is challenged every login", () 
   assert.equal(decideTopAdminLoginStep({ mfaEnabled: true }, {}), "challenge");
 });
 
-test("Company Admin/Employee behaviour unchanged: challenged only if enrolled", () => {
+test("Company Admin/Employee: MFA mandatory all portals — enrolled challenged, unenrolled must enroll", () => {
   assert.equal(decideOtherRoleLoginStep({ mfaEnabled: true }), "challenge");
-  assert.equal(decideOtherRoleLoginStep({ mfaEnabled: false }), "complete");
+  assert.equal(decideOtherRoleLoginStep({ mfaEnabled: false }), "enroll");
 });
 
 test("scoped MFA tickets cannot act as access tokens", () => {

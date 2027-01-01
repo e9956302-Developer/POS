@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import { app } from "../src/app.js";
 import { env } from "../src/config/env.js";
 import { pool, query } from "../src/db/pool.js";
+import { generateTotpSecret, generateTotpToken } from "../src/utils/totp.js";
 
 let server;
 let baseUrl;
@@ -12,6 +13,28 @@ let businessId;
 let branchId;
 let adminToken;
 let adminUserId;
+
+
+// MFA is mandatory for all portals (owner ruling 1 Jan 2027): enroll the
+// test user directly in the DB, then complete the authenticator challenge
+// so the returned data is the completed-login response.
+async function loginWithMfa(email, password) {
+  const secret = generateTotpSecret(20);
+  await query("UPDATE users SET mfa_enabled = 1, mfa_secret = ? WHERE email = ?", [secret, email]);
+  const res = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password })
+  });
+  const data = await res.json();
+  if (!data.mfaRequired) return { status: res.status, data };
+  const verifyRes = await fetch(`${baseUrl}/api/auth/mfa/verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mfaTicket: data.mfaTicket, code: generateTotpToken(secret) })
+  });
+  return { status: verifyRes.status, data: await verifyRes.json() };
+}
 
 before(async () => {
   await new Promise((resolve) => {
@@ -343,13 +366,9 @@ test("mixed purchase and mixed sale order (serialized handsets + non-serialized 
   });
   assert.equal(createMgrRes.status, 201);
 
-  const mgrLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: mgrEmail, password: "Password123!" })
-  });
+  const mgrLoginRes = await loginWithMfa(mgrEmail, "Password123!");
   assert.equal(mgrLoginRes.status, 200);
-  const mgrData = await mgrLoginRes.json();
+  const mgrData = mgrLoginRes.data;
   const mgrToken = mgrData.token;
 
   // 3. Mixed Purchase: 1 Handset (cost 250,000) + 20 Cases (cost 500 each = 10,000) performed by Manager

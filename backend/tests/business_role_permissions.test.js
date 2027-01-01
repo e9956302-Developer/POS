@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import { app } from "../src/app.js";
 import { env } from "../src/config/env.js";
 import { pool, query } from "../src/db/pool.js";
+import { generateTotpSecret, generateTotpToken } from "../src/utils/totp.js";
 
 let server;
 let baseUrl;
@@ -13,6 +14,28 @@ let branchId;
 let planId;
 let adminToken;
 let adminUserId;
+
+
+// MFA is mandatory for all portals (owner ruling 1 Jan 2027): enroll the
+// test user directly in the DB, then complete the authenticator challenge
+// so the returned data is the completed-login response.
+async function loginWithMfa(email, password) {
+  const secret = generateTotpSecret(20);
+  await query("UPDATE users SET mfa_enabled = 1, mfa_secret = ? WHERE email = ?", [secret, email]);
+  const res = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password })
+  });
+  const data = await res.json();
+  if (!data.mfaRequired) return { status: res.status, data };
+  const verifyRes = await fetch(`${baseUrl}/api/auth/mfa/verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mfaTicket: data.mfaTicket, code: generateTotpToken(secret) })
+  });
+  return { status: verifyRes.status, data: await verifyRes.json() };
+}
 
 before(async () => {
   await new Promise((resolve) => {
@@ -242,16 +265,9 @@ test("Business Admin sets business role rights, creates manager user, and manage
   assert.equal(salesCreatePerm.is_allowed, 1);
 
   // 4. Manager logs in
-  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      email: managerEmail,
-      password: "MgrPassword123!"
-    })
-  });
+  const loginRes = await loginWithMfa(managerEmail, "MgrPassword123!");
   assert.equal(loginRes.status, 200);
-  const loginData = await loginRes.json();
+  const loginData = loginRes.data;
   assert.ok(loginData.token);
   assert.equal(loginData.user.roleName, "manager");
   // Login response user object must include permissions
@@ -303,13 +319,9 @@ test("Company admin updating branch manager role immediately restricts existing 
   assert.equal(createMgrRes.status, 201);
 
   // 2. Login as manager
-  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: managerEmail, password: "LivePassword123!" })
-  });
+  const loginRes = await loginWithMfa(managerEmail, "LivePassword123!");
   assert.equal(loginRes.status, 200);
-  const { token: managerToken } = await loginRes.json();
+  const { token: managerToken } = loginRes.data;
 
   // 3. Manager can initially create sales (allowed by default manager template)
   const preCheck = await fetch(`${baseUrl}/api/sales`, {
@@ -409,13 +421,9 @@ test("Cashier is denied edit/delete operations on products and sub-resources unl
   assert.equal(createRes.status, 201);
 
   // 2. Login as cashier
-  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: cashierEmail, password: "CashierPass123!" })
-  });
+  const loginRes = await loginWithMfa(cashierEmail, "CashierPass123!");
   assert.equal(loginRes.status, 200);
-  const { token: cashierToken } = await loginRes.json();
+  const { token: cashierToken } = loginRes.data;
 
   // 3. Cashier attempts to update a category (sub-entity of inventory) -> 403 Forbidden
   const editCatRes = await fetch(`${baseUrl}/api/products/categories/9999`, {

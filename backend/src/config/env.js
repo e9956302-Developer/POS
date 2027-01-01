@@ -59,11 +59,13 @@ export const env = {
   // Top Admin MFA is mandatory by default; legacy ENFORCE_TOP_ADMIN_MFA is ignored.
   enforceTopAdminMfa: isTopAdminMfaEnforced(),
   localDevTopAdminMfaOverride: isLocalDevTopAdminMfaOverrideActive(),
-  // Temporarily suspend Authenticator code step for Company Admin / Employee
-  // portals (owner ruling 22 Dec 2026). Default suspended; set
-  // TOTP_SUSPENDED_COMPANY_EMPLOYEE=false and redeploy API to re-enable.
-  // Never applies to SaaS Top Admin.
+  // MFA re-enabled for all portals (owner ruling 1 Jan 2027, ending the
+  // 22 Dec 2026 temporary suspension). Default enforced; only an explicit
+  // TOTP_SUSPENDED_COMPANY_EMPLOYEE=true suspends Company Admin / Employee
+  // portals again (emergency kill-switch). Never applies to SaaS Top Admin.
+  // If Railway still carries the old "true" value it must be set to
+  // "false" (or removed) and the API redeployed.
   totpSuspendedCompanyEmployee:
-    String(process.env.TOTP_SUSPENDED_COMPANY_EMPLOYEE ?? "true").trim().toLowerCase() !== "false"
+    String(process.env.TOTP_SUSPENDED_COMPANY_EMPLOYEE ?? "false").trim().toLowerCase() === "true"
 };
 
